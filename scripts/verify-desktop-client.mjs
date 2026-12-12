@@ -42,8 +42,14 @@ assert.ok(main.includes("retryUrl: desktopEntryUrl"), "Offline recovery must ret
 assert.ok(desktopEntry.includes("getSession()"), "Desktop entry must check the current platform session.");
 assert.ok(desktopEntry.includes("landingFor("), "Returning desktop users must be routed to their organisation workspace.");
 assert.ok(desktopEntry.includes("/organisations"), "New identities without an organisation must enter the organisation setup flow.");
-assert.ok(desktopWelcome.includes("/sign-up?next=%2Fdesktop"), "Desktop welcome must provide a create-account path.");
-assert.ok(desktopWelcome.includes("/login?next=%2Fdesktop"), "Desktop welcome must provide a sign-in path.");
+assert.ok(
+  desktopWelcome.includes("/auth/login?screen_hint=signup&returnTo=%2Fdesktop"),
+  "Desktop welcome must open Auth0's sign-up page directly for a new account.",
+);
+assert.ok(
+  desktopWelcome.includes("/auth/login?returnTo=%2Fdesktop"),
+  "Desktop welcome must open Auth0's sign-in page directly for an existing account.",
+);
 assert.ok(
   nativeSignIn.includes("<DesktopPasswordSignIn") && main.includes("isSignInOrigin(target)"),
   "Desktop sign-in must stay inside the app window instead of leaving for the system browser.",

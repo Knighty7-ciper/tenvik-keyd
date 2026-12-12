@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { TenvikMark } from "@/components/site";
 
 export function DesktopWelcome() {
@@ -53,19 +52,30 @@ export function DesktopWelcome() {
               already uses Tenvik.
             </p>
 
+            {/*
+              Two buttons, and each one opens Auth0's own page directly in the
+              app window: the sign-up screen for a new account, the sign-in
+              screen for an existing one. Auth0 owns the account, so that page
+              carries the email address and password, Google, the email check
+              and password recovery.
+
+              They are plain links, not client-side navigations, because each
+              one answers with a redirect to the Auth0 origin. A full page
+              navigation follows that redirect inside the same window.
+            */}
             <div className="mt-8 space-y-3">
-              <Link
-                href="/sign-up?next=%2Fdesktop"
+              <a
+                href="/auth/login?screen_hint=signup&returnTo=%2Fdesktop"
                 className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl bg-site-accent px-5 text-sm font-semibold text-site-ground transition-colors hover:bg-site-accentLight"
               >
                 Get started — create an account
-              </Link>
-              <Link
-                href="/login?next=%2Fdesktop"
+              </a>
+              <a
+                href="/auth/login?returnTo=%2Fdesktop"
                 className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl border border-site-hair bg-transparent px-5 text-sm font-semibold text-site-ink transition-colors hover:bg-site-raised"
               >
                 Sign in
-              </Link>
+              </a>
             </div>
 
             <p className="mt-6 border-t border-site-hair pt-5 text-xs leading-relaxed text-site-faint">
