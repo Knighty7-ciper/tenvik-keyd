@@ -1,89 +1,83 @@
+"use client";
+
+import { useState } from "react";
 import { TenvikMark } from "@/components/site";
 
+/**
+ * The desktop app has no browser of its own that can host Auth0, so sign-in
+ * opens the user's installed browser. Auth0 runs there, and a short-lived
+ * handoff brings the session back into the app through the tenvik:// callback.
+ */
 export function DesktopWelcome() {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"login" | "signup" | null>(null);
+
+  function start(mode: "login" | "signup") {
+    setError(null);
+    setBusy(mode);
+    try {
+      if (window.tenvikDesktop?.startNativeLogin) {
+        window.tenvikDesktop.startNativeLogin(mode);
+      } else {
+        setError("Tenvik desktop sign-in is not available. Restart the app.");
+      }
+    } catch {
+      setError("Tenvik could not open the browser. Try again.");
+    } finally {
+      // The browser opens asynchronously; clear the busy state shortly.
+      window.setTimeout(() => setBusy(null), 1500);
+    }
+  }
+
   return (
-    <main className="site-grain relative min-h-svh overflow-hidden bg-site-ground text-site-ink">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_18%,rgba(114,230,188,.11),transparent_38%)]"
-      />
-      <div className="relative mx-auto flex min-h-svh w-full max-w-6xl flex-col px-gutter py-7 sm:py-9">
-        <header className="flex items-center gap-3">
-          <TenvikMark className="h-9 w-9 rounded-[9px]" />
-          <span className="text-lg font-semibold tracking-tight">Tenvik</span>
-          <span className="ml-auto rounded-full border border-site-hair px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-site-faint">
-            Desktop
-          </span>
-        </header>
-
-        <div className="grid flex-1 items-center gap-12 py-14 lg:grid-cols-[1.1fr_.9fr] lg:gap-20">
-          <section className="max-w-2xl">
-            <p className="site-label">Your ISP, all in one place</p>
-            <h1 className="display mt-5 max-w-[12ch] text-[42px] leading-[1.04] text-site-ink sm:text-[54px] lg:text-[62px]">
-              Run your network. Run your business.
-            </h1>
-            <p className="mt-6 max-w-[48ch] text-base leading-relaxed text-site-muted sm:text-lg">
-              Subscribers, billing, payments and network operations — together
-              in one workspace, wherever you work.
-            </p>
-            <div className="mt-9 flex flex-wrap items-center gap-3 text-sm text-site-faint">
-              <span className="flex items-center gap-2">
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-site-accent" />
-                One account across your devices
-              </span>
-              <span aria-hidden="true" className="hidden h-1 w-1 rounded-full bg-site-faint sm:block" />
-              <span>Built for everyday ISP operations</span>
+    <main className="min-h-screen bg-site-ground text-site-ink">
+      <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
+        <section className="rounded-3xl border border-site-hair bg-site-panel p-8 shadow-[0_24px_80px_rgba(0,0,0,0.18)]">
+          <div className="flex items-center gap-3">
+            <TenvikMark className="h-10 w-10" />
+            <div>
+              <p className="eyebrow">Tenvik desktop</p>
+              <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
+                Welcome to Tenvik
+              </h1>
             </div>
-          </section>
+          </div>
 
-          <section
-            aria-labelledby="desktop-welcome-title"
-            className="rounded-[22px] border border-site-hair bg-site-panel/90 p-6 shadow-site sm:p-8"
-          >
-            <p className="site-label">Welcome to Tenvik</p>
-            <h2
-              id="desktop-welcome-title"
-              className="display mt-3 text-[27px] leading-tight text-site-ink sm:text-[31px]"
+          <p className="mt-5 text-sm leading-relaxed text-site-muted">
+            Sign in or create your account. Your browser opens for the secure
+            sign-in page, then returns you here.
+          </p>
+
+          <div className="mt-8 space-y-3">
+            <button
+              type="button"
+              onClick={() => start("signup")}
+              disabled={busy !== null}
+              className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl bg-site-accent px-5 text-sm font-semibold text-site-ground transition-colors hover:bg-site-accentLight disabled:opacity-60"
             >
-              Let&apos;s get you set up.
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-site-muted">
-              Create your operator account to start, or sign in if your team
-              already uses Tenvik.
+              {busy === "signup" ? "Opening your browser…" : "Get started — create an account"}
+            </button>
+            <button
+              type="button"
+              onClick={() => start("login")}
+              disabled={busy !== null}
+              className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl border border-site-hair bg-transparent px-5 text-sm font-semibold text-site-ink transition-colors hover:bg-site-raised disabled:opacity-60"
+            >
+              {busy === "login" ? "Opening your browser…" : "Sign in"}
+            </button>
+          </div>
+
+          {error ? (
+            <p role="alert" className="mt-4 text-center text-xs text-site-copper">
+              {error}
             </p>
+          ) : null}
 
-            {/*
-              Two buttons, and each one opens Auth0's own page directly in the
-              app window: the sign-up screen for a new account, the sign-in
-              screen for an existing one. Auth0 owns the account, so that page
-              carries the email address and password, Google, the email check
-              and password recovery.
-
-              They are plain links, not client-side navigations, because each
-              one answers with a redirect to the Auth0 origin. A full page
-              navigation follows that redirect inside the same window.
-            */}
-            <div className="mt-8 space-y-3">
-              <a
-                href="/auth/login?screen_hint=signup&returnTo=%2Fdesktop"
-                className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl bg-site-accent px-5 text-sm font-semibold text-site-ground transition-colors hover:bg-site-accentLight"
-              >
-                Get started — create an account
-              </a>
-              <a
-                href="/auth/login?returnTo=%2Fdesktop"
-                className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl border border-site-hair bg-transparent px-5 text-sm font-semibold text-site-ink transition-colors hover:bg-site-raised"
-              >
-                Sign in
-              </a>
-            </div>
-
-            <p className="mt-6 border-t border-site-hair pt-5 text-xs leading-relaxed text-site-faint">
-              Your account belongs to you. Your organisation controls what
-              each team member can access.
-            </p>
-          </section>
-        </div>
+          <p className="mt-6 border-t border-site-hair pt-5 text-xs leading-relaxed text-site-faint">
+            Your account belongs to you. Your organisation controls what each
+            team member can access.
+          </p>
+        </section>
 
         <footer className="flex flex-col gap-2 border-t border-site-hair pt-5 text-xs text-site-faint sm:flex-row sm:items-center sm:justify-between">
           <span>© {new Date().getFullYear()} Tenvik</span>
