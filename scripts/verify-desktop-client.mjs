@@ -43,12 +43,16 @@ assert.ok(desktopEntry.includes("getSession()"), "Desktop entry must check the c
 assert.ok(desktopEntry.includes("landingFor("), "Returning desktop users must be routed to their organisation workspace.");
 assert.ok(desktopEntry.includes("/organisations"), "New identities without an organisation must enter the organisation setup flow.");
 assert.ok(
-  desktopWelcome.includes("startNativeLogin") && desktopWelcome.includes("\"use client\""),
-  "Desktop welcome must open the system browser for sign-up and sign-in.",
+  desktopWelcome.includes("/auth/login?screen_hint=signup&returnTo=%2Fdesktop"),
+  "Desktop welcome must open Auth0's sign-up page directly for a new account.",
 );
 assert.ok(
-  nativeSignIn.includes("startNativeLogin") && main.includes("startNativeLogin"),
-  "Desktop sign-in must use the system browser and the tenvik handoff.",
+  desktopWelcome.includes("/auth/login?returnTo=%2Fdesktop"),
+  "Desktop welcome must open Auth0's sign-in page directly for an existing account.",
+);
+assert.ok(
+  nativeSignIn.includes("/auth/login") && main.includes("isSignInOrigin(target)"),
+  "Desktop sign-in must stay inside the app window instead of leaving for the system browser.",
 );
 assert.ok(
   preload.includes("isPlatformPage"),

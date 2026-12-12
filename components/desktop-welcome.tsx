@@ -1,31 +1,7 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { TenvikMark } from "@/components/site";
 
 export function DesktopWelcome() {
-  const [isDesktopApp, setIsDesktopApp] = useState(false);
-
-  useEffect(() => {
-    setIsDesktopApp(Boolean(window.tenvikDesktop?.startNativeLogin));
-  }, []);
-
-  function start(mode: "login" | "signup") {
-    if (!isDesktopApp) {
-      const url = new URL("/auth/login", window.location.origin);
-      url.searchParams.set("returnTo", "/desktop");
-      if (mode === "signup") url.searchParams.set("screen_hint", "signup");
-      window.location.assign(url.toString());
-      return;
-    }
-    try {
-      window.tenvikDesktop?.startNativeLogin?.(mode);
-    } catch {
-      // Ignore; the desktop shell logs the failure.
-    }
-  }
-
   return (
     <main className="site-grain relative min-h-svh overflow-hidden bg-site-ground text-site-ink">
       <div
@@ -78,39 +54,18 @@ export function DesktopWelcome() {
             </p>
 
             <div className="mt-8 space-y-3">
-              {isDesktopApp ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => start("signup")}
-                    className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl bg-site-accent px-5 text-sm font-semibold text-site-ground transition-colors hover:bg-site-accentLight"
-                  >
-                    Get started — create an account
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => start("login")}
-                    className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl border border-site-hair bg-transparent px-5 text-sm font-semibold text-site-ink transition-colors hover:bg-site-raised"
-                  >
-                    Sign in
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link
-                    href="/auth/login?screen_hint=signup&returnTo=%2Fdesktop"
-                    className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl bg-site-accent px-5 text-sm font-semibold text-site-ground transition-colors hover:bg-site-accentLight"
-                  >
-                    Get started — create an account
-                  </Link>
-                  <Link
-                    href="/auth/login?returnTo=%2Fdesktop"
-                    className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl border border-site-hair bg-transparent px-5 text-sm font-semibold text-site-ink transition-colors hover:bg-site-raised"
-                  >
-                    Sign in
-                  </Link>
-                </>
-              )}
+              <Link
+                href="/auth/login?screen_hint=signup&returnTo=%2Fdesktop"
+                className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl bg-site-accent px-5 text-sm font-semibold text-site-ground transition-colors hover:bg-site-accentLight"
+              >
+                Get started — create an account
+              </Link>
+              <Link
+                href="/auth/login?returnTo=%2Fdesktop"
+                className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl border border-site-hair bg-transparent px-5 text-sm font-semibold text-site-ink transition-colors hover:bg-site-raised"
+              >
+                Sign in
+              </Link>
             </div>
 
             <p className="mt-6 border-t border-site-hair pt-5 text-xs leading-relaxed text-site-faint">

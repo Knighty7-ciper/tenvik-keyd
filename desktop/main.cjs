@@ -10,6 +10,11 @@ const { app, BrowserWindow, shell, ipcMain, safeStorage } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const { friendlyUpdateError, getUpdateView } = require("./update-feedback.cjs");
 
+// Packaged Electron apps have closed stdout/stderr pipes; writing to them throws
+// EPIPE and crashes the main process. Swallow those errors.
+process.stdout?.on?.("error", () => {});
+process.stderr?.on?.("error", () => {});
+
 const appUrl = process.env.TENVIK_APP_URL || "https://v0-tenvikisup.vercel.app";
 const parsedAppUrl = new URL(appUrl);
 
@@ -87,6 +92,12 @@ function hasSecureNativeStorage() {
 }
 
 async function startNativeLogin(mode = "login", selectAccount = false) {
+  try {
+    fs.appendFileSync(
+      path.join(app.getPath("userData"), "tenvik-main.log"),
+      `[${new Date().toISOString()}] startNativeLogin called mode=${mode}\n`,
+    );
+  } catch {}
   if (mode !== "login" && mode !== "signup") {
     throw new Error("Unsupported native authentication mode.");
   }
@@ -113,10 +124,22 @@ async function startNativeLogin(mode = "login", selectAccount = false) {
   loginUrl.searchParams.set("state", state);
   if (mode === "signup") loginUrl.searchParams.set("screen_hint", "signup");
   if (selectAccount) loginUrl.searchParams.set("prompt", "login");
+  try {
+    fs.appendFileSync(
+      path.join(app.getPath("userData"), "tenvik-main.log"),
+      `[${new Date().toISOString()}] opening external url=${loginUrl.toString()}\n`,
+    );
+  } catch {}
   await shell.openExternal(loginUrl.toString());
 }
 
 async function handleNativeCallback(rawUrl) {
+  try {
+    fs.appendFileSync(
+      path.join(app.getPath("userData"), "tenvik-main.log"),
+      `[${new Date().toISOString()}] handleNativeCallback rawUrl=${String(rawUrl).slice(0, 120)}\n`,
+    );
+  } catch {}
   let callback;
   try {
     callback = new URL(rawUrl);
@@ -129,19 +152,39 @@ async function handleNativeCallback(rawUrl) {
     callback.hostname !== "auth" ||
     callback.pathname !== "/callback"
   ) {
+    try {
+      fs.appendFileSync(
+        path.join(app.getPath("userData"), "tenvik-main.log"),
+        `[${new Date().toISOString()}] handleNativeCallback rejected protocol=${callback.protocol} host=${callback.hostname} path=${callback.pathname}\n`,
+      );
+    } catch {}
     return;
   }
 
   const code = callback.searchParams.get("code");
   const state = callback.searchParams.get("state");
-  if (!code || !state || !hasSecureNativeStorage() || nativeCallbackInProgress) return;
+  if (!code || !state || !hasSecureNativeStorage() || nativeCallbackInProgress) {
+    try {
+      fs.appendFileSync(
+        path.join(app.getPath("userData"), "tenvik-main.log"),
+        `[${new Date().toISOString()}] handleNativeCallback early: code=${!!code} state=${!!state} storage=${hasSecureNativeStorage()} inProgress=${nativeCallbackInProgress}\n`,
+      );
+    } catch {}
+    return;
+  }
   nativeCallbackInProgress = true;
 
   let pending;
   try {
     const encrypted = await fs.readFile(nativeVerifierPath);
     pending = JSON.parse(safeStorage.decryptString(encrypted));
-  } catch {
+  } catch (e) {
+    try {
+      fs.appendFileSync(
+        path.join(app.getPath("userData"), "tenvik-main.log"),
+        `[${new Date().toISOString()}] verifier read/decrypt failed: ${e && e.message ? e.message : String(e)}\n`,
+      );
+    } catch {}
     nativeCallbackInProgress = false;
     return;
   }
@@ -167,11 +210,23 @@ async function handleNativeCallback(rawUrl) {
   }
 
   try {
+    try {
+      fs.appendFileSync(
+        path.join(app.getPath("userData"), "tenvik-main.log"),
+        `[${new Date().toISOString()}] exchanging handoff code=${code.slice(0, 8)}...\n`,
+      );
+    } catch {}
     const response = await fetch(new URL("/api/auth/native/exchange", trustedOrigin), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ code, verifier: pending.verifier, state }),
     });
+    try {
+      fs.appendFileSync(
+        path.join(app.getPath("userData"), "tenvik-main.log"),
+        `[${new Date().toISOString()}] exchange response status=${response.status}\n`,
+      );
+    } catch {}
     if (!response.ok) throw new Error("The sign-in handoff expired. Start sign-in again.");
 
     const result = await response.json();
@@ -185,18 +240,36 @@ async function handleNativeCallback(rawUrl) {
       throw new Error("The sign-in service returned an invalid session.");
     }
 
+    try {
+      fs.appendFileSync(
+        path.join(app.getPath("userData"), "tenvik-main.log"),
+        `[${new Date().toISOString()}] exchange ok redirectTo=${result.redirectTo}\n`,
+      );
+    } catch {}
     pendingNativeSession = result;
     if (!mainWindow || mainWindow.isDestroyed()) {
       createWindow();
     } else {
+      try {
+        fs.appendFileSync(
+          path.join(app.getPath("userData"), "tenvik-main.log"),
+          `[${new Date().toISOString()}] applying session\n`,
+        );
+      } catch {}
       await applyNativeSession(mainWindow, result);
     }
   } catch (error) {
-    console.error("Tenvik native sign-in failed:", error);
+    const message = error && error.stack ? error.stack : String(error);
+    try {
+      fs.appendFileSync(
+        path.join(app.getPath("userData"), "tenvik-main.log"),
+        `[${new Date().toISOString()}] native sign-in failed: ${message}\n`,
+      );
+    } catch {}
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send(
         "tenvik:native-login-error",
-        "Tenvik could not complete the secure sign-in handoff. Start sign-in again.",
+        `Tenvik could not complete sign-in: ${message.slice(0, 180)}`,
       );
     }
   } finally {
@@ -646,7 +719,12 @@ ipcMain.handle("tenvik:site-runtime-status", async (event) => {
 ipcMain.on("tenvik:native-login", (event, mode, selectAccount = false) => {
   if (isTrustedSender(event)) {
     void startNativeLogin(mode, selectAccount).catch((error) => {
-      console.error("Unable to start Tenvik native sign-in:", error);
+      try {
+        fs.appendFileSync(
+          path.join(app.getPath("userData"), "tenvik-main.log"),
+          `[${new Date().toISOString()}] startNativeLogin failed: ${error && error.stack ? error.stack : String(error)}\n`,
+        );
+      } catch {}
       event.sender.send(
         "tenvik:native-login-error",
         error instanceof Error && error.message.includes("Secure operating-system storage")

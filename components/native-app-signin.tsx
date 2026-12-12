@@ -75,37 +75,7 @@ export function NativeAppSignIn({
 
   if (!platform) return null;
 
-  if (platform === "desktop") {
-    // The desktop app has no browser of its own, so sign-in opens the user's
-    // installed browser and returns through the tenvik:// callback.
-    return (
-      <div className="space-y-2">
-        <button
-          type="button"
-          onClick={() => {
-            setError(null);
-            try {
-              window.tenvikDesktop?.startNativeLogin?.(mode);
-            } catch {
-              setError("Secure app sign-in could not be started. Please try again.");
-            }
-          }}
-          className="focus-ring flex w-full min-h-control items-center justify-center rounded-xl border border-site-hair bg-site-panel px-4 text-sm font-medium text-site-ink transition-colors duration-150 hover:bg-site-panel/70"
-        >
-          {mode === "signup"
-            ? "Create account securely in Tenvik"
-            : "Continue securely in Tenvik desktop"}
-        </button>
-        {error ? (
-          <p role="alert" className="text-center text-xs text-site-copper">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    );
-  }
-
-  if (platform === "web") {
+  if (platform === "desktop" || platform === "web") {
     const auth0Url = new URL("/auth/login", window.location.origin);
     auth0Url.searchParams.set("returnTo", auth0BridgeReturnTo(next ?? null));
     if (mode === "signup") auth0Url.searchParams.set("screen_hint", "signup");
