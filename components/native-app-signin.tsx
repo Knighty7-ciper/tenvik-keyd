@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { auth0BridgeReturnTo } from "@/lib/return-to";
-import { DesktopPasswordSignIn } from "@/components/desktop-password-signin";
+
 
 declare global {
   interface Window {
@@ -75,11 +75,9 @@ export function NativeAppSignIn({
 
   if (!platform) return null;
 
-  if (platform === "desktop") {
-    return <DesktopPasswordSignIn next={next ?? null} mode={mode} />;
-  }
-
-  if (platform === "web") {
+  // The desktop app signs in on Auth0's own page, in this same window, so it
+  // uses the same links as the website. There is no second, in-app form.
+  if (platform === "desktop" || platform === "web") {
     const auth0Url = new URL("/auth/login", window.location.origin);
     auth0Url.searchParams.set("returnTo", auth0BridgeReturnTo(next ?? null));
     if (mode === "signup") auth0Url.searchParams.set("screen_hint", "signup");

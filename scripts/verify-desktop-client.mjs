@@ -51,7 +51,7 @@ assert.ok(
   "Desktop welcome must open Auth0's sign-in page directly for an existing account.",
 );
 assert.ok(
-  nativeSignIn.includes("<DesktopPasswordSignIn") && main.includes("isSignInOrigin(target)"),
+  nativeSignIn.includes("/auth/login") && main.includes("isSignInOrigin(target)"),
   "Desktop sign-in must stay inside the app window instead of leaving for the system browser.",
 );
 assert.ok(

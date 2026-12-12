@@ -691,6 +691,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 640,
     backgroundColor: "#090B0F",
+    show: false,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -719,18 +720,37 @@ function createWindow() {
   };
 
   window.webContents.setWindowOpenHandler(({ url }) => {
+    let target = null;
     try {
-      const target = new URL(url);
-      if (target.origin === trustedOrigin || isSignInOrigin(target)) {
-        showingOfflinePage = false;
-        void window.loadURL(target.toString()).catch((error) => {
-          console.error("Unable to navigate to an internal Tenvik page:", error);
-          showOfflinePage();
-        });
-        return { action: "deny" };
-      }
+      target = new URL(url);
     } catch {
-      // Unsupported window targets are denied below.
+      openExternalIfSafe(url);
+      return { action: "deny" };
+    }
+
+    const navigateInside = () => {
+      showingOfflinePage = false;
+      void window.loadURL(target.toString()).catch((error) => {
+        console.error("Unable to navigate to an internal Tenvik page:", error);
+        showOfflinePage();
+      });
+    };
+
+    if (target.origin === trustedOrigin || isSignInOrigin(target)) {
+      navigateInside();
+      return { action: "deny" };
+    }
+
+    // The hosted sign-in origin may still be loading. Wait for it before
+    // deciding, so a click that lands in this window is not bounced out to
+    // the system browser.
+    if (hostedAuthOrigin === null) {
+      void loadHostedAuthOrigin().then(() => {
+        if (window.isDestroyed()) return;
+        if (isSignInOrigin(target)) navigateInside();
+        else openExternalIfSafe(url);
+      });
+      return { action: "deny" };
     }
 
     openExternalIfSafe(url);
@@ -769,6 +789,26 @@ function createWindow() {
       return;
     }
 
+    // The hosted origin may still be loading when the operator clicks. Wait
+    // for it instead of sending the click to the system browser, so sign-in
+    // stays in this window.
+    if (hostedAuthOrigin === null) {
+      event.preventDefault();
+      void loadHostedAuthOrigin().then(() => {
+        if (window.isDestroyed()) return;
+        if (isSignInOrigin(target)) {
+          showingOfflinePage = false;
+          void window.loadURL(targetUrl).catch((error) => {
+            console.error("Unable to navigate to an internal Tenvik page:", error);
+            showOfflinePage();
+          });
+        } else {
+          openExternalIfSafe(targetUrl);
+        }
+      });
+      return;
+    }
+
     event.preventDefault();
     openExternalIfSafe(targetUrl);
   });
@@ -794,6 +834,12 @@ function createWindow() {
     } catch {
       // Local file pages and non-URL states are not trusted app pages.
     }
+  });
+
+  // Show the window only once its first frame has painted, so the operator
+  // never sees the empty window colour while /desktop is still loading.
+  window.once("ready-to-show", () => {
+    if (!window.isDestroyed()) window.show();
   });
 
   window.on("closed", () => {
