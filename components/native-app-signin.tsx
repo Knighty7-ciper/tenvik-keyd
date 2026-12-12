@@ -76,7 +76,7 @@ export function NativeAppSignIn({
   if (!platform) return null;
 
   if (platform === "desktop") {
-    return <DesktopPasswordSignIn next={next ?? null} />;
+    return <DesktopPasswordSignIn next={next ?? null} mode={mode} />;
   }
 
   if (platform === "web") {

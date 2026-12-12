@@ -3,23 +3,37 @@
 import { useState } from "react";
 
 /**
- * The desktop app's own sign-in form.
+ * The desktop app's sign-in.
  *
- * It posts to the platform over HTTPS, which stores the session cookie on the
- * app's own window, and then loads the console. The window never leaves the
- * platform's origin, so there is no browser handoff to fail.
+ * The first choice is the hosted Auth0 page, loaded in the app's own window.
+ * Auth0 owns the credential, so that page carries what the account may need:
+ * Google, the email address and password, email verification, password
+ * recovery, extra verification and sign-up. The window never opens a browser
+ * and never uses the `tenvik://` handoff, and the page it shows is the same
+ * one the website shows.
  *
- * Sign-up still opens the browser, because creating an account needs Auth0's
- * hosted pages.
+ * The email and password fields come second. They post to the platform over
+ * HTTPS, which keeps the flow on the platform's own origin. They only work
+ * when the Auth0 application allows the Password grant; when it does not, the
+ * form says so and points back at the hosted page instead of leaving the
+ * operator with no way in.
+ *
+ * Sign-up opens the same hosted page with the sign-up screen selected.
  */
-export function DesktopPasswordSignIn({ next }: { next?: string | null }) {
+export function DesktopPasswordSignIn({
+  next,
+  mode = "login",
+}: {
+  next?: string | null;
+  mode?: "login" | "signup";
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // True when this deployment cannot check the password itself, so the only
-  // working way in is the secure Auth0 page. Showing that instead of a plain
-  // error keeps the operator inside the app window.
+  const [showFields, setShowFields] = useState(false);
+  // True when this deployment cannot check the password itself, so the hosted
+  // page is the only working way in.
   const [useSecurePage, setUseSecurePage] = useState(false);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -43,6 +57,7 @@ export function DesktopPasswordSignIn({ next }: { next?: string | null }) {
       if (!response.ok) {
         if (result.error === "password_grant_disabled") {
           setUseSecurePage(true);
+          setShowFields(false);
           return;
         }
         setError(messageFor(result.error));
@@ -57,93 +72,113 @@ export function DesktopPasswordSignIn({ next }: { next?: string | null }) {
     }
   }
 
-  const signUpUrl = new URL("/sign-up", window.location.origin);
-  signUpUrl.searchParams.set("next", next ?? "/desktop");
+  const returnTo = next ?? "/desktop";
 
-  // The hosted page stays in the app window too. It is the way in when the
-  // account uses extra verification, a social login, or another account.
-  const hostedUrl = new URL("/auth/login", window.location.origin);
-  hostedUrl.searchParams.set("returnTo", next ?? "/desktop");
+  const signInUrl = new URL("/auth/login", window.location.origin);
+  signInUrl.searchParams.set("returnTo", returnTo);
 
-  if (useSecurePage) {
+  const signUpUrl = new URL("/auth/login", window.location.origin);
+  signUpUrl.searchParams.set("returnTo", returnTo);
+  signUpUrl.searchParams.set("screen_hint", "signup");
+
+  // Creating an account is always Auth0's hosted page: it owns the password
+  // rules, the email check and Google sign-up.
+  if (mode === "signup") {
     return (
       <div className="space-y-4">
-        <p className="rounded-xl border border-site-hair bg-site-ground px-4 py-3 text-[13px] leading-relaxed text-site-ink">
-          This deployment does not check passwords inside the app yet. Sign in
-          on the secure page. It opens here in this same window, not in a
-          browser.
-        </p>
-
         <a
-          href={hostedUrl.toString()}
+          href={signUpUrl.toString()}
           className="focus-ring flex w-full min-h-control items-center justify-center rounded-xl bg-site-accent px-4 text-center text-sm font-semibold text-site-ground transition-colors duration-150 hover:bg-site-accentLight"
         >
-          Continue on the secure page
+          Create your account
         </a>
-
-        <button
-          type="button"
-          onClick={() => {
-            setUseSecurePage(false);
-            setError(null);
-          }}
+        <a
+          href={signInUrl.toString()}
           className="focus-ring flex w-full min-h-control items-center justify-center rounded-xl border border-site-hair bg-transparent px-4 text-center text-sm font-medium text-site-ink transition-colors duration-150 hover:bg-site-raised"
         >
-          Try the email and password again
-        </button>
+          Already have an account? Sign in
+        </a>
       </div>
     );
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <label className="block">
-        <span className="eyebrow block">Email</span>
-        <input
-          type="email"
-          name="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder="you@yourisp.co.ke"
-          className="mt-2.5 h-control w-full rounded-panel border border-site-hair bg-site-ground px-4 text-[15px] text-site-ink focus-ring transition-colors duration-150 placeholder:text-site-faint focus:border-site-accent"
-        />
-      </label>
-
-      <label className="block">
-        <span className="eyebrow block">Password</span>
-        <input
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className="mt-2.5 h-control w-full rounded-panel border border-site-hair bg-site-ground px-4 text-[15px] text-site-ink focus-ring transition-colors duration-150 focus:border-site-accent"
-        />
-      </label>
-
-      {error ? (
-        <p role="alert" className="rounded-xl border border-site-copper/30 bg-site-copper/[0.07] px-4 py-3 text-[13px] leading-relaxed text-site-ink">
-          {error}
-        </p>
-      ) : null}
-
-      <button
-        type="submit"
-        disabled={busy}
-        className="focus-ring flex w-full min-h-control items-center justify-center rounded-xl bg-site-accent px-4 text-sm font-semibold text-site-ground transition-colors duration-150 hover:bg-site-accentLight disabled:opacity-60"
-      >
-        {busy ? "Signing in…" : "Sign in"}
-      </button>
-
+    <div className="space-y-4">
       <a
-        href={hostedUrl.toString()}
-        className="focus-ring flex w-full min-h-control items-center justify-center rounded-xl border border-site-hair bg-site-panel px-4 text-center text-sm font-medium text-site-ink transition-colors duration-150 hover:bg-site-panel/70"
+        href={signInUrl.toString()}
+        className="focus-ring flex w-full min-h-control items-center justify-center rounded-xl bg-site-accent px-4 text-center text-sm font-semibold text-site-ground transition-colors duration-150 hover:bg-site-accentLight"
       >
-        Sign in with the secure page instead
+        Sign in
       </a>
+
+      {useSecurePage ? (
+        <p
+          role="status"
+          className="rounded-xl border border-site-hair bg-site-ground px-4 py-3 text-[13px] leading-relaxed text-site-ink"
+        >
+          This deployment cannot check passwords inside the app yet. Use the
+          sign-in button above. The secure page opens here in this same window.
+        </p>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setShowFields((shown) => !shown);
+            setError(null);
+          }}
+          className="focus-ring flex w-full min-h-control items-center justify-center rounded-xl border border-site-hair bg-transparent px-4 text-center text-sm font-medium text-site-ink transition-colors duration-150 hover:bg-site-raised"
+        >
+          {showFields ? "Hide the email and password fields" : "Use email and password instead"}
+        </button>
+      )}
+
+      {showFields && !useSecurePage ? (
+        <form onSubmit={submit} className="space-y-4 border-t border-site-hair pt-4">
+          <label className="block">
+            <span className="eyebrow block">Email</span>
+            <input
+              type="email"
+              name="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@yourisp.co.ke"
+              className="mt-2.5 h-control w-full rounded-panel border border-site-hair bg-site-ground px-4 text-[15px] text-site-ink focus-ring transition-colors duration-150 placeholder:text-site-faint focus:border-site-accent"
+            />
+          </label>
+
+          <label className="block">
+            <span className="eyebrow block">Password</span>
+            <input
+              type="password"
+              name="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="mt-2.5 h-control w-full rounded-panel border border-site-hair bg-site-ground px-4 text-[15px] text-site-ink focus-ring transition-colors duration-150 focus:border-site-accent"
+            />
+          </label>
+
+          {error ? (
+            <p
+              role="alert"
+              className="rounded-xl border border-site-copper/30 bg-site-copper/[0.07] px-4 py-3 text-[13px] leading-relaxed text-site-ink"
+            >
+              {error}
+            </p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="focus-ring flex w-full min-h-control items-center justify-center rounded-xl bg-site-accent px-4 text-sm font-semibold text-site-ground transition-colors duration-150 hover:bg-site-accentLight disabled:opacity-60"
+          >
+            {busy ? "Signing in…" : "Sign in with email and password"}
+          </button>
+        </form>
+      ) : null}
 
       <a
         href={signUpUrl.toString()}
@@ -151,7 +186,7 @@ export function DesktopPasswordSignIn({ next }: { next?: string | null }) {
       >
         New to Tenvik? Create an account
       </a>
-    </form>
+    </div>
   );
 }
 
@@ -162,9 +197,9 @@ function messageFor(code: string | undefined): string {
     case "email_unverified":
       return "Verify your email address first. Check your inbox for the link, then sign in again.";
     case "mfa_required":
-      return "This account uses extra verification. Finish signing in on the website, then return here.";
+      return "This account uses extra verification. Use the sign-in button above instead.";
     case "password_grant_disabled":
-      return "This deployment cannot check passwords inside the app yet. Use the secure page.";
+      return "This deployment cannot check passwords inside the app yet. Use the sign-in button above.";
     case "organisation_inactive":
       return "Your access to that organisation is not active. Ask an administrator.";
     case "identity_conflict":

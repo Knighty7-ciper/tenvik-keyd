@@ -836,7 +836,10 @@ app.whenReady().then(async () => {
     app.setAppUserModelId("ke.co.tenvik.desktop");
   }
 
-  await loadHostedAuthOrigin();
+  // The window opens now. The hosted sign-in origin is only needed when the
+  // operator reaches the secure page, so it is fetched alongside the first
+  // page instead of holding the window back by up to five seconds.
+  void loadHostedAuthOrigin();
   createWindow();
 
   if (app.isPackaged && ["win32", "linux"].includes(process.platform)) {
