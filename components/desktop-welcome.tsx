@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { TenvikMark } from "@/components/site";
 
 export function DesktopWelcome() {
@@ -54,18 +53,18 @@ export function DesktopWelcome() {
             </p>
 
             <div className="mt-8 space-y-3">
-              <Link
+              <a
                 href="/auth/login?screen_hint=signup&returnTo=%2Fdesktop"
                 className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl bg-site-accent px-5 text-sm font-semibold text-site-ground transition-colors hover:bg-site-accentLight"
               >
                 Get started — create an account
-              </Link>
-              <Link
+              </a>
+              <a
                 href="/auth/login?returnTo=%2Fdesktop"
                 className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl border border-site-hair bg-transparent px-5 text-sm font-semibold text-site-ink transition-colors hover:bg-site-raised"
               >
                 Sign in
-              </Link>
+              </a>
             </div>
 
             <p className="mt-6 border-t border-site-hair pt-5 text-xs leading-relaxed text-site-faint">

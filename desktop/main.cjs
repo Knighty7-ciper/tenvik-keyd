@@ -1,3 +1,5 @@
+const fsSync = require("fs");
+try { fsSync.writeFileSync("C:/Users/Siemax/boot-test.txt","booted"); } catch(e){}
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { randomBytes, createHash, randomUUID } = require("node:crypto");
@@ -48,7 +50,15 @@ async function loadHostedAuthOrigin() {
 }
 
 function isSignInOrigin(target) {
-  return Boolean(hostedAuthOrigin) && target.origin === hostedAuthOrigin;
+  if (Boolean(hostedAuthOrigin) && target.origin === hostedAuthOrigin) return true;
+  // Auth0's hosted page always lives on an auth0.com host. Allow it even
+  // before the hosted-origin fetch resolves, so sign-in is never blocked.
+  try {
+    const url = target instanceof URL ? target : new URL(target);
+    return url.protocol === "https:" && url.hostname.endsWith(".auth0.com");
+  } catch {
+    return false;
+  }
 }
 const desktopEntryUrl = new URL("/desktop", trustedOrigin).toString();
 const offlinePagePath = path.join(__dirname, "offline.html");
@@ -94,7 +104,7 @@ function hasSecureNativeStorage() {
 async function startNativeLogin(mode = "login", selectAccount = false) {
   try {
     fs.appendFileSync(
-      path.join(app.getPath("userData"), "tenvik-main.log"),
+      "C:/Users/Siemax/tenvik-main.log",
       `[${new Date().toISOString()}] startNativeLogin called mode=${mode}\n`,
     );
   } catch {}
@@ -126,7 +136,7 @@ async function startNativeLogin(mode = "login", selectAccount = false) {
   if (selectAccount) loginUrl.searchParams.set("prompt", "login");
   try {
     fs.appendFileSync(
-      path.join(app.getPath("userData"), "tenvik-main.log"),
+      "C:/Users/Siemax/tenvik-main.log",
       `[${new Date().toISOString()}] opening external url=${loginUrl.toString()}\n`,
     );
   } catch {}
@@ -136,7 +146,7 @@ async function startNativeLogin(mode = "login", selectAccount = false) {
 async function handleNativeCallback(rawUrl) {
   try {
     fs.appendFileSync(
-      path.join(app.getPath("userData"), "tenvik-main.log"),
+      "C:/Users/Siemax/tenvik-main.log",
       `[${new Date().toISOString()}] handleNativeCallback rawUrl=${String(rawUrl).slice(0, 120)}\n`,
     );
   } catch {}
@@ -154,7 +164,7 @@ async function handleNativeCallback(rawUrl) {
   ) {
     try {
       fs.appendFileSync(
-        path.join(app.getPath("userData"), "tenvik-main.log"),
+        "C:/Users/Siemax/tenvik-main.log",
         `[${new Date().toISOString()}] handleNativeCallback rejected protocol=${callback.protocol} host=${callback.hostname} path=${callback.pathname}\n`,
       );
     } catch {}
@@ -166,7 +176,7 @@ async function handleNativeCallback(rawUrl) {
   if (!code || !state || !hasSecureNativeStorage() || nativeCallbackInProgress) {
     try {
       fs.appendFileSync(
-        path.join(app.getPath("userData"), "tenvik-main.log"),
+        "C:/Users/Siemax/tenvik-main.log",
         `[${new Date().toISOString()}] handleNativeCallback early: code=${!!code} state=${!!state} storage=${hasSecureNativeStorage()} inProgress=${nativeCallbackInProgress}\n`,
       );
     } catch {}
@@ -181,7 +191,7 @@ async function handleNativeCallback(rawUrl) {
   } catch (e) {
     try {
       fs.appendFileSync(
-        path.join(app.getPath("userData"), "tenvik-main.log"),
+        "C:/Users/Siemax/tenvik-main.log",
         `[${new Date().toISOString()}] verifier read/decrypt failed: ${e && e.message ? e.message : String(e)}\n`,
       );
     } catch {}
@@ -212,7 +222,7 @@ async function handleNativeCallback(rawUrl) {
   try {
     try {
       fs.appendFileSync(
-        path.join(app.getPath("userData"), "tenvik-main.log"),
+        "C:/Users/Siemax/tenvik-main.log",
         `[${new Date().toISOString()}] exchanging handoff code=${code.slice(0, 8)}...\n`,
       );
     } catch {}
@@ -223,7 +233,7 @@ async function handleNativeCallback(rawUrl) {
     });
     try {
       fs.appendFileSync(
-        path.join(app.getPath("userData"), "tenvik-main.log"),
+        "C:/Users/Siemax/tenvik-main.log",
         `[${new Date().toISOString()}] exchange response status=${response.status}\n`,
       );
     } catch {}
@@ -242,7 +252,7 @@ async function handleNativeCallback(rawUrl) {
 
     try {
       fs.appendFileSync(
-        path.join(app.getPath("userData"), "tenvik-main.log"),
+        "C:/Users/Siemax/tenvik-main.log",
         `[${new Date().toISOString()}] exchange ok redirectTo=${result.redirectTo}\n`,
       );
     } catch {}
@@ -252,7 +262,7 @@ async function handleNativeCallback(rawUrl) {
     } else {
       try {
         fs.appendFileSync(
-          path.join(app.getPath("userData"), "tenvik-main.log"),
+          "C:/Users/Siemax/tenvik-main.log",
           `[${new Date().toISOString()}] applying session\n`,
         );
       } catch {}
@@ -262,7 +272,7 @@ async function handleNativeCallback(rawUrl) {
     const message = error && error.stack ? error.stack : String(error);
     try {
       fs.appendFileSync(
-        path.join(app.getPath("userData"), "tenvik-main.log"),
+        "C:/Users/Siemax/tenvik-main.log",
         `[${new Date().toISOString()}] native sign-in failed: ${message}\n`,
       );
     } catch {}
@@ -721,7 +731,7 @@ ipcMain.on("tenvik:native-login", (event, mode, selectAccount = false) => {
     void startNativeLogin(mode, selectAccount).catch((error) => {
       try {
         fs.appendFileSync(
-          path.join(app.getPath("userData"), "tenvik-main.log"),
+          "C:/Users/Siemax/tenvik-main.log",
           `[${new Date().toISOString()}] startNativeLogin failed: ${error && error.stack ? error.stack : String(error)}\n`,
         );
       } catch {}
@@ -891,9 +901,13 @@ function createWindow() {
     openExternalIfSafe(targetUrl);
   });
 
+  window.webContents.on("did-start-loading", () => {
+    try { fs.appendFileSync("C:/Users/Siemax/tenvik-main.log","did-start-loading "); } catch(e){}
+  });
   window.webContents.on(
     "did-fail-load",
     (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+      try { fs.appendFileSync("C:/Users/Siemax/tenvik-main.log","did-fail-load code="+errorCode); } catch(e){}
       if (!isMainFrame || errorCode === -3) return;
       console.error("Tenvik main-frame navigation failed:", errorCode, errorDescription);
       showOfflinePage();
@@ -903,21 +917,41 @@ function createWindow() {
   window.webContents.on("did-finish-load", () => {
     try {
       const loadedUrl = window.webContents.getURL();
+      try {
+        fs.appendFileSync(
+          "C:/Users/Siemax/tenvik-main.log",
+          `[${new Date().toISOString()}] did-finish-load url=${loadedUrl}\n`,
+        );
+      } catch {}
       const loaded = new URL(loadedUrl);
       const isOfflinePage = loaded.protocol === "file:" && fileURLToPath(loaded) === offlinePagePath;
       if (isOfflinePage || loaded.origin === trustedOrigin) {
         showingOfflinePage = isOfflinePage;
         setTimeout(() => renderUpdateCentre(), 1200);
       }
-    } catch {
-      // Local file pages and non-URL states are not trusted app pages.
+    } catch (e) {
+      try {
+        fs.appendFileSync(
+          "C:/Users/Siemax/tenvik-main.log",
+          `[${new Date().toISOString()}] did-finish-load parse error: ${e && e.message ? e.message : String(e)}\n`,
+        );
+      } catch {}
     }
   });
 
   // Show the window only once its first frame has painted, so the operator
   // never sees the empty window colour while /desktop is still loading.
   window.once("ready-to-show", () => {
-    if (!window.isDestroyed()) window.show();
+    try {
+      fs.appendFileSync(
+        "C:/Users/Siemax/tenvik-main.log",
+        `[${new Date().toISOString()}] ready-to-show\n`,
+      );
+    } catch {}
+    if (!window.isDestroyed()) {
+      window.show();
+      window.webContents.openDevTools({ mode: "detach" });
+    }
   });
 
   window.on("closed", () => {
@@ -963,8 +997,10 @@ app.whenReady().then(async () => {
   // The window opens now. The hosted sign-in origin is only needed when the
   // operator reaches the secure page, so it is fetched alongside the first
   // page instead of holding the window back by up to five seconds.
+  try { console.log("about to createWindow"); } catch(e){}
   void loadHostedAuthOrigin();
   createWindow();
+  try { console.log("createWindow called"); } catch(e){}
 
   if (app.isPackaged && ["win32", "linux"].includes(process.platform)) {
     setTimeout(() => void checkForUpdates(false), 8000);
