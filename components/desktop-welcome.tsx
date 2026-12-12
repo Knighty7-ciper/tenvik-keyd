@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TenvikMark } from "@/components/site";
 
 /**
@@ -11,20 +11,28 @@ import { TenvikMark } from "@/components/site";
 export function DesktopWelcome() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"login" | "signup" | null>(null);
+  const [isDesktopApp, setIsDesktopApp] = useState(false);
+
+  useEffect(() => {
+    setIsDesktopApp(Boolean(window.tenvikDesktop?.startNativeLogin));
+  }, []);
 
   function start(mode: "login" | "signup") {
     setError(null);
+    if (!isDesktopApp) {
+      // In a plain browser, fall back to Auth0's own page in this window.
+      const url = new URL("/auth/login", window.location.origin);
+      url.searchParams.set("returnTo", "/desktop");
+      if (mode === "signup") url.searchParams.set("screen_hint", "signup");
+      window.location.assign(url.toString());
+      return;
+    }
     setBusy(mode);
     try {
-      if (window.tenvikDesktop?.startNativeLogin) {
-        window.tenvikDesktop.startNativeLogin(mode);
-      } else {
-        setError("Tenvik desktop sign-in is not available. Restart the app.");
-      }
+      window.tenvikDesktop?.startNativeLogin?.(mode);
     } catch {
       setError("Tenvik could not open the browser. Try again.");
     } finally {
-      // The browser opens asynchronously; clear the busy state shortly.
       window.setTimeout(() => setBusy(null), 1500);
     }
   }
@@ -44,8 +52,9 @@ export function DesktopWelcome() {
           </div>
 
           <p className="mt-5 text-sm leading-relaxed text-site-muted">
-            Sign in or create your account. Your browser opens for the secure
-            sign-in page, then returns you here.
+            {isDesktopApp
+              ? "Sign in or create your account. Your browser opens for the secure sign-in page, then returns you here."
+              : "Sign in or create your account."}
           </p>
 
           <div className="mt-8 space-y-3">
