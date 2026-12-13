@@ -66,8 +66,8 @@ import {
 } from "@/components/ui";
 import { BarChart, HorizontalBarChart } from "@/components/charts";
 import { QuickActions } from "@/components/quick-actions";
-import { PanelProblem } from "@/components/panel-status";
-import { loadTogether } from "@/lib/safe-load";
+import { panelOf } from "@/components/panel-status";
+import { load } from "@/lib/safe-load";
 import { readSubscriberAllowance } from "@/lib/platform/allowance";
 import {
   CashMeter,
@@ -205,15 +205,26 @@ export default async function DashboardPage({
   //
   // The panels cannot disagree with each other, because they are all
   // looking at the same rows from the same moment in time.
-  const loaded = await loadTogether([
-    getDashboardAnalytics(session),
-    getSubscriberCounts(session),
-    getNetworkStatus(session),
-    attentionSummary(session.tenantId),
-    provisioningHealth(session.tenantId),
-    subscriberFacts(session),
-    subscriberSales(session),
-    readSubscriberAllowance(session.tenantId),
+  // Each source loads on its own, and each panel draws only from sources
+  // that answered. A failure costs one panel, not the page.
+  const [
+    dataSrc,
+    countsSrc,
+    networkSrc,
+    attentionSrc,
+    provisioningSrc,
+    factsSrc,
+    salesSrc,
+    allowanceSrc,
+  ] = await Promise.all([
+    load(getDashboardAnalytics(session)),
+    load(getSubscriberCounts(session)),
+    load(getNetworkStatus(session)),
+    load(attentionSummary(session.tenantId)),
+    load(provisioningHealth(session.tenantId)),
+    load(subscriberFacts(session)),
+    load(subscriberSales(session)),
+    load(readSubscriberAllowance(session.tenantId)),
   ] as const);
 
   const header = (
@@ -231,72 +242,6 @@ export default async function DashboardPage({
     />
   );
 
-  // Every panel needs every source, so a partial read is not drawn at all.
-  if (!loaded.ok) {
-    return (
-      <>
-        {header}
-        <PanelProblem label="The dashboard" />
-      </>
-    );
-  }
-
-  const [
-    data,
-    counts,
-    network,
-    attention,
-    provisioning,
-    facts,
-    sales,
-    allowance,
-  ] = loaded.value;
-
-  // Worst first, so the band under the header is the one thing an operator
-  // reads before anything else.
-  const attentionItems = prioritise(attention);
-
-  // The money.
-  const cash = cashPosition(data.invoices, data.payments, now);
-  const mrrMinor = calculateMrr(data.subscriptions);
-  const arpuMinor = calculateArpu(data.subscriptions);
-  const arrears = calculateArrears(data.invoices, now).buckets;
-
-  // The series.
-  const revenue = revenueSeries(data.subscriptions, 6, now);
-  const book = subscriberSeries(data.subscriptions, 6, now);
-  const collections = collectionsByMonth(data.invoices, data.payments, 6, now);
-  const growth = growthSeries(data.subscriptions, 6, now);
-
-  // The book, as it stands.
-  const states = stateMix(data.subscriptions);
-  const plans = planMix(data.subscriptions);
-  const byPlan = revenueByPlan(data.subscriptions);
-  const access = accessMix(data.subscriptions);
-
-  // The network and the hotspot.
-  const usage = capUsageDistribution(data.usage);
-  const vouchers = voucherSummary(data.vouchers, now);
-
-  const wiredRouters = network.routers.filter(
-    (router) => router.wiringStatus === "wired",
-  ).length;
-  const provisionedOk =
-    provisioning.find((entry) => entry.state === "applied")?.itemCount ?? 0;
-  const provisionedBad =
-    provisioning.find((entry) => entry.state === "failed")?.itemCount ?? 0;
-
-  const stateSegments = [
-    { label: "Paying", value: states.active, className: "bg-emerald-500" },
-    { label: "On trial", value: states.trial, className: "bg-zinc-400" },
-    { label: "Suspended", value: states.suspended, className: "bg-amber-500" },
-    { label: "Expired", value: states.expired, className: "bg-rose-500" },
-    { label: "Cancelled", value: states.cancelled, className: "bg-zinc-600" },
-    { label: "Other", value: states.other, className: "bg-zinc-700" },
-  ];
-
-  const totalMrr = plans.reduce((s, p) => s + p.mrrMinor, 0n);
-
   return (
     <>
       {header}
@@ -307,7 +252,8 @@ export default async function DashboardPage({
         </div>
       )}
 
-      {allowance !== null && allowance.state !== "within" && (
+      {panelOf([allowanceSrc] as const, "Plan allowance", (allowance) =>
+        allowance.state === "within" ? null : (
         <div
           className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-panel border px-4 py-2.5 text-[12.5px] ${
             allowance.state === "over"
@@ -327,11 +273,14 @@ export default async function DashboardPage({
             See the plans
           </Link>
         </div>
+        ),
       )}
 
       <QuickActions />
 
-      {attentionItems.length > 0 && (
+      {panelOf([attentionSrc] as const, "What needs you", (attention) => {
+        const attentionItems = prioritise(attention);
+        return attentionItems.length > 0 ? (
         <section className="mb-4 overflow-hidden rounded-panel border border-zinc-800 bg-zinc-900 shadow-console">
           <div className="flex items-center justify-between border-b border-zinc-800/70 px-5 py-3">
             <div className="flex items-center gap-2.5">
@@ -382,13 +331,29 @@ export default async function DashboardPage({
             })}
           </ul>
         </section>
-      )}
+        ) : null;
+      })}
 
       {/* OPERATIONS.
           Money is the first question a dashboard answers. The second is
           whether the network is up, and it used to be five screens down
           under the charts. Four counts, one row, each one a link to the
           screen that can fix it. */}
+      {panelOf(
+        [networkSrc, provisioningSrc, countsSrc, dataSrc] as const,
+        "Operations",
+        (network, provisioning, counts, data) => {
+          const usage = capUsageDistribution(data.usage);
+          const wiredRouters = network.routers.filter(
+            (router) => router.wiringStatus === "wired",
+          ).length;
+          const provisionedOk =
+            provisioning.find((entry) => entry.state === "applied")?.itemCount ??
+            0;
+          const provisionedBad =
+            provisioning.find((entry) => entry.state === "failed")?.itemCount ?? 0;
+
+          return (
       <section className="mb-8 grid gap-px overflow-hidden rounded-panel border border-zinc-800 bg-zinc-800 shadow-console sm:grid-cols-2 lg:grid-cols-4">
           <OpsCell
             href="/dashboard/network"
@@ -430,6 +395,9 @@ export default async function DashboardPage({
             tone={counts.expiringSoon > 0 ? "warn" : "neutral"}
           />
         </section>
+          );
+        },
+      )}
 
       {/* THE STATE OF THE BUSINESS.
           One block, bigger than everything below it, because the money is
@@ -439,6 +407,13 @@ export default async function DashboardPage({
       {/* THE HERO. Opaque, with the accent on the rule rather than on a
           wash across the whole panel. Green is the accent in this product,
           not the wallpaper. */}
+      {panelOf([dataSrc] as const, "The state of the business", (data) => {
+        const cash = cashPosition(data.invoices, data.payments, now);
+        const mrrMinor = calculateMrr(data.subscriptions);
+        const arpuMinor = calculateArpu(data.subscriptions);
+        const states = stateMix(data.subscriptions);
+
+        return (
       <section className="relative mb-8 overflow-hidden rounded-panel border border-zinc-800 bg-zinc-900">
         <span aria-hidden className="block h-px bg-emerald-400/60" />
         <div className="relative px-5 py-6 sm:px-7 sm:py-7">
@@ -508,6 +483,8 @@ export default async function DashboardPage({
           <Reading>{readCashPosition(cash)}</Reading>
         </div>
       </section>
+        );
+      })}
 
 
       {/* ----------------------------------------------------------------
@@ -518,6 +495,11 @@ export default async function DashboardPage({
           windows down the side, products across — with the sign-in
           leaderboard beside it instead of on a row of its own.
           ---------------------------------------------------------------- */}
+      {panelOf(
+        [factsSrc, salesSrc] as const,
+        "Sold, and who is asking",
+        (facts, sales) => (
+        <>
       <SectionLabel>Sold</SectionLabel>
 
       <div className="mb-8 grid gap-4 lg:grid-cols-3">
@@ -594,11 +576,29 @@ export default async function DashboardPage({
           )}
         </Card>
       </div>
+        </>
+        ),
+      )}
 
 
       {/* ----------------------------------------------------------------
           MONEY
           ---------------------------------------------------------------- */}
+      {panelOf([dataSrc] as const, "Money", (data) => {
+        const revenue = revenueSeries(data.subscriptions, 6, now);
+        const collections = collectionsByMonth(
+          data.invoices,
+          data.payments,
+          6,
+          now,
+        );
+        const arrears = calculateArrears(data.invoices, now).buckets;
+        const cash = cashPosition(data.invoices, data.payments, now);
+        const plans = planMix(data.subscriptions);
+        const byPlan = revenueByPlan(data.subscriptions);
+
+        return (
+        <>
       <SectionLabel>Money</SectionLabel>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
@@ -749,11 +749,31 @@ export default async function DashboardPage({
           </>
         )}
       </Card>
+        </>
+        );
+      })}
 
 
       {/* ----------------------------------------------------------------
           PEOPLE
           ---------------------------------------------------------------- */}
+      {panelOf([dataSrc] as const, "People", (data) => {
+        const book = subscriberSeries(data.subscriptions, 6, now);
+        const states = stateMix(data.subscriptions);
+        const growth = growthSeries(data.subscriptions, 6, now);
+        const plans = planMix(data.subscriptions);
+        const totalMrr = plans.reduce((s, p) => s + p.mrrMinor, 0n);
+        const stateSegments = [
+          { label: "Paying", value: states.active, className: "bg-emerald-500" },
+          { label: "On trial", value: states.trial, className: "bg-zinc-400" },
+          { label: "Suspended", value: states.suspended, className: "bg-amber-500" },
+          { label: "Expired", value: states.expired, className: "bg-rose-500" },
+          { label: "Cancelled", value: states.cancelled, className: "bg-zinc-600" },
+          { label: "Other", value: states.other, className: "bg-zinc-700" },
+        ];
+
+        return (
+        <>
       <SectionLabel>People</SectionLabel>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
@@ -832,11 +852,20 @@ export default async function DashboardPage({
           )}
         </Card>
       </div>
+        </>
+        );
+      })}
 
 
       {/* ----------------------------------------------------------------
           NETWORK AND USAGE
           ---------------------------------------------------------------- */}
+      {panelOf([dataSrc] as const, "Network and usage", (data) => {
+        const usage = capUsageDistribution(data.usage);
+        const access = accessMix(data.subscriptions);
+
+        return (
+        <>
       <SectionLabel>Network and usage</SectionLabel>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
@@ -934,11 +963,19 @@ export default async function DashboardPage({
         </div>
         <Reading>{readAccessMix(access)}</Reading>
       </Card>
+        </>
+        );
+      })}
 
 
       {/* ----------------------------------------------------------------
           HOTSPOT
           ---------------------------------------------------------------- */}
+      {panelOf([dataSrc] as const, "Hotspot", (data) => {
+        const vouchers = voucherSummary(data.vouchers, now);
+
+        return (
+        <>
       <SectionLabel>Hotspot</SectionLabel>
 
       <div className="mb-8 grid gap-4 lg:grid-cols-3">
@@ -1032,12 +1069,19 @@ export default async function DashboardPage({
           <Reading>{readHotspotRevenue(vouchers)}</Reading>
         </Card>
       </div>
+        </>
+        );
+      })}
 
 
       {/* ----------------------------------------------------------------
           THE NETWORK, AND THE REST OF THE CONSOLE
           ---------------------------------------------------------------- */}
       <div className="grid gap-4 lg:grid-cols-3">
+        {panelOf(
+          [networkSrc, provisioningSrc] as const,
+          "Network & access",
+          (network, provisioning) => (
         <Card
           title="Network & access"
           description="The routers, and whether subscribers can actually connect"
@@ -1098,10 +1142,19 @@ export default async function DashboardPage({
             </ul>
           </div>
         </Card>
+          ),
+        )}
 
         {/* There used to be a second, five-step "Getting started" card
             here that disagreed with the setup page. The floating guide and
             /dashboard/setup own that job now. */}
+        {panelOf(
+          [dataSrc, countsSrc, networkSrc] as const,
+          "Trials and tickets",
+          (data, counts, network) => {
+            const states = stateMix(data.subscriptions);
+
+            return (
         <Card
           title="Trials and tickets"
           description="What is still running on the platform"
@@ -1124,6 +1177,9 @@ export default async function DashboardPage({
             />
           </dl>
         </Card>
+            );
+          },
+        )}
       </div>
 
 
