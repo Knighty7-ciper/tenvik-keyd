@@ -141,9 +141,22 @@ export function SiteFooter() {
         <Wordmark className="-mx-gutter pointer-events-none mt-12 select-none opacity-[0.12]" />
 
         <div className="mt-8 flex flex-col gap-3 border-t border-site-hair pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-site-faint">
-            © {new Date().getFullYear()} Tenvik. Nairobi, Kenya.
-          </p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+            <p className="text-xs text-site-faint">
+              © {new Date().getFullYear()} Tenvik. Nairobi, Kenya.
+            </p>
+            {/* The two legal pages. They sit with the copyright rather than
+                in a link column: a visitor looks for them at the bottom of
+                the page, not in the middle of the product links. */}
+            <nav aria-label="Legal" className="flex items-center gap-4 text-xs text-site-faint">
+              <Link href="/privacy" className="transition-colors duration-150 hover:text-site-ink">
+                Privacy notice
+              </Link>
+              <Link href="/terms" className="transition-colors duration-150 hover:text-site-ink">
+                Terms
+              </Link>
+            </nav>
+          </div>
           <p className="text-xs text-site-faint">
             Product details and current pricing are confirmed with the Tenvik team. Photography by Compare
             Fibre, Albert Stoynov and Ali Mkumbwa on Unsplash, and by Field

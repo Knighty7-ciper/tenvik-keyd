@@ -76,6 +76,14 @@ export function DesktopWelcome() {
 
         <footer className="flex flex-col gap-2 border-t border-site-hair pt-5 text-xs text-site-faint sm:flex-row sm:items-center sm:justify-between">
           <span>© {new Date().getFullYear()} Tenvik</span>
+          <nav aria-label="Legal" className="flex items-center gap-4">
+            <a href="/privacy" className="transition-colors hover:text-site-ink">
+              Privacy notice
+            </a>
+            <a href="/terms" className="transition-colors hover:text-site-ink">
+              Terms
+            </a>
+          </nav>
           <span>One platform for your ISP operations.</span>
         </footer>
       </div>

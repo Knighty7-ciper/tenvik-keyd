@@ -712,6 +712,16 @@ function openExternalIfSafe(rawUrl) {
 let lastSignInUrl = new URL("/auth/login?returnTo=%2Fdesktop", trustedOrigin).toString();
 let signInRecoveries = 0;
 
+/**
+ * True for the entry a sign-in starts from: the platform's own sign-in route,
+ * or the hosted page it hands the operator to. The retry reopens whichever
+ * one the operator actually used, so a sign-up attempt stays a sign-up.
+ */
+function isSignInEntry(target) {
+  if (isSignInOrigin(target)) return true;
+  return target.origin === trustedOrigin && target.pathname === "/auth/login";
+}
+
 const signInErrorText =
   /couldn.t find your session|something went wrong|invalid_request|state does not match/i;
 
@@ -876,7 +886,7 @@ function createWindow() {
 
     if (target.origin === trustedOrigin || isSignInOrigin(target)) {
       showingOfflinePage = false;
-      if (isSignInOrigin(target)) lastSignInUrl = targetUrl;
+      if (isSignInEntry(target)) lastSignInUrl = targetUrl;
       return;
     }
 

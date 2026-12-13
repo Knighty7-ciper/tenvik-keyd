@@ -191,6 +191,21 @@ export const ROUTES: RouteDef[] = [
     description: "Enquiry form, written to the platform database",
   },
   {
+    path: "/privacy",
+    label: "Privacy notice",
+    access: "public",
+    hidden: true,
+    description:
+      "What Tenvik keeps, and every outside company that receives data from it",
+  },
+  {
+    path: "/terms",
+    label: "Terms of service",
+    access: "public",
+    hidden: true,
+    description: "The terms for using the Tenvik platform and desktop app",
+  },
+  {
     path: "/sign-in",
     label: "Account sign-in",
     access: "public",
