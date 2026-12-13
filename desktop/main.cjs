@@ -1,5 +1,4 @@
 const fsSync = require("fs");
-try { fsSync.writeFileSync("C:/Users/Siemax/boot-test.txt","booted"); } catch(e){}
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { randomBytes, createHash, randomUUID } = require("node:crypto");
@@ -102,12 +101,6 @@ function hasSecureNativeStorage() {
 }
 
 async function startNativeLogin(mode = "login", selectAccount = false) {
-  try {
-    fs.appendFileSync(
-      "C:/Users/Siemax/tenvik-main.log",
-      `[${new Date().toISOString()}] startNativeLogin called mode=${mode}\n`,
-    );
-  } catch {}
   if (mode !== "login" && mode !== "signup") {
     throw new Error("Unsupported native authentication mode.");
   }
@@ -134,22 +127,10 @@ async function startNativeLogin(mode = "login", selectAccount = false) {
   loginUrl.searchParams.set("state", state);
   if (mode === "signup") loginUrl.searchParams.set("screen_hint", "signup");
   if (selectAccount) loginUrl.searchParams.set("prompt", "login");
-  try {
-    fs.appendFileSync(
-      "C:/Users/Siemax/tenvik-main.log",
-      `[${new Date().toISOString()}] opening external url=${loginUrl.toString()}\n`,
-    );
-  } catch {}
   await shell.openExternal(loginUrl.toString());
 }
 
 async function handleNativeCallback(rawUrl) {
-  try {
-    fs.appendFileSync(
-      "C:/Users/Siemax/tenvik-main.log",
-      `[${new Date().toISOString()}] handleNativeCallback rawUrl=${String(rawUrl).slice(0, 120)}\n`,
-    );
-  } catch {}
   let callback;
   try {
     callback = new URL(rawUrl);
@@ -162,24 +143,12 @@ async function handleNativeCallback(rawUrl) {
     callback.hostname !== "auth" ||
     callback.pathname !== "/callback"
   ) {
-    try {
-      fs.appendFileSync(
-        "C:/Users/Siemax/tenvik-main.log",
-        `[${new Date().toISOString()}] handleNativeCallback rejected protocol=${callback.protocol} host=${callback.hostname} path=${callback.pathname}\n`,
-      );
-    } catch {}
     return;
   }
 
   const code = callback.searchParams.get("code");
   const state = callback.searchParams.get("state");
   if (!code || !state || !hasSecureNativeStorage() || nativeCallbackInProgress) {
-    try {
-      fs.appendFileSync(
-        "C:/Users/Siemax/tenvik-main.log",
-        `[${new Date().toISOString()}] handleNativeCallback early: code=${!!code} state=${!!state} storage=${hasSecureNativeStorage()} inProgress=${nativeCallbackInProgress}\n`,
-      );
-    } catch {}
     return;
   }
   nativeCallbackInProgress = true;
@@ -188,13 +157,7 @@ async function handleNativeCallback(rawUrl) {
   try {
     const encrypted = await fs.readFile(nativeVerifierPath);
     pending = JSON.parse(safeStorage.decryptString(encrypted));
-  } catch (e) {
-    try {
-      fs.appendFileSync(
-        "C:/Users/Siemax/tenvik-main.log",
-        `[${new Date().toISOString()}] verifier read/decrypt failed: ${e && e.message ? e.message : String(e)}\n`,
-      );
-    } catch {}
+  } catch {
     nativeCallbackInProgress = false;
     return;
   }
@@ -220,23 +183,11 @@ async function handleNativeCallback(rawUrl) {
   }
 
   try {
-    try {
-      fs.appendFileSync(
-        "C:/Users/Siemax/tenvik-main.log",
-        `[${new Date().toISOString()}] exchanging handoff code=${code.slice(0, 8)}...\n`,
-      );
-    } catch {}
     const response = await fetch(new URL("/api/auth/native/exchange", trustedOrigin), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ code, verifier: pending.verifier, state }),
     });
-    try {
-      fs.appendFileSync(
-        "C:/Users/Siemax/tenvik-main.log",
-        `[${new Date().toISOString()}] exchange response status=${response.status}\n`,
-      );
-    } catch {}
     if (!response.ok) throw new Error("The sign-in handoff expired. Start sign-in again.");
 
     const result = await response.json();
@@ -250,32 +201,14 @@ async function handleNativeCallback(rawUrl) {
       throw new Error("The sign-in service returned an invalid session.");
     }
 
-    try {
-      fs.appendFileSync(
-        "C:/Users/Siemax/tenvik-main.log",
-        `[${new Date().toISOString()}] exchange ok redirectTo=${result.redirectTo}\n`,
-      );
-    } catch {}
     pendingNativeSession = result;
     if (!mainWindow || mainWindow.isDestroyed()) {
       createWindow();
     } else {
-      try {
-        fs.appendFileSync(
-          "C:/Users/Siemax/tenvik-main.log",
-          `[${new Date().toISOString()}] applying session\n`,
-        );
-      } catch {}
       await applyNativeSession(mainWindow, result);
     }
   } catch (error) {
     const message = error && error.stack ? error.stack : String(error);
-    try {
-      fs.appendFileSync(
-        "C:/Users/Siemax/tenvik-main.log",
-        `[${new Date().toISOString()}] native sign-in failed: ${message}\n`,
-      );
-    } catch {}
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send(
         "tenvik:native-login-error",
@@ -729,12 +662,6 @@ ipcMain.handle("tenvik:site-runtime-status", async (event) => {
 ipcMain.on("tenvik:native-login", (event, mode, selectAccount = false) => {
   if (isTrustedSender(event)) {
     void startNativeLogin(mode, selectAccount).catch((error) => {
-      try {
-        fs.appendFileSync(
-          "C:/Users/Siemax/tenvik-main.log",
-          `[${new Date().toISOString()}] startNativeLogin failed: ${error && error.stack ? error.stack : String(error)}\n`,
-        );
-      } catch {}
       event.sender.send(
         "tenvik:native-login-error",
         error instanceof Error && error.message.includes("Secure operating-system storage")
@@ -770,6 +697,81 @@ function openExternalIfSafe(rawUrl) {
   } catch {
     // Ignore malformed or unsupported navigation targets.
   }
+}
+
+/*
+ * Sign-in recovery.
+ *
+ * Auth0 keeps the state of one sign-in attempt in a transaction cookie. When
+ * that transaction has already been used, has expired, or the tenant's own
+ * session cookie is gone, Auth0 answers with an error page — "Oops! Something
+ * went wrong" / "couldn't find your session" — instead of the login form. The
+ * operator cannot get past that page without clearing the app's cookies by
+ * hand. So the app clears the stale transaction and opens sign-in again, once.
+ */
+let lastSignInUrl = new URL("/auth/login?returnTo=%2Fdesktop", trustedOrigin).toString();
+let signInRecoveries = 0;
+
+const signInErrorText =
+  /couldn.t find your session|something went wrong|invalid_request|state does not match/i;
+
+async function clearSignInCookies(webSession) {
+  let cookies = [];
+  try {
+    cookies = await webSession.cookies.get({});
+  } catch {
+    return;
+  }
+
+  for (const cookie of cookies) {
+    const onAuth0 =
+      cookie.domain === "auth0.com" || cookie.domain.endsWith(".auth0.com");
+    const transactionCookie = cookie.name.startsWith("__txn_");
+    if (!onAuth0 && !transactionCookie) continue;
+
+    const host = cookie.domain.replace(/^\./, "");
+    const url = `${cookie.secure ? "https" : "http"}://${host}${cookie.path || "/"}`;
+    try {
+      await webSession.cookies.remove(url, cookie.name);
+    } catch {
+      // A cookie that cannot be removed must not stop the retry.
+    }
+  }
+}
+
+async function recoverFailedSignIn(window, loaded) {
+  if (window.isDestroyed()) return;
+
+  let text = "";
+  try {
+    text = await window.webContents.executeJavaScript(
+      "document.body ? document.body.innerText : ''",
+      true,
+    );
+  } catch {
+    return;
+  }
+
+  if (!signInErrorText.test(String(text))) return;
+
+  // One automatic retry only, so a tenant that always fails cannot loop.
+  if (signInRecoveries > 0) return;
+  signInRecoveries += 1;
+
+  try {
+    fsSync.appendFileSync(
+      path.join(app.getPath("userData"), "sign-in-debug.log"),
+      `[${new Date().toISOString()}] url=${loaded.toString().slice(0, 200)} text=${String(text).replace(/\s+/g, " ").slice(0, 300)}\n`,
+    );
+  } catch {
+    // The log is a convenience, not part of the flow.
+  }
+
+  await clearSignInCookies(window.webContents.session);
+  if (window.isDestroyed()) return;
+  await window.loadURL(lastSignInUrl).catch((error) => {
+    console.error("Unable to restart sign-in:", error);
+  });
 }
 
 function createWindow() {
@@ -874,6 +876,7 @@ function createWindow() {
 
     if (target.origin === trustedOrigin || isSignInOrigin(target)) {
       showingOfflinePage = false;
+      if (isSignInOrigin(target)) lastSignInUrl = targetUrl;
       return;
     }
 
@@ -901,13 +904,9 @@ function createWindow() {
     openExternalIfSafe(targetUrl);
   });
 
-  window.webContents.on("did-start-loading", () => {
-    try { fs.appendFileSync("C:/Users/Siemax/tenvik-main.log","did-start-loading "); } catch(e){}
-  });
   window.webContents.on(
     "did-fail-load",
     (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
-      try { fs.appendFileSync("C:/Users/Siemax/tenvik-main.log","did-fail-load code="+errorCode); } catch(e){}
       if (!isMainFrame || errorCode === -3) return;
       console.error("Tenvik main-frame navigation failed:", errorCode, errorDescription);
       showOfflinePage();
@@ -915,43 +914,33 @@ function createWindow() {
   );
 
   window.webContents.on("did-finish-load", () => {
+    let loaded;
     try {
-      const loadedUrl = window.webContents.getURL();
-      try {
-        fs.appendFileSync(
-          "C:/Users/Siemax/tenvik-main.log",
-          `[${new Date().toISOString()}] did-finish-load url=${loadedUrl}\n`,
-        );
-      } catch {}
-      const loaded = new URL(loadedUrl);
-      const isOfflinePage = loaded.protocol === "file:" && fileURLToPath(loaded) === offlinePagePath;
-      if (isOfflinePage || loaded.origin === trustedOrigin) {
-        showingOfflinePage = isOfflinePage;
-        setTimeout(() => renderUpdateCentre(), 1200);
-      }
-    } catch (e) {
-      try {
-        fs.appendFileSync(
-          "C:/Users/Siemax/tenvik-main.log",
-          `[${new Date().toISOString()}] did-finish-load parse error: ${e && e.message ? e.message : String(e)}\n`,
-        );
-      } catch {}
+      loaded = new URL(window.webContents.getURL());
+    } catch {
+      return;
+    }
+
+    // Auth0 answers a used or expired sign-in transaction with an error page
+    // instead of the login form. Clear the stale transaction and open the
+    // sign-in again, so the operator is not left on a dead end.
+    if (isSignInOrigin(loaded)) {
+      void recoverFailedSignIn(window, loaded);
+      return;
+    }
+
+    const isOfflinePage = loaded.protocol === "file:" && fileURLToPath(loaded) === offlinePagePath;
+    if (isOfflinePage || loaded.origin === trustedOrigin) {
+      showingOfflinePage = isOfflinePage;
+      signInRecoveries = 0;
+      setTimeout(() => renderUpdateCentre(), 1200);
     }
   });
 
   // Show the window only once its first frame has painted, so the operator
   // never sees the empty window colour while /desktop is still loading.
   window.once("ready-to-show", () => {
-    try {
-      fs.appendFileSync(
-        "C:/Users/Siemax/tenvik-main.log",
-        `[${new Date().toISOString()}] ready-to-show\n`,
-      );
-    } catch {}
-    if (!window.isDestroyed()) {
-      window.show();
-      window.webContents.openDevTools({ mode: "detach" });
-    }
+    if (!window.isDestroyed()) window.show();
   });
 
   window.on("closed", () => {
