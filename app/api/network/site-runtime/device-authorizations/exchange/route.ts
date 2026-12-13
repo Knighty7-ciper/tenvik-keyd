@@ -16,6 +16,13 @@ function credentialContext(authorizationId: string, purpose: "management" | "dis
   return `site-runtime-device-authorization:${authorizationId}:${purpose}`;
 }
 
+/** A router still owned by a connector that was never revoked. */
+class RouterAlreadyBoundError extends Error {
+  constructor(readonly connectorNames: string[]) {
+    super("ROUTER_ALREADY_BOUND");
+  }
+}
+
 const ExchangeRequest = z.object({
   userCode: z.string().regex(/^[A-Fa-f0-9]{16}$/),
 }).strict();
@@ -46,6 +53,7 @@ export async function POST(request: Request) {
   const userCodeHash = hashSiteRuntimeDeviceCode(normalizedCode);
   const now = new Date();
 
+  const state: { blocked: string[] | null } = { blocked: null };
   const result = await withToken(userCodeHash, async (tx) => {
     const rows = await tx.$queryRaw<AuthorizationRow[]>`
       SELECT id, tenant_id, site_id, name, router_ids, expires_at, consumed_at,
@@ -134,6 +142,28 @@ export async function POST(request: Request) {
       },
       select: { id: true, name: true, siteId: true, status: true, tokenPrefix: true },
     });
+    // A router has one management connector at a time. Re-enrolling a site
+    // after the old machine was replaced must release that router, but only
+    // when the old connector is revoked: silently taking a router away from
+    // a connector that is still running would strand two live services.
+    const existingBindings = await tx.routerConnectorBinding.findMany({
+      where: { tenantId: grant.tenant_id, nasDeviceId: { in: routerIds } },
+      select: { id: true, connector: { select: { name: true, revokedAt: true } } },
+    });
+    const liveBindings = existingBindings.filter(
+      (binding) => binding.connector.revokedAt === null,
+    );
+    if (liveBindings.length > 0) {
+      throw new RouterAlreadyBoundError(
+        [...new Set(liveBindings.map((binding) => binding.connector.name))],
+      );
+    }
+    if (existingBindings.length > 0) {
+      await tx.routerConnectorBinding.deleteMany({
+        where: { id: { in: existingBindings.map((binding) => binding.id) } },
+      });
+    }
+
     await tx.routerConnectorBinding.createMany({
       data: routerIds.map((nasDeviceId) => ({
         tenantId: grant.tenant_id,
@@ -158,7 +188,22 @@ export async function POST(request: Request) {
     });
 
     return { siteId: grant.site_id, routerIds, managementToken, discoveryToken, site, connector, collector };
+  }).catch((error) => {
+    if (error instanceof RouterAlreadyBoundError) {
+      state.blocked = error.connectorNames;
+      return null;
+    }
+    throw error;
   });
+
+  if (state.blocked) {
+    return json(
+      {
+        error: `this router is still bound to ${state.blocked.join(", ")}. Revoke that connector in Tenvik, then create a new setup code.`,
+      },
+      { status: 409 },
+    );
+  }
 
   if (!result) return json({ error: "this code is invalid, expired, already confirmed, or outside its recovery window; create a new code in Tenvik" }, { status: 410 });
 
