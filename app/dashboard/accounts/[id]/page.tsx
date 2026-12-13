@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import {
+  describeProvision,
   formatAccountDate,
   formatBytes,
   loadAccessAccounts,
@@ -63,6 +64,7 @@ export default async function AccountDetailPage({
   if (!account) notFound();
 
   const canReveal = session.role === "admin" || session.role === "manager";
+  const provision = describeProvision(account);
 
   return (
     <>
@@ -166,9 +168,16 @@ export default async function AccountDetailPage({
             />
             <Fact label="Site" value={account.siteName ?? "No site set"} />
             <Fact
-              label="Provisioned"
-              value={account.provisionState ?? "Not projected"}
-              detail="What the radius projection says"
+              label="On the network"
+              value={provision?.label ?? "Not sent yet"}
+              detail={provision?.detail ?? undefined}
+              tone={
+                provision?.tone === "warn"
+                  ? "warn"
+                  : provision?.tone === "good"
+                    ? "good"
+                    : "plain"
+              }
             />
             <Fact
               label="Last seen on"

@@ -96,9 +96,10 @@ export function AccessAccountCreateForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form onSubmit={submit} className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Select
+          className="sm:col-span-2"
           label="Subscriber"
           name="subscriptionId"
           value={subscriptionId}
@@ -116,14 +117,14 @@ export function AccessAccountCreateForm({
             ...subscribers.map((sub) => ({
               value: sub.id,
               label: sub.hasAccount
-                ? `${sub.name} — ${sub.accountNumber} (already has an account)`
-                : `${sub.name} — ${sub.accountNumber}`,
+                ? `${sub.name} · ${sub.accountNumber} — already has an account`
+                : `${sub.name} · ${sub.accountNumber}`,
             })),
           ]}
           hint={
             chosen
-              ? `Plan: ${chosen.planName} · currently ${chosen.username}`
-              : "Only subscribers without an account are listed first."
+              ? `Plan ${chosen.planName} · the account would be ${chosen.username}`
+              : "Subscribers without an account go first."
           }
         />
 
@@ -133,7 +134,7 @@ export function AccessAccountCreateForm({
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           placeholder="acc0001"
-          hint="What the subscriber types to connect"
+          hint="What the subscriber types to connect."
         />
 
         <Input
@@ -143,7 +144,7 @@ export function AccessAccountCreateForm({
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           placeholder="leave blank for one to be made"
-          hint="At least eight characters"
+          hint="Eight characters or more. Blank makes one."
         />
 
         <Select
@@ -155,28 +156,31 @@ export function AccessAccountCreateForm({
             { value: "pppoe", label: "PPPoE secret" },
             { value: "hotspot", label: "Hotspot user" },
           ]}
-          hint="Which kind of account the router holds"
+          hint="The kind of record the router holds."
+        />
+
+        <Select
+          label="Put it on a router as well"
+          name="routerId"
+          value={routerId}
+          onChange={(event) => setRouterId(event.target.value)}
+          options={[
+            { value: "", label: "No — let the platform do it" },
+            ...routers.map((router) => ({ value: router.id, label: router.name })),
+          ]}
+          hint="Optional. Choose a router to write it there too."
         />
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[16rem]">
-          <Select
-            label="Put it on this router"
-            name="routerId"
-            value={routerId}
-            onChange={(event) => setRouterId(event.target.value)}
-            options={[
-              { value: "", label: "Let the platform provision it" },
-              ...routers.map((router) => ({ value: router.id, label: router.name })),
-            ]}
-            hint="Optional. The account is written to the router as well."
-          />
-        </div>
-
+      <div className="flex flex-wrap items-center gap-3 border-t border-zinc-800/60 pt-3">
         <Button type="submit" disabled={busy || !subscriptionId}>
           {busy ? "Creating…" : "Create the account"}
         </Button>
+        <span className="text-[11px] text-zinc-500">
+          {subscriptionId
+            ? "The password is shown once, after it is made."
+            : "Choose a subscriber first."}
+        </span>
       </div>
 
       {error ? (

@@ -96,6 +96,88 @@ export interface AccessAccount {
   createdAt: Date;
   /** The provisioning state: applied, pending, failed or drifted. */
   provisionState: string | null;
+  /** The last thing provisioning said, kept for the log and not shown. */
+  provisionError: string | null;
+}
+
+/**
+ * What the provisioning record means, in words an operator uses.
+ *
+ * The stored state is the platform's word, not the operator's. "failed"
+ * is what the record says when a router was switched off for a minute,
+ * and that is a small thing: the account is fine, the router simply did
+ * not hear about it. So a failure that names an offline router reads as
+ * "Offline", and the reason is one short sentence.
+ *
+ * The stored error is never shown. It is written for the server log and
+ * it carries router ids and transport messages, which the operator cannot
+ * act on. What they can act on is whether to try again.
+ */
+export interface ProvisionReading {
+  /** The word on the screen. */
+  label: string;
+  /** What the operator should do about it, or null when nothing is left to do. */
+  detail: string | null;
+  tone: "good" | "warn" | "neutral";
+}
+
+const OFFLINE_MARKERS = [
+  "offline",
+  "stale",
+  "not reachable",
+  "unreachable",
+  "timed out",
+  "timeout",
+  "no queue write",
+  "connection refused",
+  "connector",
+];
+
+/** Read a provisioning state as one word and one sentence. */
+export function describeProvision(
+  account: Pick<AccessAccount, "provisionState" | "provisionError">,
+): ProvisionReading | null {
+  const state = account.provisionState;
+  if (!state) return null;
+
+  if (state === "applied") {
+    return { label: "On the network", detail: null, tone: "good" };
+  }
+
+  if (state === "pending") {
+    return {
+      label: "Waiting",
+      detail: "The router has not taken it yet. It is safe to try again.",
+      tone: "neutral",
+    };
+  }
+
+  if (state === "drifted") {
+    return {
+      label: "Out of step",
+      detail: "The router and the platform disagree. Re-provision it.",
+      tone: "warn",
+    };
+  }
+
+  if (state === "failed") {
+    const error = (account.provisionError ?? "").toLowerCase();
+    const offline = OFFLINE_MARKERS.some((marker) => error.includes(marker));
+
+    return offline
+      ? {
+          label: "Offline",
+          detail: "The router could not be reached. Try again when it is back.",
+          tone: "warn",
+        }
+      : {
+          label: "Not sent",
+          detail: "The last try did not work. Try again.",
+          tone: "warn",
+        };
+  }
+
+  return { label: state, detail: null, tone: "neutral" };
 }
 
 // ---------------------------------------------------------------------------
@@ -469,7 +551,7 @@ export async function loadAccessAccounts(
         plan: { select: { id: true, name: true } },
         site: { select: { id: true, name: true } },
         radiusProvision: {
-          select: { state: true, attributes: true, appliedAt: true },
+          select: { state: true, attributes: true, appliedAt: true, lastError: true },
         },
       },
       orderBy: { radiusUsername: "asc" },
@@ -597,6 +679,7 @@ export async function loadAccessAccounts(
         lastSeenAt: seen?.at ?? null,
         createdAt: subscription.createdAt,
         provisionState: projection?.state ?? null,
+        provisionError: projection?.lastError ?? null,
       } satisfies AccessAccount;
     });
   });
@@ -658,15 +741,25 @@ export async function loadAccountOptions(tenantId: string): Promise<{
     return {
       sites,
       plans,
-      subscribers: subscriptions.map((subscription) => ({
+      // The ones without an account come first: giving a subscriber their
+      // first account is the common case, and a list that buries them under
+      // forty finished ones makes the operator read forty labels to find
+      // the one they came for.
+      subscribers: [...subscriptions]
+        .sort((a, b) => {
+          const aHas = a.radiusPassword ? 1 : 0;
+          const bHas = b.radiusPassword ? 1 : 0;
+          return aHas - bHas;
+        })
+        .map((subscription) => ({
         id: subscription.id,
         name: subscription.customer?.fullName ?? "Unassigned",
         accountNumber: subscription.customer?.accountNumber ?? "—",
         username: subscription.radiusUsername,
-        hasAccount: Boolean(subscription.radiusPassword),
-        accessType: subscription.accessType,
-        planName: subscription.plan.name,
-      })),
+          hasAccount: Boolean(subscription.radiusPassword),
+          accessType: subscription.accessType,
+          planName: subscription.plan.name,
+        })),
       routers,
     };
   });

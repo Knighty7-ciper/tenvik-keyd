@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import {
+  describeProvision,
   filterAccounts,
   formatAccountDate,
   formatBytes,
@@ -314,11 +315,7 @@ export default async function AccountsPage({
 
                 <td className="px-3 py-2.5">
                   <StatusBadge status={account.status} />
-                  {account.provisionState ? (
-                    <div className="mt-1 text-[10px] text-zinc-500">
-                      {account.provisionState}
-                    </div>
-                  ) : null}
+                  <ProvisionLine state={account.provisionState} error={account.provisionError} />
                 </td>
 
                 <td className="px-3 py-2.5 text-[11px]">
@@ -402,4 +399,32 @@ function StatusBadge({ status }: { status: AccountStatus }) {
   }[status];
 
   return <Badge value={tone}>{label}</Badge>;
+}
+
+/**
+ * A second, quieter line under the state: what the routers have.
+ *
+ * It is not the account's state — an active account is active whether or
+ * not a router was reachable — so it does not wear a second badge. It is
+ * one word, and the word for a router that was switched off is "Offline",
+ * not "failed".
+ */
+function ProvisionLine({
+  state,
+  error,
+}: {
+  state: string | null;
+  error: string | null;
+}) {
+  const reading = describeProvision({ provisionState: state, provisionError: error });
+  if (!reading) return null;
+
+  const tone =
+    reading.tone === "warn"
+      ? "text-amber-500/90"
+      : reading.tone === "good"
+        ? "text-zinc-500"
+        : "text-zinc-500";
+
+  return <div className={`mt-1 text-[10px] ${tone}`}>{reading.label}</div>;
 }
