@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input } from "@/components/ui";
+import { connectorPresence } from "@/lib/network/connector/presence";
 
 interface RouterOption {
   id: string;
@@ -19,6 +20,8 @@ interface Connector {
   version: string | null;
   revokedAt: string | null;
   createdAt: string;
+  /** Computed by the server from the check-in time. */
+  presence?: "online" | "offline" | "pending" | "revoked";
   routers: RouterOption[];
 }
 
@@ -207,8 +210,8 @@ export function NetworkConnectorManagement({
           <p className="py-4 text-xs text-zinc-500">No management connectors set up.</p>
         ) : connectors.map((connector) => {
           const seen = connector.lastSeenAt ? new Date(connector.lastSeenAt) : null;
-          const fresh = seen !== null && Date.now() - seen.getTime() <= 120_000;
-          const status = connector.status === "revoked" ? "revoked" : connector.status === "online" && fresh ? "online" : connector.status === "pending" ? "pending" : "offline";
+          // One rule for presence, shared with the server and the wiring path.
+          const status = connector.presence ?? connectorPresence(connector);
           return (
             <article key={connector.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
               <div className="min-w-0">

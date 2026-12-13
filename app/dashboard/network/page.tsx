@@ -6,6 +6,7 @@ import { withTenant } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
+import { connectorPresence } from "@/lib/network/connector/presence";
 import { NetworkConsole } from "@/components/network-console";
 import { DeviceDiscoveryCard } from "@/components/device-discovery";
 import { NetworkConnectors } from "@/components/network-connectors";
@@ -38,7 +39,7 @@ export default async function NetworkPage() {
       tx.networkConnector.findFirst({
         where: { revokedAt: null },
         orderBy: [{ lastSeenAt: "desc" }],
-        select: { name: true, lastSeenAt: true, status: true },
+        select: { name: true, lastSeenAt: true, status: true, revokedAt: true },
       }),
     ),
   ] as const);
@@ -64,10 +65,7 @@ export default async function NetworkPage() {
     }),
   );
 
-  const connectorOnline = Boolean(
-    connector?.lastSeenAt &&
-      Date.now() - connector.lastSeenAt.getTime() <= 2 * 60 * 1000,
-  );
+  const connectorOnline = connector !== null && connectorPresence(connector) === "online";
 
   const steps = [
     {

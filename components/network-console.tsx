@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input } from "@/components/ui";
+import { connectorPresence } from "@/lib/network/connector/presence";
 
 /**
  * The router console.
@@ -482,6 +483,20 @@ function ConnectorStatus({
 }) {
   if (!connector) return null;
   const version = connector.version ?? "unknown version";
+  // A connector that has not checked in recently is offline, whatever the
+  // stored status column says.
+  const presence = connectorPresence(connector);
+  if (presence !== "online") {
+    return (
+      <p className="mt-1 text-[11px] text-amber-400">
+        {connector.name} is {presence}
+        {connector.lastSeenAt
+          ? ` — last check-in ${new Date(connector.lastSeenAt).toLocaleString()}`
+          : " — it has not checked in yet"}
+        . Run the Tenvik Windows service on this site&apos;s network.
+      </p>
+    );
+  }
 
   return connector.canWriteAccounts ? (
     <p className="mt-1 text-[11px] text-zinc-500">

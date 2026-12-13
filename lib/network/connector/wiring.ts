@@ -14,12 +14,12 @@ import {
   type RadiusWireOperationInput,
   type HotspotPortalWireOperationInput,
 } from "./protocol";
+import { connectorPresence } from "./presence";
 
 export const WIRING_CONNECTOR_VERSION = "1.4.0";
 
 const READBACK_WAIT_MS = 12_000;
 const READBACK_POLL_MS = 500;
-const CONNECTOR_FRESHNESS_MS = 120_000;
 
 export type WiringOutcome =
   | { status: "applied"; detail: string; changes?: string[] }
@@ -91,11 +91,7 @@ async function resolveBinding(
         "The management connector for this router has been revoked. Re-enroll it before wiring.",
     };
   }
-  if (
-    connector.status !== "online" ||
-    connector.lastSeenAt === null ||
-    now.getTime() - connector.lastSeenAt.getTime() > CONNECTOR_FRESHNESS_MS
-  ) {
+  if (connectorPresence(connector, now) !== "online") {
     return {
       bound: true,
       usable: false,

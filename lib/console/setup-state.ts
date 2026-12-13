@@ -21,6 +21,7 @@
  */
 
 import { withTenant } from "@/lib/db";
+import { CONNECTOR_FRESHNESS_MS } from "@/lib/network/connector/presence";
 import { readMpesaSettings } from "@/lib/mpesa-settings";
 import { readSettings, saveSettings } from "@/lib/settings";
 
@@ -66,7 +67,7 @@ export interface SetupState {
 
 export async function readSetupState(tenantId: string): Promise<SetupState> {
   const now = new Date();
-  const onlineSince = new Date(now.getTime() - 2 * 60 * 1000);
+  const onlineSince = new Date(now.getTime() - CONNECTOR_FRESHNESS_MS);
 
   const [tenant, counts, mpesa, section] = await Promise.all([
     withTenant(tenantId, (tx) =>

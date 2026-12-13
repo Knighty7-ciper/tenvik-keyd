@@ -22,6 +22,7 @@ import {
   accessAccountOwnershipComment,
   type AccessAccountOperationInput,
 } from "./protocol";
+import { connectorPresence } from "./presence";
 
 /** First connector release that executes access-account reconciliation. */
 export const ACCESS_ACCOUNT_CONNECTOR_VERSION = "1.3.0";
@@ -29,8 +30,6 @@ export const ACCESS_ACCOUNT_CONNECTOR_VERSION = "1.3.0";
 /** How long the cloud waits for a read-back before reporting pending. */
 const READBACK_WAIT_MS = 8_000;
 const READBACK_POLL_MS = 400;
-/** A connector is stale when it has not checked in inside this window. */
-const CONNECTOR_FRESHNESS_MS = 120_000;
 
 export type AccessAccountState = "present" | "disabled" | "absent";
 
@@ -133,11 +132,7 @@ async function resolveBinding(
         "The management connector for this router has been revoked. Re-enroll it before the account can be written.",
     };
   }
-  if (
-    connector.status !== "online" ||
-    connector.lastSeenAt === null ||
-    now.getTime() - connector.lastSeenAt.getTime() > CONNECTOR_FRESHNESS_MS
-  ) {
+  if (connectorPresence(connector, now) !== "online") {
     return {
       bound: true,
       usable: false,

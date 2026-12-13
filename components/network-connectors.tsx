@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Input } from "@/components/ui";
 import { LocalSiteRuntimeStatus } from "@/components/local-site-runtime-status";
+import { connectorPresence } from "@/lib/network/connector/presence";
 
 interface RouterOption {
   id: string;
@@ -27,6 +28,8 @@ interface ConnectorView {
   lastSeenAt: string | null;
   version: string | null;
   revokedAt: string | null;
+  /** Computed by the server from the check-in time. */
+  presence?: "online" | "offline" | "pending" | "revoked";
   createdAt: string;
   routers: RouterOption[];
 }
@@ -145,20 +148,24 @@ export function NetworkConnectors({
         <p className="text-xs text-zinc-500">No management connectors are set up yet.</p>
       ) : (
         <ul className="space-y-2">
-          {connectors.map((connector) => (
+          {connectors.map((connector) => {
+            // A stored "online" from an old check-in is not online. The
+            // stale row must read the same way everywhere.
+            const presence = connector.presence ?? connectorPresence(connector);
+            return (
             <li key={connector.id} className="rounded-panel border border-zinc-800 bg-zinc-950/60 p-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-medium text-zinc-100">{connector.name}</p>
                     <span className={`rounded px-2 py-0.5 text-[10px] uppercase ${
-                      connector.revokedAt
+                      presence === "revoked"
                         ? "bg-rose-500/10 text-rose-400"
-                        : connector.status === "online"
+                        : presence === "online"
                           ? "bg-emerald-500/10 text-emerald-400"
                           : "bg-zinc-800 text-zinc-400"
                     }`}>
-                      {connector.revokedAt ? "revoked" : connector.status}
+                      {presence}
                     </span>
                   </div>
                   <p className="mt-1 text-[11px] text-zinc-500">
@@ -175,7 +182,9 @@ export function NetworkConnectors({
                   </div>
                   <p className="mt-1 text-[11px] text-zinc-500">
                     {connector.lastSeenAt
-                      ? `Last check-in ${new Date(connector.lastSeenAt).toLocaleString()}`
+                      ? `Last check-in ${new Date(connector.lastSeenAt).toLocaleString()}${
+                          presence === "offline" ? " — not recent, so it reads as offline" : ""
+                        }`
                       : "The service has not checked in yet"}
                   </p>
                 </div>
@@ -190,7 +199,8 @@ export function NetworkConnectors({
                 )}
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 

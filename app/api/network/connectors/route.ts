@@ -5,6 +5,7 @@ import { apiPermission } from "@/lib/auth";
 import { withTenant } from "@/lib/db";
 import { audit, auditContext } from "@/lib/audit";
 import { limit, BUDGETS } from "@/lib/rate-limit";
+import { connectorPresence } from "@/lib/network/connector/presence";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,9 @@ export async function GET(request: Request) {
   return json({
     connectors: connectors.map((connector) => ({
       ...connector,
+      // The stored status says what was true at the last check-in, so a
+      // stale row would read as online. Send the presence the screens show.
+      presence: connectorPresence(connector),
       routers: connector.bindings.map((binding) => binding.nasDevice),
       bindings: undefined,
     })),
