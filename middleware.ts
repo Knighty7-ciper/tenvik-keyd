@@ -27,8 +27,60 @@ import { auth0 } from "@/lib/auth0";
  * difference: the cookie is there either way, and the authoritative
  * check is server-side.
  */
+/**
+ * THE TWO CHECKS EVERY WRITE MUST PASS.
+ *
+ * A session cookie is SameSite=Lax, so another site cannot post here with
+ * it. That is the main guard. These two close the rest of the gap:
+ *
+ *  1. A body above the cap is refused before any handler parses it. No
+ *     page here accepts a file, and no form on the platform carries more
+ *     than a couple of fields, so 2 MB is generous — and it stops a caller
+ *     filling memory or the database with one request.
+ *
+ *  2. A write whose Origin names a different site is refused. Payment
+ *     callbacks and the connector send no Origin header at all; those are
+ *     still allowed, because Origin is absent rather than wrong.
+ */
+const MAX_WRITE_BYTES = 2 * 1024 * 1024;
+
+function refuseWrite(req: NextRequest): NextResponse | null {
+  const method = req.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;
+
+  const declared = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > MAX_WRITE_BYTES) {
+    return NextResponse.json(
+      { error: "that request is too large" },
+      { status: 413 },
+    );
+  }
+
+  const origin = req.headers.get("origin");
+  if (origin) {
+    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+    let originHost: string | null = null;
+    try {
+      originHost = new URL(origin).host;
+    } catch {
+      originHost = null;
+    }
+    if (!originHost || !host || originHost !== host) {
+      return NextResponse.json(
+        { error: "that request came from another site" },
+        { status: 403 },
+      );
+    }
+  }
+
+  return null;
+}
+
 function handle(req: NextRequest): NextResponse {
   const { pathname, searchParams } = req.nextUrl;
+
+  const refused = refuseWrite(req);
+  if (refused) return refused;
 
   /**
    * The hotspot portal.
@@ -129,6 +181,8 @@ export default async function middleware(
   req: NextRequest,
 ): Promise<NextResponse> {
   if (req.nextUrl.pathname.startsWith("/auth/")) {
+    const refused = refuseWrite(req);
+    if (refused) return refused;
     return authRoute(req);
   }
   return handle(req);

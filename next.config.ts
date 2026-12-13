@@ -68,6 +68,60 @@ const nextConfig: NextConfig = {
       { source: "/integrations", destination: "/docs#mikrotik", permanent: true },
     ];
   },
+
+  /**
+   * THE HEADERS EVERY ANSWER CARRIES.
+   *
+   * None of these change what a page shows. They change what a browser is
+   * allowed to do with the answer, and each one closes a known way to use
+   * the platform against the person looking at it:
+   *
+   *   X-Frame-Options / frame-ancestors
+   *     The console cannot be put inside another site's frame. Without
+   *     this, a page anywhere can draw the console over a button and
+   *     make an operator click it.
+   *
+   *   X-Content-Type-Options
+   *     The browser must not guess a file's type. A JSON answer can no
+   *     longer be read as HTML and run.
+   *
+   *   Referrer-Policy
+   *     A full URL can carry a token (an invitation, a payment intent).
+   *     Other sites get the origin only, never the path.
+   *
+   *   Strict-Transport-Security
+   *     The browser stays on HTTPS for this host for two years, so the
+   *     first request of a session cannot be pulled down to plain HTTP.
+   *
+   *   Permissions-Policy
+   *     No page here needs the camera, the microphone or the location.
+   *
+   * A full Content-Security-Policy is deliberately not set: the app is
+   * built with inline Next.js bootstrap scripts and a strict policy would
+   * need a nonce wired through every render. frame-ancestors is the one
+   * directive that matters most here, and it is set on its own.
+   */
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000; includeSubDomains",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), payment=()",
+          },
+        ],
+      },
+    ];
+  },
 }
 
 export default nextConfig

@@ -1,0 +1,31 @@
+Copyright (c) 2026 Tenvik, Nairobi, Kenya. All rights reserved.
+
+This repository and everything in it — the source code, the database
+schema, the designs, the text and the name Tenvik — belong to Tenvik.
+
+No part of it may be copied, changed, published, sold or used to run a
+service for anyone else without written permission from Tenvik. Reading it
+does not give you that permission.
+
+THIRD-PARTY WORK
+
+The platform uses open-source libraries. Each one keeps its own licence,
+and those licences apply to that library. The main ones:
+
+  Next.js, React            MIT
+  Prisma                    Apache-2.0
+  Tailwind CSS              MIT
+  @base-ui/react            MIT
+  Auth0 Next.js SDK         MIT
+  Figtree, Outfit, IBM Plex Mono
+                            SIL Open Font License 1.1
+
+Their full licence texts are in the node_modules directory of an installed
+copy, and in each package on the public registry.
+
+Photographs on the marketing pages are by Compare Fibre, Albert Stoynov and
+Ali Mkumbwa on Unsplash, and by Field Engineer and RDNE Stock project on
+Pexels, under the licences those sites grant.
+
+This file is a notice. It is not legal advice — have a lawyer read it before
+you rely on it.
