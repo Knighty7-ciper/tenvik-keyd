@@ -19,6 +19,8 @@ import {
   StatStrip,
   Table,
 } from "@/components/ui";
+import { PanelGroup } from "@/components/panel-status";
+import { safely } from "@/lib/safe-load";
 import {
   EquipmentCategorySelect,
   EquipmentRowActions,
@@ -75,10 +77,14 @@ export default async function EquipmentPage({
 
   const filters = parseEquipmentFilters(params);
 
-  const [items, customers] = await Promise.all([
-    loadEquipmentRegister(session.tenantId),
-    loadEquipmentCustomers(session.tenantId),
+  const [itemsSrc, customersSrc] = await Promise.all([
+    safely(loadEquipmentRegister(session.tenantId)),
+    safely(loadEquipmentCustomers(session.tenantId)),
   ]);
+
+  const okPage = itemsSrc.ok && customersSrc.ok;
+  const items = itemsSrc.ok ? itemsSrc.value : [];
+  const customers = customersSrc.ok ? customersSrc.value : [];
 
   const shown = filterEquipment(items, filters);
   const summary = summariseEquipment(items);
@@ -98,6 +104,7 @@ export default async function EquipmentPage({
         }
       />
 
+      <PanelGroup ok={okPage} label="Equipment">
       <StatStrip
         className="mb-4"
         stats={[
@@ -347,6 +354,7 @@ export default async function EquipmentPage({
           <EquipmentCreateForm customers={customers} />
         </Card>
       </div>
+      </PanelGroup>
     </>
   );
 }

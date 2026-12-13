@@ -66,6 +66,8 @@ import {
 } from "@/components/ui";
 import { BarChart, HorizontalBarChart } from "@/components/charts";
 import { QuickActions } from "@/components/quick-actions";
+import { PanelGroup, PanelProblem } from "@/components/panel-status";
+import { safely } from "@/lib/safe-load";
 import { readSubscriberAllowance } from "@/lib/platform/allowance";
 import {
   CashMeter,
@@ -82,26 +84,6 @@ import {
 } from "@/components/analytics-panels";
 
 export const dynamic = "force-dynamic";
-
-/**
- * ONE SOURCE, LOADED ON ITS OWN.
- *
- * The dashboard reads eight separate sources. With Promise.all, one
- * failing source rejected the whole read and the operator got a blank
- * error screen instead of a dashboard. Each source is loaded through this
- * instead, so a failure is recorded against that one source and the rest
- * of the page still renders.
- */
-type Loaded<T> = { ok: true; value: T } | { ok: false };
-
-async function loaded<T>(promise: Promise<T>): Promise<Loaded<T>> {
-  try {
-    return { ok: true, value: await promise };
-  } catch (error) {
-    console.error("A dashboard source failed to load:", error);
-    return { ok: false };
-  }
-}
 
 /**
  * The empty shape of each source.
@@ -274,14 +256,14 @@ export default async function DashboardPage({
     salesSrc,
     allowanceSrc,
   ] = await Promise.all([
-    loaded(getDashboardAnalytics(session)),
-    loaded(getSubscriberCounts(session)),
-    loaded(getNetworkStatus(session)),
-    loaded(attentionSummary(session.tenantId)),
-    loaded(provisioningHealth(session.tenantId)),
-    loaded(subscriberFacts(session)),
-    loaded(subscriberSales(session)),
-    loaded(readSubscriberAllowance(session.tenantId)),
+    safely(getDashboardAnalytics(session)),
+    safely(getSubscriberCounts(session)),
+    safely(getNetworkStatus(session)),
+    safely(attentionSummary(session.tenantId)),
+    safely(provisioningHealth(session.tenantId)),
+    safely(subscriberFacts(session)),
+    safely(subscriberSales(session)),
+    safely(readSubscriberAllowance(session.tenantId)),
   ]);
 
   // An empty shape of the same type, so everything below computes without a
@@ -1233,49 +1215,6 @@ export default async function DashboardPage({
       </div>
     </>
   );
-}
-
-/**
- * The small warning that stands in for a panel whose data failed.
- *
- * It is deliberately quiet and does not say what failed: the operator
- * cannot act on a database error, and the details belong in the server
- * log. What matters here is that the rest of the page is still usable.
- */
-function PanelProblem({ label }: { label: string }) {
-  return (
-    <Card title={label} className="mb-8">
-      <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[13px] leading-relaxed text-amber-200">
-        <span
-          aria-hidden
-          className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"
-        />
-        <span>
-          This part of the dashboard could not load just now. The rest of the
-          page still works. Reload to try again.
-        </span>
-      </div>
-    </Card>
-  );
-}
-
-/**
- * Renders a section, or its warning, depending on whether it loaded.
- *
- * A section that needs several sources gets `ok` as the AND of all of
- * them, so it never draws a chart from a half-read page.
- */
-function PanelGroup({
-  ok,
-  label,
-  children,
-}: {
-  ok: boolean;
-  label: string;
-  children: React.ReactNode;
-}) {
-  if (!ok) return <PanelProblem label={label} />;
-  return <>{children}</>;
 }
 
 /**

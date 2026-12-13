@@ -8,6 +8,8 @@ import {
 import { formatMoney } from "@/lib/analytics";
 import { Card, StatStrip, Table, Badge, PageHeader, EmptyState } from "@/components/ui";
 import { HorizontalBarChart } from "@/components/charts";
+import { PanelGroup } from "@/components/panel-status";
+import { safely } from "@/lib/safe-load";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +22,14 @@ export const dynamic = "force-dynamic";
  */
 export default async function ArrearsPage() {
   const session = await requireStaff("/dashboard/arrears");
-  const [buckets, invoices] = await Promise.all([
-    invoiceAgeing(session.tenantId),
-    overdueInvoices(session.tenantId),
+  const [bucketsSrc, invoicesSrc] = await Promise.all([
+    safely(invoiceAgeing(session.tenantId)),
+    safely(overdueInvoices(session.tenantId)),
   ]);
+
+  const okPage = bucketsSrc.ok && invoicesSrc.ok;
+  const buckets = bucketsSrc.ok ? bucketsSrc.value : [];
+  const invoices = invoicesSrc.ok ? invoicesSrc.value : [];
 
   const ordered = AGEING_ORDER.map((code) => {
     const found = buckets.find((bucket) => bucket.bucket === code);
@@ -43,6 +49,7 @@ export default async function ArrearsPage() {
         description="What is owed, and how old it is"
       />
 
+      <PanelGroup ok={okPage} label="Arrears">
       <StatStrip
         className="mb-4"
         stats={[
@@ -126,6 +133,7 @@ export default async function ArrearsPage() {
           )}
         </Card>
       </div>
+      </PanelGroup>
     </>
   );
 }

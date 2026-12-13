@@ -9,6 +9,8 @@ import {
   summariseAccounts,
   type AccountStatus,
 } from "@/lib/access-accounts";
+import { PanelProblem } from "@/components/panel-status";
+import { safely, unreadable } from "@/lib/safe-load";
 import {
   Badge,
   Card,
@@ -68,10 +70,18 @@ export default async function AccountsPage({
 
   const filters = parseAccountFilters(params);
 
-  const [accounts, options] = await Promise.all([
-    loadAccessAccounts(session.tenantId),
-    loadAccountOptions(session.tenantId),
+  // Each source loads on its own, so one failure leaves the page with a
+  // warning instead of an error screen.
+  const [accountsSrc, optionsSrc] = await Promise.all([
+    safely(loadAccessAccounts(session.tenantId)),
+    safely(loadAccountOptions(session.tenantId)),
   ]);
+
+  const okPage = accountsSrc.ok && optionsSrc.ok;
+  const accounts = accountsSrc.ok ? accountsSrc.value : [];
+  const options = optionsSrc.ok
+    ? optionsSrc.value
+    : unreadable<Awaited<ReturnType<typeof loadAccountOptions>>>({});
 
   const shown = filterAccounts(accounts, filters);
   const summary = summariseAccounts(accounts);
@@ -96,6 +106,8 @@ export default async function AccountsPage({
         }
       />
 
+      {okPage ? (
+        <>
       <StatStrip
         className="mb-4"
         stats={[
@@ -353,6 +365,10 @@ export default async function AccountsPage({
           />
         )}
       </Card>
+        </>
+      ) : (
+        <PanelProblem label="Access accounts" />
+      )}
     </>
   );
 }

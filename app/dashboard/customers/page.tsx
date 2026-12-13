@@ -11,6 +11,8 @@ import {
   StatStrip,
   SectionHeading,
 } from "@/components/ui";
+import { PanelGroup } from "@/components/panel-status";
+import { safely } from "@/lib/safe-load";
 import { CrmNoteForm } from "@/components/crm-note-form";
 import { CrmTimeline } from "@/components/crm-timeline";
 
@@ -35,12 +37,16 @@ export default async function CustomersPage({
   const { q, customer: selectedId } = await searchParams;
   const session = await requireStaff("/dashboard/customers");
 
-  const [customers, facts] = await Promise.all([
-    listCrmCustomers(session, q ?? null),
-    selectedId
-      ? getCrmCustomerFacts(session, selectedId)
-      : Promise.resolve(null),
+  const [customersSrc, factsSrc] = await Promise.all([
+    safely(listCrmCustomers(session, q ?? null)),
+    safely(
+      selectedId ? getCrmCustomerFacts(session, selectedId) : Promise.resolve(null),
+    ),
   ]);
+
+  const okPage = customersSrc.ok && factsSrc.ok;
+  const customers = customersSrc.ok ? customersSrc.value : [];
+  const facts = factsSrc.ok ? factsSrc.value : null;
 
   // Whether the note form is offered at all.
   //
@@ -58,6 +64,7 @@ export default async function CustomersPage({
         description="One customer's history: contacts, service changes, notes, payments and network events, in the order they happened."
       />
 
+      <PanelGroup ok={okPage} label="Customers">
       <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
         {/* THE PICKER. */}
         <Card title="Pick a customer" description={`${customers.length} shown`}>
@@ -241,6 +248,7 @@ export default async function CustomersPage({
           </Card>
         )}
       </div>
+      </PanelGroup>
     </>
   );
 }

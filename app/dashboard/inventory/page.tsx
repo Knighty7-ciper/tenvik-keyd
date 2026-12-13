@@ -7,6 +7,8 @@ import {
   warehouseSummary,
 } from "@/lib/inventory-warehouse";
 import { Card, Table, Badge, PageHeader, EmptyState, StatStrip } from "@/components/ui";
+import { PanelProblem } from "@/components/panel-status";
+import { safely, unreadable } from "@/lib/safe-load";
 
 export const dynamic = "force-dynamic";
 
@@ -27,16 +29,29 @@ export default async function InventoryPage({
   const { status, category, q } = await searchParams;
   const session = await requireStaff("/dashboard/inventory");
 
-  const [items, movements, summary, categories] = await Promise.all([
-    listWarehouseItems(session, {
-      status: status ?? "all",
-      category: category ?? "all",
-      search: q ?? undefined,
-    }),
-    listWarehouseMovements(session),
-    warehouseSummary(session),
-    warehouseCategories(session),
+  // Each source loads on its own, so one failure leaves the page with a
+  // warning instead of an error screen.
+  const [itemsSrc, movementsSrc, summarySrc, categoriesSrc] = await Promise.all([
+    safely(
+      listWarehouseItems(session, {
+        status: status ?? "all",
+        category: category ?? "all",
+        search: q ?? undefined,
+      }),
+    ),
+    safely(listWarehouseMovements(session)),
+    safely(warehouseSummary(session)),
+    safely(warehouseCategories(session)),
   ]);
+
+  const okPage =
+    itemsSrc.ok && movementsSrc.ok && summarySrc.ok && categoriesSrc.ok;
+  const items = itemsSrc.ok ? itemsSrc.value : [];
+  const movements = movementsSrc.ok ? movementsSrc.value : [];
+  const summary = summarySrc.ok
+    ? summarySrc.value
+    : unreadable<Awaited<ReturnType<typeof warehouseSummary>>>({});
+  const categories = categoriesSrc.ok ? categoriesSrc.value : [];
 
   return (
     <>
@@ -53,6 +68,8 @@ export default async function InventoryPage({
         }
       />
 
+      {okPage ? (
+        <>
       <StatStrip
         className="mb-6"
         stats={[
@@ -257,6 +274,10 @@ export default async function InventoryPage({
           )}
         </Card>
       </div>
+        </>
+      ) : (
+        <PanelProblem label="Warehouse and inventory" />
+      )}
     </>
   );
 }
