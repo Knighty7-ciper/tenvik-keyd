@@ -4,8 +4,8 @@ import { can } from "@/lib/routes";
 import { listNasDevices } from "@/lib/data";
 import { withTenant } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
-import { PanelGroup } from "@/components/panel-status";
-import { safely } from "@/lib/safe-load";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 import { NetworkConsole } from "@/components/network-console";
 import { DeviceDiscoveryCard } from "@/components/device-discovery";
 import { NetworkConnectors } from "@/components/network-connectors";
@@ -25,34 +25,37 @@ export const dynamic = "force-dynamic";
  */
 export default async function NetworkPage() {
   const session = await requireStaff("/dashboard/network");
-  // Each source loads on its own, so one failure leaves its panel with a
-  // warning instead of blanking the page.
-  const [devicesSrc, sitesSrc, connectorSrc] = await Promise.all([
-    safely(listNasDevices(session)),
-    safely(
-      withTenant(session.tenantId, (tx) =>
-        tx.site.findMany({
-          where: { isActive: true },
-          select: { id: true, name: true },
-          orderBy: { name: "asc" },
-        }),
-      ),
+  const loaded = await loadTogether([
+    listNasDevices(session),
+    withTenant(session.tenantId, (tx) =>
+      tx.site.findMany({
+        where: { isActive: true },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      }),
     ),
-    safely(
-      withTenant(session.tenantId, (tx) =>
-        tx.networkConnector.findFirst({
-          where: { revokedAt: null },
-          orderBy: [{ lastSeenAt: "desc" }],
-          select: { name: true, lastSeenAt: true, status: true },
-        }),
-      ),
+    withTenant(session.tenantId, (tx) =>
+      tx.networkConnector.findFirst({
+        where: { revokedAt: null },
+        orderBy: [{ lastSeenAt: "desc" }],
+        select: { name: true, lastSeenAt: true, status: true },
+      }),
     ),
-  ]);
+  ] as const);
 
-  const okPage = devicesSrc.ok && sitesSrc.ok && connectorSrc.ok;
-  const devices = devicesSrc.ok ? devicesSrc.value : [];
-  const sites = sitesSrc.ok ? sitesSrc.value : [];
-  const connector = connectorSrc.ok ? connectorSrc.value : null;
+  if (!loaded.ok) {
+    return (
+      <>
+        <PageHeader
+          title="Network"
+          description="Your routers, what Tenvik can write into them, and the checks that prove it."
+        />
+        <PanelProblem label="Network" />
+      </>
+    );
+  }
+
+  const [devices, sites, connector] = loaded.value;
 
   const tenant = await withTenant(session.tenantId, (tx) =>
     tx.tenant.findUnique({
@@ -123,7 +126,6 @@ export default async function NetworkPage() {
         }
       />
 
-      <PanelGroup ok={okPage} label="Network">
       {/* Where you are. Three ticks, no prose. */}
       <section className="mb-4 overflow-hidden rounded-panel border border-zinc-800 bg-zinc-900">
         <div className="grid sm:grid-cols-3">
@@ -210,7 +212,6 @@ export default async function NetworkPage() {
           canManage={can(session.role, "manageNetwork")}
         />
       </section>
-      </PanelGroup>
     </>
   );
 }

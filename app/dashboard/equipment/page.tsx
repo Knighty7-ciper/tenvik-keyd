@@ -19,8 +19,8 @@ import {
   StatStrip,
   Table,
 } from "@/components/ui";
-import { PanelGroup } from "@/components/panel-status";
-import { safely } from "@/lib/safe-load";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 import {
   EquipmentCategorySelect,
   EquipmentRowActions,
@@ -77,34 +77,44 @@ export default async function EquipmentPage({
 
   const filters = parseEquipmentFilters(params);
 
-  const [itemsSrc, customersSrc] = await Promise.all([
-    safely(loadEquipmentRegister(session.tenantId)),
-    safely(loadEquipmentCustomers(session.tenantId)),
-  ]);
+  const loaded = await loadTogether([
+    loadEquipmentRegister(session.tenantId),
+    loadEquipmentCustomers(session.tenantId),
+  ] as const);
 
-  const okPage = itemsSrc.ok && customersSrc.ok;
-  const items = itemsSrc.ok ? itemsSrc.value : [];
-  const customers = customersSrc.ok ? customersSrc.value : [];
+  const header = (
+    <PageHeader
+      title="Equipment"
+      description="Routers, OLTs, switches and customer-premises devices — what the ISP owns, and what has happened to it"
+      action={
+        <a
+          href="#add-equipment"
+          className="text-[12px] text-zinc-400 underline-offset-2 hover:text-zinc-100 hover:underline"
+        >
+          Record something new
+        </a>
+      }
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Equipment" />
+      </>
+    );
+  }
+
+  const [items, customers] = loaded.value;
 
   const shown = filterEquipment(items, filters);
   const summary = summariseEquipment(items);
 
   return (
     <>
-      <PageHeader
-        title="Equipment"
-        description="Routers, OLTs, switches and customer-premises devices — what the ISP owns, and what has happened to it"
-        action={
-          <a
-            href="#add-equipment"
-            className="text-[12px] text-zinc-400 underline-offset-2 hover:text-zinc-100 hover:underline"
-          >
-            Record something new
-          </a>
-        }
-      />
+      {header}
 
-      <PanelGroup ok={okPage} label="Equipment">
       <StatStrip
         className="mb-4"
         stats={[
@@ -354,7 +364,6 @@ export default async function EquipmentPage({
           <EquipmentCreateForm customers={customers} />
         </Card>
       </div>
-      </PanelGroup>
     </>
   );
 }

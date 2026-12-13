@@ -9,8 +9,8 @@ import {
 import { API_SCOPES } from "@/lib/api-keys";
 import { WEBHOOK_EVENTS } from "@/lib/webhooks";
 import { Card, Table, Badge, PageHeader, EmptyState, StatStrip } from "@/components/ui";
-import { PanelGroup } from "@/components/panel-status";
-import { safely } from "@/lib/safe-load";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 import { IntegrationsKeyForm } from "@/components/integrations-key-form";
 import { IntegrationsKeyRevoke } from "@/components/integrations-key-revoke";
 import { IntegrationsWebhookForm } from "@/components/integrations-webhook-form";
@@ -35,29 +35,35 @@ export const dynamic = "force-dynamic";
 export default async function IntegrationsPage() {
   const session = await requireStaff("/dashboard/integrations");
 
-  const [keysSrc, endpointsSrc, deliveriesSrc, totalsSrc] = await Promise.all([
-    safely(listHubApiKeys(session)),
-    safely(listHubEndpoints(session)),
-    safely(listHubDeliveries(session)),
-    safely(hubTotals(session)),
-  ]);
+  const loaded = await loadTogether([
+    listHubApiKeys(session),
+    listHubEndpoints(session),
+    listHubDeliveries(session),
+    hubTotals(session),
+  ] as const);
 
-  const okPage = keysSrc.ok && endpointsSrc.ok && deliveriesSrc.ok && totalsSrc.ok;
-  const keys = keysSrc.ok ? keysSrc.value : [];
-  const endpoints = endpointsSrc.ok ? endpointsSrc.value : [];
-  const deliveries = deliveriesSrc.ok ? deliveriesSrc.value : [];
-  const totals = totalsSrc.ok
-    ? totalsSrc.value
-    : { keys: 0, activeKeys: 0, endpoints: 0, deliveries: 0, failed: 0 };
+  const header = (
+    <PageHeader
+      title="Integrations"
+      description="Scoped API keys, webhook destinations, delivery attempts and signatures — from one auditable surface."
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Integrations" />
+      </>
+    );
+  }
+
+  const [keys, endpoints, deliveries, totals] = loaded.value;
 
   return (
     <>
-      <PageHeader
-        title="Integrations"
-        description="Scoped API keys, webhook destinations, delivery attempts and signatures — from one auditable surface."
-      />
+      {header}
 
-      <PanelGroup ok={okPage} label="Integrations">
       <StatStrip
         className="mb-6"
         stats={[
@@ -297,7 +303,6 @@ export default async function IntegrationsPage() {
           .
         </p>
       </Card>
-      </PanelGroup>
     </>
   );
 }

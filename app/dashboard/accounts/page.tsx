@@ -10,7 +10,7 @@ import {
   type AccountStatus,
 } from "@/lib/access-accounts";
 import { PanelProblem } from "@/components/panel-status";
-import { safely, unreadable } from "@/lib/safe-load";
+import { loadTogether } from "@/lib/safe-load";
 import {
   Badge,
   Card,
@@ -70,18 +70,36 @@ export default async function AccountsPage({
 
   const filters = parseAccountFilters(params);
 
-  // Each source loads on its own, so one failure leaves the page with a
-  // warning instead of an error screen.
-  const [accountsSrc, optionsSrc] = await Promise.all([
-    safely(loadAccessAccounts(session.tenantId)),
-    safely(loadAccountOptions(session.tenantId)),
-  ]);
+  const loaded = await loadTogether([
+    loadAccessAccounts(session.tenantId),
+    loadAccountOptions(session.tenantId),
+  ] as const);
 
-  const okPage = accountsSrc.ok && optionsSrc.ok;
-  const accounts = accountsSrc.ok ? accountsSrc.value : [];
-  const options = optionsSrc.ok
-    ? optionsSrc.value
-    : unreadable<Awaited<ReturnType<typeof loadAccountOptions>>>({});
+  const header = (
+    <PageHeader
+      title="Access accounts"
+      description="The username and password every subscriber dials in with, and what each one has been doing"
+      action={
+        <a
+          href="/dashboard/access"
+          className="text-[12px] text-zinc-400 underline-offset-2 hover:text-zinc-100 hover:underline"
+        >
+          Compare against the routers
+        </a>
+      }
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Access accounts" />
+      </>
+    );
+  }
+
+  const [accounts, options] = loaded.value;
 
   const shown = filterAccounts(accounts, filters);
   const summary = summariseAccounts(accounts);
@@ -93,21 +111,8 @@ export default async function AccountsPage({
 
   return (
     <>
-      <PageHeader
-        title="Access accounts"
-        description="The username and password every subscriber dials in with, and what each one has been doing"
-        action={
-          <a
-            href="/dashboard/access"
-            className="text-[12px] text-zinc-400 underline-offset-2 hover:text-zinc-100 hover:underline"
-          >
-            Compare against the routers
-          </a>
-        }
-      />
+      {header}
 
-      {okPage ? (
-        <>
       <StatStrip
         className="mb-4"
         stats={[
@@ -365,10 +370,7 @@ export default async function AccountsPage({
           />
         )}
       </Card>
-        </>
-      ) : (
-        <PanelProblem label="Access accounts" />
-      )}
+
     </>
   );
 }

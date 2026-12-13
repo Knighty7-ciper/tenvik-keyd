@@ -7,15 +7,44 @@ import {
 } from "@/lib/console/insights";
 import { formatMoney } from "@/lib/analytics";
 import { Card, Table, Badge, PageHeader, EmptyState, StatStrip } from "@/components/ui";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 
 export const dynamic = "force-dynamic";
 
 export default async function PaymentsPage() {
   const session = await requireStaff("/dashboard/payments");
-  const [payments, reconcile] = await Promise.all([
+  const loaded = await loadTogether([
     listPayments(session),
     paymentReconciliation(session.tenantId),
-  ]);
+  ] as const);
+
+  const header = (
+    <PageHeader
+      eyebrow="Revenue operations"
+      title="Payments"
+      description="M-Pesa attempts, confirmed receipts and reconciliation exceptions."
+      action={
+        <Link
+          href="/dashboard/invoices"
+          className="inline-flex items-center rounded-panel border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-emerald-400/50 hover:text-emerald-300"
+        >
+          Invoice register <span aria-hidden className="ml-2">↗</span>
+        </Link>
+      }
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Payments" />
+      </>
+    );
+  }
+
+  const [payments, reconcile] = loaded.value;
 
   // A mismatch is an operational exception, not a settled payment.
   const exceptions = reconcile.filter(
@@ -35,19 +64,7 @@ export default async function PaymentsPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Revenue operations"
-        title="Payments"
-        description="M-Pesa attempts, confirmed receipts and reconciliation exceptions."
-        action={
-          <Link
-            href="/dashboard/invoices"
-            className="inline-flex items-center rounded-panel border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-emerald-400/50 hover:text-emerald-300"
-          >
-            Invoice register <span aria-hidden className="ml-2">↗</span>
-          </Link>
-        }
-      />
+      {header}
 
       <StatStrip
         className="mb-7"

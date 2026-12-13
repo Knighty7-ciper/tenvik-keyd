@@ -5,7 +5,7 @@ import { networkAnalytics, formatBytes } from "@/lib/analytics/network";
 import { NETWORK_FEATURES } from "@/lib/console/features";
 import { Card, PageHeader, Badge, StatStrip, EmptyState } from "@/components/ui";
 import { PanelProblem } from "@/components/panel-status";
-import { safely, unreadable } from "@/lib/safe-load";
+import { loadTogether } from "@/lib/safe-load";
 import Link from "next/link";
 import type { Metadata } from "next";
 
@@ -19,40 +19,38 @@ export const metadata: Metadata = {
 export default async function NetworkingPage() {
   const session = await requireStaff("/dashboard/networking");
 
-  // Each source loads on its own, so one failure leaves the page with a
-  // warning instead of an error screen.
-  const [routersSrc, sitesSrc, netSrc] = await Promise.all([
-    safely(
-      withTenant(session.tenantId, (tx) =>
-        tx.nasDevice.count({ where: { isActive: true } }),
-      ),
+  const loaded = await loadTogether([
+    withTenant(session.tenantId, (tx) =>
+      tx.nasDevice.count({ where: { isActive: true } }),
     ),
-    safely(withTenant(session.tenantId, (tx) => tx.site.count())),
-    safely(networkAnalytics(session.tenantId, 30)),
-  ]);
+    withTenant(session.tenantId, (tx) => tx.site.count()),
+    networkAnalytics(session.tenantId, 30),
+  ] as const);
 
-  const okPage = routersSrc.ok && sitesSrc.ok && netSrc.ok;
-  const routers = routersSrc.ok ? routersSrc.value : 0;
-  const sites = sitesSrc.ok ? sitesSrc.value : 0;
-  const net = netSrc.ok
-    ? netSrc.value
-    : unreadable<Awaited<ReturnType<typeof networkAnalytics>>>({});
+  const header = (
+    <PageHeader
+      title="The network desk"
+      description="RADIUS, addressing, failover, the router estate and the traffic policy."
+    />
+  );
 
-  // Only read once every source answered. The panels that use it are not
-  // drawn when one did not.
-  const totalBytes = okPage
-    ? net.byAccess.reduce((s, a) => s + a.value, 0)
-    : 0;
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="The network desk" />
+      </>
+    );
+  }
+
+  const [routers, sites, net] = loaded.value;
+
+  const totalBytes = net.byAccess.reduce((s, a) => s + a.value, 0);
 
   return (
     <>
-      <PageHeader
-        title="The network desk"
-        description="RADIUS, addressing, failover, the router estate and the traffic policy."
-      />
+      {header}
 
-      {okPage ? (
-        <>
       <StatStrip
         className="mb-4"
         stats={[
@@ -150,10 +148,7 @@ export default async function NetworkingPage() {
           </div>
         )}
       </Card>
-        </>
-      ) : (
-        <PanelProblem label="The network desk" />
-      )}
+
     </>
   );
 }

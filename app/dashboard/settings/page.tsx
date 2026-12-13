@@ -3,6 +3,8 @@ import { withTenant } from "@/lib/db";
 import { STAFF_ROLES } from "@/lib/routes";
 import { isLegacyPlaintext } from "@/lib/credentials";
 import { Card, Table, Badge, PageHeader, EmptyState } from "@/components/ui";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 import {
   AccessSettings,
   AirtelSettings,
@@ -33,23 +35,41 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const session = await requireStaff("/dashboard/settings");
 
+  const loaded = await loadTogether([
+    readMpesaSettings(session.tenantId),
+    readSettings(session.tenantId, "support"),
+    readSettings(session.tenantId, "access"),
+    withTenant(session.tenantId, (tx) =>
+      tx.tenant.findUnique({ where: { id: session.tenantId } }),
+    ),
+    withTenant(session.tenantId, (tx) =>
+      tx.staffUser.findMany({
+        where: { tenantId: session.tenantId },
+        orderBy: { fullName: "asc" },
+      }),
+    ),
+    withTenant(session.tenantId, (tx) => tx.nasDevice.count()),
+    withTenant(session.tenantId, (tx) => tx.plan.count()),
+  ] as const);
+
+  const header = (
+    <PageHeader
+      title="Settings"
+      description="Payments, support, device policy and staff"
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Settings" />
+      </>
+    );
+  }
+
   const [mpesa, support, access, tenant, staff, nasCount, planCount] =
-    await Promise.all([
-      readMpesaSettings(session.tenantId),
-      readSettings(session.tenantId, "support"),
-      readSettings(session.tenantId, "access"),
-      withTenant(session.tenantId, (tx) =>
-        tx.tenant.findUnique({ where: { id: session.tenantId } }),
-      ),
-      withTenant(session.tenantId, (tx) =>
-        tx.staffUser.findMany({
-          where: { tenantId: session.tenantId },
-          orderBy: { fullName: "asc" },
-        }),
-      ),
-      withTenant(session.tenantId, (tx) => tx.nasDevice.count()),
-      withTenant(session.tenantId, (tx) => tx.plan.count()),
-    ]);
+    loaded.value;
 
   const supportDoc = support as unknown as Record<string, unknown>;
   const accessDoc = access as unknown as {
@@ -77,10 +97,7 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Settings"
-        description="Payments, support, device policy and staff"
-      />
+      {header}
 
       <Card
         className="mb-4"

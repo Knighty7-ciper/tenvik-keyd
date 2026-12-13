@@ -1,34 +1,35 @@
 /**
- * ONE SOURCE AT A TIME.
+ * ONE PATTERN FOR A DASHBOARD PAGE.
  *
- * A dashboard page reads several separate sources. With `Promise.all` a
- * single failing source rejects the whole read, and the operator gets an
- * error screen instead of a page. Each source goes through `safely`
- * instead: a failure is recorded against that one source, the reason is
- * logged, and the rest of the page still loads.
- *
- * The caller decides what a failed source means for the panels built from
- * it — usually a small warning card in place of those panels.
+ * A page reads its sources together. If every source answers, the page
+ * draws. If any source fails, the page draws its header and one small
+ * warning, and nothing else — so no panel is ever built from a value that
+ * did not arrive, and there are no stand-in values to mistake for real
+ * data. The reason is logged, and the rest of the app is unaffected.
  */
 
 export type Loaded<T> = { ok: true; value: T } | { ok: false };
 
-export async function safely<T>(source: Promise<T>): Promise<Loaded<T>> {
-  try {
-    return { ok: true, value: await source };
-  } catch (error) {
-    console.error("A dashboard source failed to load:", error);
+export async function loadTogether<
+  T extends readonly Promise<unknown>[],
+>(
+  sources: T,
+): Promise<Loaded<{ [K in keyof T]: Awaited<T[K]> }>> {
+  const results = await Promise.allSettled(sources);
+
+  const failed = results.find(
+    (result): result is PromiseRejectedResult => result.status === "rejected",
+  );
+
+  if (failed) {
+    console.error("A dashboard source failed to load:", failed.reason);
     return { ok: false };
   }
-}
 
-/**
- * A stand-in for a source that failed.
- *
- * Use it only where the value is never read: the page checks the source
- * first and renders a warning instead of the panels built from it. It
- * exists so the rest of the file keeps its real types.
- */
-export function unreadable<T>(standIn: unknown): T {
-  return standIn as T;
+  return {
+    ok: true,
+    value: results.map(
+      (result) => (result as PromiseFulfilledResult<unknown>).value,
+    ) as unknown as { [K in keyof T]: Awaited<T[K]> },
+  };
 }

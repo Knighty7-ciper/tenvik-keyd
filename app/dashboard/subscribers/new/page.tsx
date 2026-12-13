@@ -3,17 +3,37 @@ import { listPlans, listNasDevices, listSites } from "@/lib/data";
 import { withTenant } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { SubscriberForm } from "@/components/subscriber-form";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 import { TRIAL_DAYS } from "@/lib/billing/trial";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewSubscriberPage() {
   const session = await requireStaff("/dashboard/subscribers/new");
-  const [plans, sites, devices] = await Promise.all([
+  const loaded = await loadTogether([
     listPlans(session),
     listSites(session),
     listNasDevices(session),
-  ]);
+  ] as const);
+
+  const header = (
+    <PageHeader
+      title="Add subscriber"
+      description="Create a customer and put them on service"
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Add subscriber" />
+      </>
+    );
+  }
+
+  const [plans, sites, devices] = loaded.value;
 
   // The next number in the operator's series, so the field is filled in
   // rather than typed. An operator adding fifty subscribers in an
@@ -38,10 +58,7 @@ export default async function NewSubscriberPage() {
 
   return (
     <>
-      <PageHeader
-        title="Add subscriber"
-        description="Create a customer and put them on service"
-      />
+      {header}
 
       <div className="max-w-3xl">
         <SubscriberForm

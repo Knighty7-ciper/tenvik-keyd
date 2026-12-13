@@ -6,6 +6,8 @@ import {
 } from "@/lib/console/insights";
 import { Card, StatStrip, Table, Badge, PageHeader, EmptyState } from "@/components/ui";
 import { MixStrip } from "@/components/charts";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +29,28 @@ const STATE_COLOURS: Record<string, string> = {
  */
 export default async function ProvisioningPage() {
   const session = await requireStaff("/dashboard/provisioning");
-  const [states, issues] = await Promise.all([
+  const loaded = await loadTogether([
     provisioningHealth(session.tenantId),
     provisioningIssues(session.tenantId),
-  ]);
+  ] as const);
+
+  const header = (
+    <PageHeader
+      title="Provisioning health"
+      description="Which subscribers can connect, and which cannot"
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Provisioning health" />
+      </>
+    );
+  }
+
+  const [states, issues] = loaded.value;
 
   const byState = (state: string) =>
     states.find((entry) => entry.state === state)?.itemCount ?? 0;
@@ -42,10 +62,7 @@ export default async function ProvisioningPage() {
 
   return (
     <>
-      <PageHeader
-        title="Provisioning health"
-        description="Which subscribers can connect, and which cannot"
-      />
+      {header}
 
       <StatStrip
         className="mb-4"

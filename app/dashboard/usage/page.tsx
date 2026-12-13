@@ -9,6 +9,8 @@ import {
 import { loadTraffic, type TrafficDay } from "@/lib/usage/traffic";
 import { formatBytes, formatMoneyShort, plural } from "@/lib/analytics";
 import { ACCESS_LABELS, CHART_COLOURS } from "@/lib/analytics/network";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 import {
   Badge,
   Card,
@@ -65,12 +67,30 @@ export default async function UsagePage({
   const params = await searchParams;
   const filters = parseFairUseFilters(params);
 
-  const [board, traffic, previous, throttleLog] = await Promise.all([
+  const loaded = await loadTogether([
     loadFairUseBoard(session.tenantId),
     loadTraffic(session.tenantId, 30),
     loadTraffic(session.tenantId, 30, 30),
     loadThrottleLog(session.tenantId),
-  ]);
+  ] as const);
+
+  const header = (
+    <PageHeader
+      title="Usage & FUP"
+      description="Who is close to their cap, who has been throttled, and what the network carried"
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Usage and fair use" />
+      </>
+    );
+  }
+
+  const [board, traffic, previous, throttleLog] = loaded.value;
 
   const shown = filterFairUseRows(board.rows, filters);
   const summary = board.summary;
@@ -139,10 +159,7 @@ export default async function UsagePage({
 
   return (
     <>
-      <PageHeader
-        title="Usage & FUP"
-        description="Who is close to their cap, who has been throttled, and what the network carried"
-      />
+      {header}
 
       <StatStrip
         className="mb-4"

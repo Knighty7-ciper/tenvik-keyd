@@ -10,6 +10,8 @@ import {
 } from "@/lib/work-orders";
 import { Card, Table, Badge, PageHeader, EmptyState, StatStrip } from "@/components/ui";
 import { WorkOrderActions } from "@/components/work-order-actions";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 import { WorkOrderCreate } from "@/components/work-order-create";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +35,7 @@ export default async function WorkOrdersPage({
   const { status, mine } = await searchParams;
   const session = await requireStaff("/dashboard/work-orders");
 
-  const [orders, staff, targets, counts] = await Promise.all([
+  const loaded = await loadTogether([
     listWorkOrders(session, {
       status: status ?? "all",
       mine: mine === "1",
@@ -41,25 +43,40 @@ export default async function WorkOrdersPage({
     listAssignableStaff(session),
     listWorkOrderTargets(session),
     workOrderCounts(session),
-  ]);
+  ] as const);
+
+  const header = (
+    <PageHeader
+      title="Field work orders"
+      description="Installations and repairs, assigned to a technician, tracked to the subscriber record."
+      action={
+        <Link
+          href="/dashboard/tickets"
+          className="rounded-panel border border-zinc-800 px-3.5 py-2 text-sm font-medium text-zinc-200 hover:border-zinc-700"
+        >
+          Support tickets
+        </Link>
+      }
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Field work orders" />
+      </>
+    );
+  }
+
+  const [orders, staff, targets, counts] = loaded.value;
 
   const openCount =
     (counts.scheduled ?? 0) + (counts.dispatched ?? 0) + (counts.in_progress ?? 0);
 
   return (
     <>
-      <PageHeader
-        title="Field work orders"
-        description="Installations and repairs, assigned to a technician, tracked to the subscriber record."
-        action={
-          <Link
-            href="/dashboard/tickets"
-            className="rounded-panel border border-zinc-800 px-3.5 py-2 text-sm font-medium text-zinc-200 hover:border-zinc-700"
-          >
-            Support tickets
-          </Link>
-        }
-      />
+      {header}
 
       <StatStrip
         className="mb-6"

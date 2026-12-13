@@ -66,8 +66,8 @@ import {
 } from "@/components/ui";
 import { BarChart, HorizontalBarChart } from "@/components/charts";
 import { QuickActions } from "@/components/quick-actions";
-import { PanelGroup, PanelProblem } from "@/components/panel-status";
-import { safely } from "@/lib/safe-load";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 import { readSubscriberAllowance } from "@/lib/platform/allowance";
 import {
   CashMeter,
@@ -84,43 +84,6 @@ import {
 } from "@/components/analytics-panels";
 
 export const dynamic = "force-dynamic";
-
-/**
- * The empty shape of each source.
- *
- * Only reached when that source failed. The panels built from it are
- * replaced by a warning, so these values are never shown — they exist so
- * the calculations below still have the right types to run against.
- */
-const EMPTY_ANALYTICS: Awaited<ReturnType<typeof getDashboardAnalytics>> = {
-  subscriptions: [],
-  invoices: [],
-  payments: [],
-  usage: [],
-  vouchers: [],
-};
-
-const EMPTY_COUNTS: Awaited<ReturnType<typeof getSubscriberCounts>> = {
-  total: 0,
-  trials: 0,
-  suspended: 0,
-  expiringSoon: 0,
-};
-
-const EMPTY_NETWORK: Awaited<ReturnType<typeof getNetworkStatus>> = {
-  devices: 0,
-  liveSessions: 0,
-  openTickets: 0,
-  routers: [],
-};
-
-const EMPTY_ATTENTION: Awaited<ReturnType<typeof attentionSummary>> = [];
-const EMPTY_PROVISIONING: Awaited<ReturnType<typeof provisioningHealth>> = [];
-const EMPTY_FACTS: Awaited<ReturnType<typeof subscriberFacts>> = [];
-const EMPTY_SALES: Awaited<ReturnType<typeof subscriberSales>> = {
-  packages: [],
-  hotspot: [],
-};
 
 /**
  * The operator's front door.
@@ -242,54 +205,52 @@ export default async function DashboardPage({
   //
   // The panels cannot disagree with each other, because they are all
   // looking at the same rows from the same moment in time.
-  // Each source loads on its own. A source that fails is recorded, and only
-  // the panels built from it are replaced with a warning: the rest of the
-  // dashboard still answers. With Promise.all a single bad source blanked
-  // the whole page.
+  const loaded = await loadTogether([
+    getDashboardAnalytics(session),
+    getSubscriberCounts(session),
+    getNetworkStatus(session),
+    attentionSummary(session.tenantId),
+    provisioningHealth(session.tenantId),
+    subscriberFacts(session),
+    subscriberSales(session),
+    readSubscriberAllowance(session.tenantId),
+  ] as const);
+
+  const header = (
+    <PageHeader
+      title="Dashboard"
+      description={`Live overview of ${session.tenantName} — subscribers, network and revenue.`}
+      action={
+        <Link
+          href="/dashboard/reports"
+          className="rounded-panel bg-zinc-800 px-3 py-1.5 text-sm text-zinc-200 hover:bg-zinc-700"
+        >
+          Full reports
+        </Link>
+      }
+    />
+  );
+
+  // Every panel needs every source, so a partial read is not drawn at all.
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="The dashboard" />
+      </>
+    );
+  }
+
   const [
-    dataSrc,
-    countsSrc,
-    networkSrc,
-    attentionSrc,
-    provisioningSrc,
-    factsSrc,
-    salesSrc,
-    allowanceSrc,
-  ] = await Promise.all([
-    safely(getDashboardAnalytics(session)),
-    safely(getSubscriberCounts(session)),
-    safely(getNetworkStatus(session)),
-    safely(attentionSummary(session.tenantId)),
-    safely(provisioningHealth(session.tenantId)),
-    safely(subscriberFacts(session)),
-    safely(subscriberSales(session)),
-    safely(readSubscriberAllowance(session.tenantId)),
-  ]);
-
-  // An empty shape of the same type, so everything below computes without a
-  // null check on every line. It is only reached when that source failed,
-  // and the affected panels do not render in that case.
-  const okData = dataSrc.ok;
-  const okCounts = countsSrc.ok;
-  const okNetwork = networkSrc.ok;
-  const okAttention = attentionSrc.ok;
-  const okProvisioning = provisioningSrc.ok;
-  const okFacts = factsSrc.ok;
-  const okSales = salesSrc.ok;
-
-  const data = okData ? dataSrc.value : EMPTY_ANALYTICS;
-  const counts = okCounts ? countsSrc.value : EMPTY_COUNTS;
-  const network = okNetwork ? networkSrc.value : EMPTY_NETWORK;
-  const attention = okAttention ? attentionSrc.value : EMPTY_ATTENTION;
-  const provisioning = okProvisioning ? provisioningSrc.value : EMPTY_PROVISIONING;
-  const facts = okFacts ? factsSrc.value : EMPTY_FACTS;
-  const sales = okSales ? salesSrc.value : EMPTY_SALES;
-  const allowance = allowanceSrc.ok ? allowanceSrc.value : null;
-
-  // A section that draws on several sources needs all of them.
-  const okOps = okData && okCounts && okNetwork && okProvisioning;
-  const okNetworkCard = okData && okCounts && okNetwork && okProvisioning;
-  const okSold = okFacts && okSales;
+    data,
+    counts,
+    network,
+    attention,
+    provisioning,
+    facts,
+    sales,
+    allowance,
+  ] = loaded.value;
 
   // Worst first, so the band under the header is the one thing an operator
   // reads before anything else.
@@ -338,18 +299,7 @@ export default async function DashboardPage({
 
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        description={`Live overview of ${session.tenantName} — subscribers, network and revenue.`}
-        action={
-          <Link
-            href="/dashboard/reports"
-            className="rounded-panel bg-zinc-800 px-3 py-1.5 text-sm text-zinc-200 hover:bg-zinc-700"
-          >
-            Full reports
-          </Link>
-        }
-      />
+      {header}
 
       {denied && (
         <div className="mb-4 rounded-panel border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-400">
@@ -380,8 +330,6 @@ export default async function DashboardPage({
       )}
 
       <QuickActions />
-
-      {!okAttention && <PanelProblem label="What needs you" />}
 
       {attentionItems.length > 0 && (
         <section className="mb-4 overflow-hidden rounded-panel border border-zinc-800 bg-zinc-900 shadow-console">
@@ -441,7 +389,6 @@ export default async function DashboardPage({
           whether the network is up, and it used to be five screens down
           under the charts. Four counts, one row, each one a link to the
           screen that can fix it. */}
-      <PanelGroup ok={okOps} label="Operations">
       <section className="mb-8 grid gap-px overflow-hidden rounded-panel border border-zinc-800 bg-zinc-800 shadow-console sm:grid-cols-2 lg:grid-cols-4">
           <OpsCell
             href="/dashboard/network"
@@ -483,7 +430,6 @@ export default async function DashboardPage({
             tone={counts.expiringSoon > 0 ? "warn" : "neutral"}
           />
         </section>
-      </PanelGroup>
 
       {/* THE STATE OF THE BUSINESS.
           One block, bigger than everything below it, because the money is
@@ -493,7 +439,6 @@ export default async function DashboardPage({
       {/* THE HERO. Opaque, with the accent on the rule rather than on a
           wash across the whole panel. Green is the accent in this product,
           not the wallpaper. */}
-      <PanelGroup ok={okData} label="The state of the business">
       <section className="relative mb-8 overflow-hidden rounded-panel border border-zinc-800 bg-zinc-900">
         <span aria-hidden className="block h-px bg-emerald-400/60" />
         <div className="relative px-5 py-6 sm:px-7 sm:py-7">
@@ -564,7 +509,6 @@ export default async function DashboardPage({
         </div>
       </section>
 
-      </PanelGroup>
 
       {/* ----------------------------------------------------------------
           SOLD, AND WHO IS ASKING
@@ -574,7 +518,6 @@ export default async function DashboardPage({
           windows down the side, products across — with the sign-in
           leaderboard beside it instead of on a row of its own.
           ---------------------------------------------------------------- */}
-      <PanelGroup ok={okSold} label="Sold, and who is asking">
       <SectionLabel>Sold</SectionLabel>
 
       <div className="mb-8 grid gap-4 lg:grid-cols-3">
@@ -652,12 +595,10 @@ export default async function DashboardPage({
         </Card>
       </div>
 
-      </PanelGroup>
 
       {/* ----------------------------------------------------------------
           MONEY
           ---------------------------------------------------------------- */}
-      <PanelGroup ok={okData} label="Money">
       <SectionLabel>Money</SectionLabel>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
@@ -809,12 +750,10 @@ export default async function DashboardPage({
         )}
       </Card>
 
-      </PanelGroup>
 
       {/* ----------------------------------------------------------------
           PEOPLE
           ---------------------------------------------------------------- */}
-      <PanelGroup ok={okData} label="People">
       <SectionLabel>People</SectionLabel>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
@@ -894,12 +833,10 @@ export default async function DashboardPage({
         </Card>
       </div>
 
-      </PanelGroup>
 
       {/* ----------------------------------------------------------------
           NETWORK AND USAGE
           ---------------------------------------------------------------- */}
-      <PanelGroup ok={okData} label="Network and usage">
       <SectionLabel>Network and usage</SectionLabel>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
@@ -998,12 +935,10 @@ export default async function DashboardPage({
         <Reading>{readAccessMix(access)}</Reading>
       </Card>
 
-      </PanelGroup>
 
       {/* ----------------------------------------------------------------
           HOTSPOT
           ---------------------------------------------------------------- */}
-      <PanelGroup ok={okData} label="Hotspot">
       <SectionLabel>Hotspot</SectionLabel>
 
       <div className="mb-8 grid gap-4 lg:grid-cols-3">
@@ -1098,12 +1033,10 @@ export default async function DashboardPage({
         </Card>
       </div>
 
-      </PanelGroup>
 
       {/* ----------------------------------------------------------------
           THE NETWORK, AND THE REST OF THE CONSOLE
           ---------------------------------------------------------------- */}
-      <PanelGroup ok={okNetworkCard} label="Network and access">
       <div className="grid gap-4 lg:grid-cols-3">
         <Card
           title="Network & access"
@@ -1193,7 +1126,6 @@ export default async function DashboardPage({
         </Card>
       </div>
 
-      </PanelGroup>
 
       {/* The screens that answer a question this page can only summarise. */}
       <SectionLabel>Go deeper</SectionLabel>

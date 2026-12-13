@@ -7,7 +7,7 @@ import { readMpesaSettings } from "@/lib/mpesa-settings";
 import { Card, PageHeader } from "@/components/ui";
 import { HotspotSettings } from "@/components/hotspot-settings";
 import { PanelProblem } from "@/components/panel-status";
-import { safely, unreadable } from "@/lib/safe-load";
+import { loadTogether } from "@/lib/safe-load";
 
 export const dynamic = "force-dynamic";
 
@@ -27,47 +27,44 @@ export const dynamic = "force-dynamic";
  */
 export default async function HotspotPortalPage() {
   const session = await requireStaff("/dashboard/hotspot");
-  // Each source loads on its own, so one failure leaves the page with a
-  // warning instead of an error screen.
-  const [devicesSrc, plansSrc, brandingSrc, tenantSrc, mpesaSrc] =
-    await Promise.all([
-      safely(listNasDevices(session)),
-      safely(listPlans(session)),
-      safely(hotspotBranding(session.tenantId)),
-      safely(
-        withTenant(session.tenantId, (tx) =>
-          tx.tenant.findUnique({
-            where: { id: session.tenantId },
-            select: { slug: true, name: true },
-          }),
-        ),
-      ),
-      safely(readMpesaSettings(session.tenantId)),
-    ]);
+  const loaded = await loadTogether([
+    listNasDevices(session),
+    listPlans(session),
+    hotspotBranding(session.tenantId),
+    withTenant(session.tenantId, (tx) =>
+      tx.tenant.findUnique({
+        where: { id: session.tenantId },
+        select: { slug: true, name: true },
+      }),
+    ),
+    readMpesaSettings(session.tenantId),
+  ] as const);
 
-  const okPage =
-    devicesSrc.ok && plansSrc.ok && brandingSrc.ok && tenantSrc.ok && mpesaSrc.ok;
-  const devices = devicesSrc.ok ? devicesSrc.value : [];
-  const plans = plansSrc.ok ? plansSrc.value : [];
-  const tenant = tenantSrc.ok ? tenantSrc.value : null;
-  const branding = brandingSrc.ok
-    ? brandingSrc.value
-    : unreadable<Awaited<ReturnType<typeof hotspotBranding>>>({});
-  const mpesa = mpesaSrc.ok
-    ? mpesaSrc.value
-    : unreadable<Awaited<ReturnType<typeof readMpesaSettings>>>({});
+  const header = (
+    <PageHeader
+      title="Hotspot portal"
+      description="The page your customers see on their phone when they join the wifi"
+    />
+  );
 
-  // Read only once every source answered, because the panels that use it
-  // are not drawn when one did not.
-  const canBuyOnline = okPage
-    ? Boolean(
-        mpesa.environment === "production" &&
-          mpesa.paybill.trim() &&
-          mpesa.consumerKey.trim() &&
-          mpesa.hasConsumerSecret &&
-          mpesa.hasPasskey,
-      )
-    : false;
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Hotspot portal" />
+      </>
+    );
+  }
+
+  const [devices, plans, branding, tenant, mpesa] = loaded.value;
+
+  const canBuyOnline = Boolean(
+    mpesa.environment === "production" &&
+      mpesa.paybill.trim() &&
+      mpesa.consumerKey.trim() &&
+      mpesa.hasConsumerSecret &&
+      mpesa.hasPasskey,
+  );
 
   // The address the operator is using now, so the copy button and the
   // router setup agree. APP_URL remains the fallback for a request with no
@@ -80,16 +77,11 @@ export default async function HotspotPortalPage() {
 
   return (
     <>
-      <PageHeader
-        title="Hotspot portal"
-        description="The page your customers see on their phone when they join the wifi"
-      />
-
       {/* No public address means no portal address to copy to a router and
           no callback address for Safaricom to call. Saying so is more use
           to the operator than a page that failed to render. */}
-      {okPage ? (
-        <>
+      {header}
+
       {portal === null ? (
         <div className="mb-4 rounded-panel border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
           This deployment has no public address set, so the address of the
@@ -149,10 +141,7 @@ export default async function HotspotPortalPage() {
           </ul>
         </Card>
       </div>
-        </>
-      ) : (
-        <PanelProblem label="Hotspot portal" />
-      )}
+
     </>
   );
 }

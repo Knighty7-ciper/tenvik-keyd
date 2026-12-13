@@ -10,6 +10,8 @@ import {
 import { getAdvancedReports } from "@/lib/reports-advanced";
 import { Card, StatStrip, Table, PageHeader, EmptyState, Badge } from "@/components/ui";
 import { HorizontalBarChart, LineChart } from "@/components/charts";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 
 export const dynamic = "force-dynamic";
 
@@ -36,18 +38,33 @@ export const dynamic = "force-dynamic";
 export default async function ReportsPage() {
   const session = await requireStaff("/dashboard/reports");
 
-  const [o, advanced] = await Promise.all([
+  const loaded = await loadTogether([
     getOverview(session),
     getAdvancedReports(session),
-  ]);
+  ] as const);
+
+  const header = (
+    <PageHeader
+      title="Reports"
+      description="Revenue, subscriber movement, cohorts, retention, plan economics and network utilisation"
+      action={<ExportLinks />}
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Reports" />
+      </>
+    );
+  }
+
+  const [o, advanced] = loaded.value;
 
   return (
     <>
-      <PageHeader
-        title="Reports"
-        description="Revenue, subscriber movement, cohorts, retention, plan economics and network utilisation"
-        action={<ExportLinks />}
-      />
+      {header}
 
       <StatStrip
         className="mb-6"

@@ -3,12 +3,14 @@ import { listTickets } from "@/lib/data";
 import { withTenant } from "@/lib/db";
 import { PageHeader, Card } from "@/components/ui";
 import { TicketQueue } from "@/components/ticket-queue";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 
 export const dynamic = "force-dynamic";
 
 export default async function TicketsPage() {
   const session = await requireStaff("/dashboard/tickets");
-  const [tickets, agents] = await Promise.all([
+  const loaded = await loadTogether([
     listTickets(session),
     withTenant(session.tenantId, (tx) =>
       tx.staffUser.findMany({
@@ -17,14 +19,29 @@ export default async function TicketsPage() {
         select: { id: true, fullName: true, email: true },
       }),
     ),
-  ]);
+  ] as const);
+
+  const header = (
+    <PageHeader
+      title="Tickets"
+      description="Triage subscriber issues, assign an agent and track resolution"
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Tickets" />
+      </>
+    );
+  }
+
+  const [tickets, agents] = loaded.value;
 
   return (
     <>
-      <PageHeader
-        title="Tickets"
-        description="Triage subscriber issues, assign an agent and track resolution"
-      />
+      {header}
       <Card>
         <TicketQueue
           tickets={tickets.map((ticket) => ({

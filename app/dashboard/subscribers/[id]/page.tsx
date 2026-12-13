@@ -10,6 +10,8 @@ import { projectPlanToAttributes } from "@/lib/radius/provisioner";
 import { Card, Table, Badge } from "@/components/ui";
 import { SubscriberEditForm } from "@/components/subscriber-edit-form";
 import { RadiusReadBack } from "@/components/radius-readback";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 import { SubscriberConnection } from "@/components/subscriber-connection";
 import { DetailTabs } from "@/components/console/detail-tabs";
 import { SubscriberActionsMenu } from "@/components/console/subscriber-actions-menu";
@@ -52,17 +54,24 @@ export default async function SubscriberDetailPage({
   const activeTab = parseDetailTab(tab);
 
   const session = await requireStaff(`/dashboard/subscribers/${id}`);
-  const [sub, plans, sites] = await Promise.all([
+  const loaded = await loadTogether([
     getSubscriber(session, id),
     listPlans(session),
     listSites(session),
-  ]);
+  ] as const);
+
+  if (!loaded.ok) {
+    return <PanelProblem label="Subscriber" />;
+  }
+
+  const [sub, plans, sites] = loaded.value;
 
   if (!sub) notFound();
 
   // The money: what is owed, what is overpaid, and the payments with the
   // split of each one.
-  const [payments, invoices, allocations, site] = await withTenant(
+  const money = await loadTogether([
+    withTenant(
     session.tenantId,
     async (tx) => {
       const [payments, invoices, allocations, site] = await Promise.all([
@@ -90,7 +99,14 @@ export default async function SubscriberDetailPage({
       ]);
       return [payments, invoices, allocations, site] as const;
     },
-  );
+    ),
+  ] as const);
+
+  if (!money.ok) {
+    return <PanelProblem label="Subscriber" />;
+  }
+
+  const [[payments, invoices, allocations, site]] = money.value;
 
   const outstanding = invoices
     .filter((i) => i.status === "open" || i.status === "overdue")

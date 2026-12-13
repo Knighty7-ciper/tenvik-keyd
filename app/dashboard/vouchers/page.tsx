@@ -5,6 +5,8 @@ import { formatMoney } from "@/lib/analytics";
 import { Card, Table, Badge, PageHeader, EmptyState, Stat } from "@/components/ui";
 import { VoucherStore } from "@/components/voucher-store";
 import { DisableVoucherBatch } from "@/components/disable-voucher-batch";
+import { PanelProblem } from "@/components/panel-status";
+import { loadTogether } from "@/lib/safe-load";
 
 export const dynamic = "force-dynamic";
 
@@ -48,13 +50,31 @@ export default async function VouchersPage({
   };
   const requestedVoucherPage = pageNumber(params.voucherPage);
   const requestedBatchPage = pageNumber(params.batchPage);
-  const [vouchers, batches, plans, devices, sales] = await Promise.all([
+  const loaded = await loadTogether([
     listVouchers(session, requestedVoucherPage),
     listVoucherBatches(session, requestedBatchPage),
     listPlans(session),
     listNasDevices(session),
     voucherSales(session.tenantId),
-  ]);
+  ] as const);
+
+  const header = (
+    <PageHeader
+      title="Hotspot vouchers"
+      description="Prepaid codes for walk-in customers, and the counter where they are sold"
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <>
+        {header}
+        <PanelProblem label="Hotspot vouchers" />
+      </>
+    );
+  }
+
+  const [vouchers, batches, plans, devices, sales] = loaded.value;
 
   const soldValue = sales
     .filter((bucket) => bucket.bucket === "active")
@@ -73,10 +93,7 @@ export default async function VouchersPage({
 
   return (
     <>
-      <PageHeader
-        title="Hotspot vouchers"
-        description="Prepaid codes for walk-in customers, and the counter where they are sold"
-      />
+      {header}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Unsold" value={unused} hint={formatMoney(onShelf)} />
