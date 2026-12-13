@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import {
   filterAccounts,
@@ -21,7 +22,6 @@ import {
   StatStrip,
   Table,
 } from "@/components/ui";
-import { AccessAccountActions } from "@/components/access-account-actions";
 import { AccessAccountCreateForm } from "@/components/access-account-create-form";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +44,14 @@ export const dynamic = "force-dynamic";
  * has just phoned" — and it has to answer those questions when the router
  * is down, which is exactly when they are asked. So the two screens are
  * separate, and this one reads the platform's own records.
+ *
+ * ONE ROW IS A LINE, NOT A TOOLBAR
+ *
+ * Every account used to carry five buttons and a password form in its own
+ * row. A list of forty accounts was a wall of buttons, and the reader
+ * could not find the account they came for. The row now says what the
+ * account is and opens it; the buttons live on the account's own page,
+ * one per action, where there is room to say what each one does.
  *
  * THE FILTERS ARE IN THE URL
  *
@@ -104,17 +112,12 @@ export default async function AccountsPage({
   const shown = filterAccounts(accounts, filters);
   const summary = summariseAccounts(accounts);
 
-  // Reading a password back is for the roles that own the subscriber
-  // relationship. A technician may reset a password; only an administrator
-  // or a manager may read one.
-  const canReveal = session.role === "admin" || session.role === "manager";
-
   return (
     <>
       {header}
 
       <StatStrip
-        className="mb-4"
+        className="mb-6"
         stats={[
           {
             label: "Accounts",
@@ -153,9 +156,10 @@ export default async function AccountsPage({
       />
 
       <Card
-        className="mb-4"
-        title="Filters"
+        className="mb-6"
+        title="Find an account"
         description="The list is a link: whatever is set here is in the address bar"
+        bodyClassName="gap-3"
       >
         <form method="get" action="/dashboard/accounts" className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -234,28 +238,28 @@ export default async function AccountsPage({
 
             <button
               type="submit"
-              className="rounded-panel bg-emerald-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-500"
+              className="rounded-panel bg-emerald-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-600"
             >
               Apply the filters
             </button>
 
-            <a
+            <Link
               href="/dashboard/accounts"
               className="rounded-panel border border-zinc-800 px-3 py-2 text-sm text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
             >
               Clear
-            </a>
+            </Link>
           </div>
         </form>
       </Card>
 
       <Card
-        className="mb-4"
+        className="mb-6"
         title="Accounts"
         description={
           shown.length === accounts.length
-            ? "Every account on this platform"
-            : `${shown.length} of ${accounts.length} accounts`
+            ? "Every account on this platform. Open one to see it in full, or to change it."
+            : `${shown.length} of ${accounts.length} accounts. Open one to see it in full, or to change it.`
         }
       >
         {shown.length === 0 ? (
@@ -268,24 +272,36 @@ export default async function AccountsPage({
               "Plan",
               "State",
               "Password",
-              "Last login",
-              "Sessions",
-              "Bytes in / out",
               "Last seen",
-              "Password changed",
+              "Bytes in / out",
               "",
+            ]}
+            columns={[
+              {},
+              {},
+              { hideBelow: "lg" },
+              {},
+              { hideBelow: "md" },
+              { hideBelow: "sm" },
+              { align: "right", hideBelow: "lg" },
+              { align: "right" },
             ]}
           >
             {shown.map((account) => (
-              <tr key={account.id}>
-                <td className="px-3 py-2">
-                  <span className="font-mono text-zinc-200">{account.username}</span>
-                  <div className="mt-0.5">
+              <tr key={account.id} className="group">
+                <td className="px-3 py-2.5">
+                  <Link
+                    href={`/dashboard/accounts/${account.id}`}
+                    className="font-mono text-[13px] text-zinc-100 underline-offset-2 group-hover:text-emerald-300 group-hover:underline"
+                  >
+                    {account.username}
+                  </Link>
+                  <div className="mt-1">
                     <Badge value={account.accessType} />
                   </div>
                 </td>
 
-                <td className="px-3 py-2">
+                <td className="px-3 py-2.5">
                   <span className="text-zinc-300">
                     {account.subscriberName ?? "unassigned"}
                   </span>
@@ -294,43 +310,31 @@ export default async function AccountsPage({
                   </div>
                 </td>
 
-                <td className="px-3 py-2 text-zinc-400">{account.planName}</td>
+                <td className="px-3 py-2.5 text-zinc-400">{account.planName}</td>
 
-                <td className="px-3 py-2">
+                <td className="px-3 py-2.5">
                   <StatusBadge status={account.status} />
-                </td>
-
-                <td className="px-3 py-2">
-                  {account.hasPassword ? (
-                    <span className="text-[11px] text-emerald-400">set</span>
-                  ) : (
-                    <span className="text-[11px] text-amber-500">not set</span>
-                  )}
                   {account.provisionState ? (
-                    <div className="text-[10px] text-zinc-500">
+                    <div className="mt-1 text-[10px] text-zinc-500">
                       {account.provisionState}
                     </div>
                   ) : null}
                 </td>
 
-                <td className="px-3 py-2 text-[11px] text-zinc-400">
-                  {formatAccountDate(account.lastLoginAt)}
+                <td className="px-3 py-2.5 text-[11px]">
+                  {account.hasPassword ? (
+                    <span className="text-emerald-400">set</span>
+                  ) : (
+                    <span className="text-amber-500">not set</span>
+                  )}
                 </td>
 
-                <td className="px-3 py-2 font-mono text-zinc-400 tabular">
-                  {account.sessions}
-                </td>
-
-                <td className="px-3 py-2 font-mono text-[11px] text-zinc-400 tabular">
-                  {formatBytes(account.bytesIn)} / {formatBytes(account.bytesOut)}
-                </td>
-
-                <td className="px-3 py-2 text-[11px] text-zinc-400">
-                  {account.lastSeenRouter ? (
+                <td className="px-3 py-2.5 text-[11px] text-zinc-400">
+                  {account.lastLoginAt ? (
                     <>
-                      {account.lastSeenRouter}
+                      {formatAccountDate(account.lastLoginAt)}
                       <div className="text-[10px] text-zinc-500">
-                        {account.lastSeenSite ?? account.siteName ?? "—"}
+                        {account.lastSeenRouter ?? "—"}
                       </div>
                     </>
                   ) : (
@@ -338,18 +342,17 @@ export default async function AccountsPage({
                   )}
                 </td>
 
-                <td className="px-3 py-2 text-[11px] text-zinc-400">
-                  {formatAccountDate(account.passwordChangedAt)}
+                <td className="px-3 py-2.5 text-right font-mono text-[11px] text-zinc-400 tabular">
+                  {formatBytes(account.bytesIn)} / {formatBytes(account.bytesOut)}
                 </td>
 
-                <td className="px-3 py-2">
-                  <AccessAccountActions
-                    accountId={account.id}
-                    username={account.username}
-                    status={account.status}
-                    hasPassword={account.hasPassword}
-                    canReveal={canReveal}
-                  />
+                <td className="px-3 py-2.5 text-right">
+                  <Link
+                    href={`/dashboard/accounts/${account.id}`}
+                    className="whitespace-nowrap text-[11px] text-zinc-400 underline-offset-2 transition-colors hover:text-emerald-300 hover:underline"
+                  >
+                    Open
+                  </Link>
                 </td>
               </tr>
             ))}
@@ -370,7 +373,6 @@ export default async function AccountsPage({
           />
         )}
       </Card>
-
     </>
   );
 }

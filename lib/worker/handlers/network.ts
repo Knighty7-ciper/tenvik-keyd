@@ -300,13 +300,29 @@ async function probeTenantRouters(tenantId: string): Promise<{
       // this file.
       await recordHealth(tenantId, device.id, false, null, message);
 
-      // The router is marked offline so the site screens can say so.
-      // The router is STILL REGISTERED — an unreachable router is a
-      // known router that is not answering, not a router that does not
-      // exist.
+      // A ROUTER THAT RESTARTS IS NOT A ROUTER THAT IS DOWN.
+      //
+      // A reboot, or a busy moment on a small board, refuses connections
+      // for under a minute. Marking the router offline on the first failed
+      // check made a restart read as an outage: every screen went red, and
+      // the next check put it back. So a failure inside one probe cycle of
+      // a good answer is written as `degraded` — the router answered a
+      // moment ago and the next check will decide.
+      const answeredAt = await lastHealthyCheck(tenantId, device.id);
+      const restarting =
+        answeredAt !== null &&
+        Date.now() - answeredAt.getTime() < ROUTER_RESTART_GRACE_MS;
+
+      // The router is STILL REGISTERED — an unreachable router is a known
+      // router that is not answering, not a router that does not exist.
       await writeRouterState(tenantId, device.id, {
-        status: "offline",
-        error: message,
+        status: restarting ? "degraded" : "offline",
+        error: restarting
+          ? `The last check could not reach it, but it answered ${Math.max(
+              1,
+              Math.round((Date.now() - answeredAt.getTime()) / 1000),
+            )} seconds ago, so it may be restarting. ${message}`
+          : message,
       });
 
       unhealthy += 1;
@@ -358,6 +374,40 @@ async function recordHealth(
         err instanceof Error ? err.message : String(err)
       }`,
     );
+  }
+}
+
+/**
+ * How long a good answer protects a router from being called offline.
+ *
+ * One probe cycle. A router that answered on the last check and does not
+ * answer now is probably restarting, so it is called `degraded`, not
+ * `offline`. A router that misses two checks in a row is offline.
+ */
+const ROUTER_RESTART_GRACE_MS = 5 * 60 * 1000;
+
+/**
+ * When this router last answered a probe.
+ *
+ * Null means it has never answered, which is a router that is offline on
+ * the first check rather than one that has just restarted.
+ */
+async function lastHealthyCheck(
+  tenantId: string,
+  nasDeviceId: string,
+): Promise<Date | null> {
+  try {
+    const row = await withTenant(tenantId, (tx) =>
+      tx.routerHealth.findFirst({
+        where: { tenantId, nasDeviceId, ok: true },
+        orderBy: { checkedAt: "desc" },
+        select: { checkedAt: true },
+      }),
+    );
+
+    return row?.checkedAt ?? null;
+  } catch {
+    return null;
   }
 }
 
