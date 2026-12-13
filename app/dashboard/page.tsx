@@ -84,6 +84,63 @@ import {
 export const dynamic = "force-dynamic";
 
 /**
+ * ONE SOURCE, LOADED ON ITS OWN.
+ *
+ * The dashboard reads eight separate sources. With Promise.all, one
+ * failing source rejected the whole read and the operator got a blank
+ * error screen instead of a dashboard. Each source is loaded through this
+ * instead, so a failure is recorded against that one source and the rest
+ * of the page still renders.
+ */
+type Loaded<T> = { ok: true; value: T } | { ok: false };
+
+async function loaded<T>(promise: Promise<T>): Promise<Loaded<T>> {
+  try {
+    return { ok: true, value: await promise };
+  } catch (error) {
+    console.error("A dashboard source failed to load:", error);
+    return { ok: false };
+  }
+}
+
+/**
+ * The empty shape of each source.
+ *
+ * Only reached when that source failed. The panels built from it are
+ * replaced by a warning, so these values are never shown — they exist so
+ * the calculations below still have the right types to run against.
+ */
+const EMPTY_ANALYTICS: Awaited<ReturnType<typeof getDashboardAnalytics>> = {
+  subscriptions: [],
+  invoices: [],
+  payments: [],
+  usage: [],
+  vouchers: [],
+};
+
+const EMPTY_COUNTS: Awaited<ReturnType<typeof getSubscriberCounts>> = {
+  total: 0,
+  trials: 0,
+  suspended: 0,
+  expiringSoon: 0,
+};
+
+const EMPTY_NETWORK: Awaited<ReturnType<typeof getNetworkStatus>> = {
+  devices: 0,
+  liveSessions: 0,
+  openTickets: 0,
+  routers: [],
+};
+
+const EMPTY_ATTENTION: Awaited<ReturnType<typeof attentionSummary>> = [];
+const EMPTY_PROVISIONING: Awaited<ReturnType<typeof provisioningHealth>> = [];
+const EMPTY_FACTS: Awaited<ReturnType<typeof subscriberFacts>> = [];
+const EMPTY_SALES: Awaited<ReturnType<typeof subscriberSales>> = {
+  packages: [],
+  hotspot: [],
+};
+
+/**
  * The operator's front door.
  *
  * THE ORDER OF THE PAGE IS THE ORDER OF THE QUESTIONS
@@ -203,17 +260,54 @@ export default async function DashboardPage({
   //
   // The panels cannot disagree with each other, because they are all
   // looking at the same rows from the same moment in time.
-  const [data, counts, network, attention, provisioning, facts, sales, allowance] =
-    await Promise.all([
-      getDashboardAnalytics(session),
-      getSubscriberCounts(session),
-      getNetworkStatus(session),
-      attentionSummary(session.tenantId),
-      provisioningHealth(session.tenantId),
-      subscriberFacts(session),
-      subscriberSales(session),
-      readSubscriberAllowance(session.tenantId),
-    ]);
+  // Each source loads on its own. A source that fails is recorded, and only
+  // the panels built from it are replaced with a warning: the rest of the
+  // dashboard still answers. With Promise.all a single bad source blanked
+  // the whole page.
+  const [
+    dataSrc,
+    countsSrc,
+    networkSrc,
+    attentionSrc,
+    provisioningSrc,
+    factsSrc,
+    salesSrc,
+    allowanceSrc,
+  ] = await Promise.all([
+    loaded(getDashboardAnalytics(session)),
+    loaded(getSubscriberCounts(session)),
+    loaded(getNetworkStatus(session)),
+    loaded(attentionSummary(session.tenantId)),
+    loaded(provisioningHealth(session.tenantId)),
+    loaded(subscriberFacts(session)),
+    loaded(subscriberSales(session)),
+    loaded(readSubscriberAllowance(session.tenantId)),
+  ]);
+
+  // An empty shape of the same type, so everything below computes without a
+  // null check on every line. It is only reached when that source failed,
+  // and the affected panels do not render in that case.
+  const okData = dataSrc.ok;
+  const okCounts = countsSrc.ok;
+  const okNetwork = networkSrc.ok;
+  const okAttention = attentionSrc.ok;
+  const okProvisioning = provisioningSrc.ok;
+  const okFacts = factsSrc.ok;
+  const okSales = salesSrc.ok;
+
+  const data = okData ? dataSrc.value : EMPTY_ANALYTICS;
+  const counts = okCounts ? countsSrc.value : EMPTY_COUNTS;
+  const network = okNetwork ? networkSrc.value : EMPTY_NETWORK;
+  const attention = okAttention ? attentionSrc.value : EMPTY_ATTENTION;
+  const provisioning = okProvisioning ? provisioningSrc.value : EMPTY_PROVISIONING;
+  const facts = okFacts ? factsSrc.value : EMPTY_FACTS;
+  const sales = okSales ? salesSrc.value : EMPTY_SALES;
+  const allowance = allowanceSrc.ok ? allowanceSrc.value : null;
+
+  // A section that draws on several sources needs all of them.
+  const okOps = okData && okCounts && okNetwork && okProvisioning;
+  const okNetworkCard = okData && okCounts && okNetwork && okProvisioning;
+  const okSold = okFacts && okSales;
 
   // Worst first, so the band under the header is the one thing an operator
   // reads before anything else.
@@ -281,7 +375,7 @@ export default async function DashboardPage({
         </div>
       )}
 
-      {allowance.state !== "within" && (
+      {allowance !== null && allowance.state !== "within" && (
         <div
           className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-panel border px-4 py-2.5 text-[12.5px] ${
             allowance.state === "over"
@@ -304,6 +398,8 @@ export default async function DashboardPage({
       )}
 
       <QuickActions />
+
+      {!okAttention && <PanelProblem label="What needs you" />}
 
       {attentionItems.length > 0 && (
         <section className="mb-4 overflow-hidden rounded-panel border border-zinc-800 bg-zinc-900 shadow-console">
@@ -363,6 +459,7 @@ export default async function DashboardPage({
           whether the network is up, and it used to be five screens down
           under the charts. Four counts, one row, each one a link to the
           screen that can fix it. */}
+      <PanelGroup ok={okOps} label="Operations">
       <section className="mb-8 grid gap-px overflow-hidden rounded-panel border border-zinc-800 bg-zinc-800 shadow-console sm:grid-cols-2 lg:grid-cols-4">
           <OpsCell
             href="/dashboard/network"
@@ -404,6 +501,7 @@ export default async function DashboardPage({
             tone={counts.expiringSoon > 0 ? "warn" : "neutral"}
           />
         </section>
+      </PanelGroup>
 
       {/* THE STATE OF THE BUSINESS.
           One block, bigger than everything below it, because the money is
@@ -413,6 +511,7 @@ export default async function DashboardPage({
       {/* THE HERO. Opaque, with the accent on the rule rather than on a
           wash across the whole panel. Green is the accent in this product,
           not the wallpaper. */}
+      <PanelGroup ok={okData} label="The state of the business">
       <section className="relative mb-8 overflow-hidden rounded-panel border border-zinc-800 bg-zinc-900">
         <span aria-hidden className="block h-px bg-emerald-400/60" />
         <div className="relative px-5 py-6 sm:px-7 sm:py-7">
@@ -483,6 +582,8 @@ export default async function DashboardPage({
         </div>
       </section>
 
+      </PanelGroup>
+
       {/* ----------------------------------------------------------------
           SOLD, AND WHO IS ASKING
 
@@ -491,6 +592,7 @@ export default async function DashboardPage({
           windows down the side, products across — with the sign-in
           leaderboard beside it instead of on a row of its own.
           ---------------------------------------------------------------- */}
+      <PanelGroup ok={okSold} label="Sold, and who is asking">
       <SectionLabel>Sold</SectionLabel>
 
       <div className="mb-8 grid gap-4 lg:grid-cols-3">
@@ -568,9 +670,12 @@ export default async function DashboardPage({
         </Card>
       </div>
 
+      </PanelGroup>
+
       {/* ----------------------------------------------------------------
           MONEY
           ---------------------------------------------------------------- */}
+      <PanelGroup ok={okData} label="Money">
       <SectionLabel>Money</SectionLabel>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
@@ -722,9 +827,12 @@ export default async function DashboardPage({
         )}
       </Card>
 
+      </PanelGroup>
+
       {/* ----------------------------------------------------------------
           PEOPLE
           ---------------------------------------------------------------- */}
+      <PanelGroup ok={okData} label="People">
       <SectionLabel>People</SectionLabel>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
@@ -804,9 +912,12 @@ export default async function DashboardPage({
         </Card>
       </div>
 
+      </PanelGroup>
+
       {/* ----------------------------------------------------------------
           NETWORK AND USAGE
           ---------------------------------------------------------------- */}
+      <PanelGroup ok={okData} label="Network and usage">
       <SectionLabel>Network and usage</SectionLabel>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
@@ -905,9 +1016,12 @@ export default async function DashboardPage({
         <Reading>{readAccessMix(access)}</Reading>
       </Card>
 
+      </PanelGroup>
+
       {/* ----------------------------------------------------------------
           HOTSPOT
           ---------------------------------------------------------------- */}
+      <PanelGroup ok={okData} label="Hotspot">
       <SectionLabel>Hotspot</SectionLabel>
 
       <div className="mb-8 grid gap-4 lg:grid-cols-3">
@@ -1002,9 +1116,12 @@ export default async function DashboardPage({
         </Card>
       </div>
 
+      </PanelGroup>
+
       {/* ----------------------------------------------------------------
           THE NETWORK, AND THE REST OF THE CONSOLE
           ---------------------------------------------------------------- */}
+      <PanelGroup ok={okNetworkCard} label="Network and access">
       <div className="grid gap-4 lg:grid-cols-3">
         <Card
           title="Network & access"
@@ -1094,6 +1211,8 @@ export default async function DashboardPage({
         </Card>
       </div>
 
+      </PanelGroup>
+
       {/* The screens that answer a question this page can only summarise. */}
       <SectionLabel>Go deeper</SectionLabel>
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -1114,6 +1233,49 @@ export default async function DashboardPage({
       </div>
     </>
   );
+}
+
+/**
+ * The small warning that stands in for a panel whose data failed.
+ *
+ * It is deliberately quiet and does not say what failed: the operator
+ * cannot act on a database error, and the details belong in the server
+ * log. What matters here is that the rest of the page is still usable.
+ */
+function PanelProblem({ label }: { label: string }) {
+  return (
+    <Card title={label} className="mb-8">
+      <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[13px] leading-relaxed text-amber-200">
+        <span
+          aria-hidden
+          className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"
+        />
+        <span>
+          This part of the dashboard could not load just now. The rest of the
+          page still works. Reload to try again.
+        </span>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * Renders a section, or its warning, depending on whether it loaded.
+ *
+ * A section that needs several sources gets `ok` as the AND of all of
+ * them, so it never draws a chart from a half-read page.
+ */
+function PanelGroup({
+  ok,
+  label,
+  children,
+}: {
+  ok: boolean;
+  label: string;
+  children: React.ReactNode;
+}) {
+  if (!ok) return <PanelProblem label={label} />;
+  return <>{children}</>;
 }
 
 /**
