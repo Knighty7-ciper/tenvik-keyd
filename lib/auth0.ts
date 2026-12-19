@@ -40,10 +40,8 @@ function configuredOrigins(): string[] {
       ? `https://${process.env.VERCEL_BRANCH_URL}`
       : undefined,
     process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
-    // The two public hosts of this project. Both serve the same app, and
-    // an operator may sign in on either one.
+    // The canonical production host.
     "https://v0-tenvikisup.vercel.app",
-    "https://tenvik-keyd.vercel.app",
     // Local development.
     "http://localhost:3000",
     "http://127.0.0.1:3000",

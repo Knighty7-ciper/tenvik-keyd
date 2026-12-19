@@ -10,7 +10,7 @@
  * The endpoint answers to two callers:
  *
  *   1. A staff session, which is how scripts/worker.sh drives it today.
- *   2. A bearer token matching CRON_SECRET, which is how Vercel Cron and
+ *   2. A bearer token matching CRON_SECRET, which is how Vercel Schedules and
  *      every other scheduler drives it.
  *
  * Both do exactly the same thing afterwards. There is one contract, and
@@ -252,7 +252,7 @@ export async function POST(request: Request) {
   const failed: string[] = [];
   let expiredLoginAttemptsDeleted = 0;
   try {
-    // The worker runs every five minutes. The database DELETE policy permits
+    // The production schedule runs every fifteen minutes. The database DELETE policy permits
     // removal only after the fixed 90-day retention window.
     expiredLoginAttemptsDeleted = await cleanupExpiredLoginAttempts();
   } catch (error) {
