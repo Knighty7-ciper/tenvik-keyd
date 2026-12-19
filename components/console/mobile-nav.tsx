@@ -34,6 +34,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { createPortal } from "react-dom";
 
 export interface MobileNavGroup {
@@ -95,10 +96,12 @@ export function MobileNav({
         aria-label="Console navigation"
         className="absolute inset-y-0 left-0 flex w-[292px] max-w-[88vw] flex-col border-r border-white/10 bg-zinc-950 shadow-2xl shadow-black/40"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-4 py-4">
-          <div className="min-w-0">
-            <div className="truncate text-[14px] font-semibold text-zinc-100">
-              {tenantName}
+        <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-5 py-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <Image src="/apple-touch-icon.png" alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-cover" />
+            <div className="min-w-0">
+              <div className="font-display text-[16px] font-semibold tracking-[-0.04em] text-zinc-100">Tenvik</div>
+              <div className="mt-0.5 truncate text-[10px] text-zinc-500">{tenantName}</div>
             </div>
           </div>
           <button
@@ -118,11 +121,12 @@ export function MobileNav({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
           {groups.map((g) => (
             <div key={g.group} className="mb-5">
-              <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-600">
+              <div className="flex items-center gap-2 px-3 pb-2 text-[12px] font-semibold tracking-[-0.01em] text-zinc-400">
                 {g.group}
+                <span className="ml-auto text-[10px] font-medium text-zinc-600">{g.items.length}</span>
               </div>
               {g.items.map((item) => {
                 const active =
@@ -134,10 +138,10 @@ export function MobileNav({
                   <Link
                     key={item.path}
                     href={item.path}
-                    className={`block rounded-panel px-3 py-2 text-[13.5px] ${
+                    className={`relative flex min-h-9 items-center rounded-md px-3 py-2 font-display text-[13px] tracking-[-0.015em] transition-colors ${
                       active
-                        ? "bg-emerald-500/10 font-semibold text-emerald-400"
-                        : "text-zinc-500 hover:bg-zinc-800/50 hover:text-zinc-100"
+                        ? "bg-emerald-500/[0.09] font-medium text-emerald-400 before:absolute before:bottom-2 before:left-0 before:top-2 before:w-[2px] before:rounded-full before:bg-emerald-400"
+                        : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
                     }`}
                   >
                     {item.label}
