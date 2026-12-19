@@ -44,6 +44,7 @@ import { withTenant } from "../db";
 import { applyPlanChange, advancePeriod } from "./proration";
 import { defaultVatRate, generateInvoices } from "./invoicing";
 import { hotspotAccessPeriod } from "../hotspot/validity";
+import { canApplyScheduledRecurringPlan } from "../plans/availability";
 
 // ---------------------------------------------------------------------------
 // The shape
@@ -74,7 +75,8 @@ export interface RenewalResult {
     | "trial"
     | "suspended"
     | "invoicing-failed"
-    | "pending-plan-not-found";
+    | "pending-plan-not-found"
+    | "pending-plan-unavailable";
 }
 
 // ---------------------------------------------------------------------------
@@ -178,12 +180,30 @@ export async function renewSubscription(
     const pendingPlan = subscription.pendingPlanId
       ? await tx.plan.findFirst({
           where: { id: subscription.pendingPlanId, tenantId },
-          select: { id: true, priceMinor: true, validityDays: true },
+          select: {
+            id: true,
+            priceMinor: true,
+            validityDays: true,
+            isActive: true,
+            recurringEnabled: true,
+            supportsPppoe: true,
+            supportsHotspot: true,
+          },
         })
       : null;
 
     if (subscription.pendingPlanId && !pendingPlan) {
       return { error: "pending-plan-not-found" as const };
+    }
+
+    // A package may be withdrawn after a future change was scheduled. Do not
+    // apply stale terms at renewal; leave the subscription and pending choice
+    // untouched so an operator can review and select an eligible package.
+    if (pendingPlan && !canApplyScheduledRecurringPlan(
+      pendingPlan,
+      subscription.accessType === "hotspot" ? "hotspot" : "pppoe",
+    )) {
+      return { error: "pending-plan-unavailable" as const };
     }
 
     const renewalPlan = renewalPlanTerms(subscription.plan, pendingPlan);
@@ -269,7 +289,9 @@ export async function renewSubscription(
               ? "That subscription is suspended. Reinstate it before renewing."
               : prepared.error === "pending-plan-not-found"
                 ? "The scheduled package no longer exists. Review the package change before renewing."
-                : "That subscription has already been renewed for this period.",
+                : prepared.error === "pending-plan-unavailable"
+                  ? "The scheduled package is no longer active or eligible for this access method. Choose an available package before renewing."
+                  : "That subscription has already been renewed for this period.",
       error: prepared.error,
     };
   }
