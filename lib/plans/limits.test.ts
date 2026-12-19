@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hotspotDataLimitGigabytes } from "./limits";
+import { fairUseAllowanceBytes, hotspotDataLimitGigabytes } from "./limits";
 
 const GIB = 1024n * 1024n * 1024n;
 
@@ -13,4 +13,25 @@ test("preserves fractional HotSpot quotas when loading a plan for editing", () =
 test("treats zero and negative stored quotas as unlimited", () => {
   assert.equal(hotspotDataLimitGigabytes(0n), 0);
   assert.equal(hotspotDataLimitGigabytes(-1n), 0);
+});
+
+test("zero remains the explicit unlimited fair-use allowance", () => {
+  assert.equal(fairUseAllowanceBytes(0), 0n);
+});
+
+test("valid positive allowances preserve whole-GiB rounding", () => {
+  assert.equal(fairUseAllowanceBytes(1), GIB);
+  assert.equal(fairUseAllowanceBytes(1.6), 2n * GIB);
+});
+
+test("fractional values below half a GiB preserve the existing zero rounding", () => {
+  assert.equal(fairUseAllowanceBytes(0.4), 0n);
+});
+
+test("negative, non-finite and database-overflowing allowances are rejected", () => {
+  assert.equal(fairUseAllowanceBytes(-1), null);
+  assert.equal(fairUseAllowanceBytes(Number.NaN), null);
+  assert.equal(fairUseAllowanceBytes(Number.POSITIVE_INFINITY), null);
+  assert.equal(fairUseAllowanceBytes(9_000_000_000), null);
+  assert.equal(fairUseAllowanceBytes(Number.MAX_VALUE), null);
 });
