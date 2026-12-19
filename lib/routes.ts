@@ -523,15 +523,6 @@ export const ROUTES: RouteDef[] = [
     description: "IP pools, router account reconciliation and provisioning health",
   },
   {
-    path: "/dashboard/networking",
-    label: "Networking",
-    group: "Network",
-    access: "authenticated",
-    roles: ["admin", "manager", "technician"],
-    description:
-      "The network desk — RADIUS, addressing, failover, the router estate and the traffic policy",
-  },
-  {
     path: "/dashboard/network",
     label: "MikroTik & RADIUS",
     group: "Network",
