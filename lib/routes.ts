@@ -407,9 +407,9 @@ export const ROUTES: RouteDef[] = [
 
   // Subscribers
   {
-    path: "/dashboard/subscribers",
-    label: "Subscribers",
-    group: "Subscribers",
+    path: "/dashboard/pppoe-users",
+    label: "PPPoE users",
+    group: "Network",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     description: "All customers on this platform",
@@ -423,9 +423,9 @@ export const ROUTES: RouteDef[] = [
     hidden: true,
   },
   {
-    path: "/dashboard/subscribers/[id]",
-    label: "Subscriber detail",
-    group: "Subscribers",
+    path: "/dashboard/pppoe-users/[id]",
+    label: "PPPoE user detail",
+    group: "Network",
     access: "authenticated",
     roles: ["admin", "manager", "technician", "accountant"],
     dynamic: true,
@@ -537,8 +537,9 @@ export const ROUTES: RouteDef[] = [
     group: "Network",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
+    hidden: true,
     description:
-      "The username and password every subscriber dials in with, and what each one has been doing",
+      "Legacy route retained while account management moves into PPPoE users",
   },
   {
     path: "/dashboard/usage",
