@@ -259,6 +259,7 @@ export async function POST(req: Request) {
           uploadKbps: found.plan.uploadKbps,
           sessionTimeoutMinutes: Math.round(found.plan.sessionTimeoutSeconds / 60),
           sharedUsers: found.plan.maxDevices,
+          // A voucher was validated when issued; later sales changes do not invalidate it.
           hotspot: found.accessType === "hotspot",
           pppoe: found.accessType === "pppoe",
         });

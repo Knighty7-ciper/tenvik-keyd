@@ -7,13 +7,14 @@ import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
 import {
   AccessSettings,
+  FairUseSettings,
   AirtelSettings,
   MpesaTillSettings,
   RadiusServerSettings,
   SupportSettings,
 } from "@/components/settings-forms";
 import { readMpesaSettings } from "@/lib/mpesa-settings";
-import { readSettings } from "@/lib/settings";
+import { readSettings, readFairUseSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,7 @@ export default async function SettingsPage() {
     readMpesaSettings(session.tenantId),
     readSettings(session.tenantId, "support"),
     readSettings(session.tenantId, "access"),
+    readFairUseSettings(session.tenantId),
     withTenant(session.tenantId, (tx) =>
       tx.tenant.findUnique({ where: { id: session.tenantId } }),
     ),
@@ -68,7 +70,7 @@ export default async function SettingsPage() {
     );
   }
 
-  const [mpesa, support, access, tenant, staff, nasCount, planCount] =
+  const [mpesa, support, access, fairUse, tenant, staff, nasCount, planCount] =
     loaded.value;
 
   const supportDoc = support as unknown as Record<string, unknown>;
@@ -170,6 +172,20 @@ export default async function SettingsPage() {
 
       <Card
         className="mb-4"
+        title="Fair-use policy"
+        description="One enforcement policy for this ISP; package allowances remain defined on each package"
+      >
+        <FairUseSettings
+          configured={fairUse.configured}
+          enabled={fairUse.enabled}
+          access={fairUse.access}
+          action={fairUse.action}
+          throttleKbps={fairUse.throttleKbps}
+        />
+      </Card>
+
+      <Card
+        className="mb-4"
         title="Guest and rogue devices"
         description="The profiles for customers who have not paid, and for devices nobody has claimed"
       >
@@ -233,7 +249,7 @@ export default async function SettingsPage() {
             <EmptyState message="No staff accounts." />
           ) : (
             <Table headers={["Name", "Email", "Role", "Status", "Last login"]}>
-              {staff.map((s) => (
+              {staff.map((s: { id: string; fullName: string; email: string; role: string; status: string; lastLoginAt: Date | null }) => (
                 <tr key={s.id}>
                   <td className="px-3 py-2 text-zinc-200">{s.fullName}</td>
                   <td className="px-3 py-2 font-mono text-zinc-400">{s.email}</td>

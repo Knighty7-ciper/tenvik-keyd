@@ -55,6 +55,7 @@ import { readCredential } from "@/lib/credentials";
 import { limit, BUDGETS } from "@/lib/rate-limit";
 import { seeOther } from "@/lib/http";
 import { appUrlFor } from "@/lib/app-url";
+import { priceForSalesChannel } from "@/lib/plans/pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -112,6 +113,11 @@ export async function POST(req: Request) {
         id: true,
         name: true,
         priceMinor: true,
+        prepaidPriceMinor: true,
+        recurringEnabled: true,
+        prepaidEnabled: true,
+        supportsHotspot: true,
+        supportsPppoe: true,
         downloadKbps: true,
         uploadKbps: true,
         dataCapBytes: true,
@@ -120,7 +126,6 @@ export async function POST(req: Request) {
     });
 
     if (!plan) return { error: "That plan is not available." };
-
     const customer = await tx.customer.findFirst({
       where: { id: session.customerId, tenantId: session.tenantId },
       select: { id: true, phone: true, accountNumber: true, fullName: true },
@@ -134,6 +139,38 @@ export async function POST(req: Request) {
           "payment cannot be requested.",
       };
     }
+
+    const subscription = await tx.subscription.findFirst({
+      where: {
+        tenantId: session.tenantId,
+        customerId: customer.id,
+        status: { in: ["active", "grace"] },
+      },
+      orderBy: { currentPeriodEnd: "desc" },
+      select: { accessType: true },
+    });
+    if (kind === "bundle") {
+      if (!plan.prepaidEnabled) {
+        return { error: "That package is not available for prepaid bundles." };
+      }
+      if (!subscription) {
+        return { error: "An active subscription is required to buy a data bundle." };
+      }
+      const accessSupported = subscription.accessType === "hotspot"
+        ? plan.supportsHotspot
+        : plan.supportsPppoe;
+      if (!accessSupported) {
+        return { error: "That package does not support this subscription's access method." };
+      }
+    }
+
+    const salePlan = {
+      ...plan,
+      priceMinor: priceForSalesChannel(
+        plan,
+        kind === "bundle" || !plan.recurringEnabled ? "prepaid" : "recurring",
+      ),
+    };
 
     const tenant = await tx.tenant.findUnique({
       where: { id: session.tenantId },
@@ -156,7 +193,7 @@ export async function POST(req: Request) {
       data: {
         tenantId: session.tenantId,
         customerId: customer.id,
-        amountMinor: plan.priceMinor,
+        amountMinor: salePlan.priceMinor,
         currency: "KES",
         phone: customer.phone,
         status: "initiated",
@@ -171,7 +208,7 @@ export async function POST(req: Request) {
       select: { id: true },
     });
 
-    return { plan, customer, tenant, intent };
+    return { plan: salePlan, customer, tenant, intent };
   });
 
   if (!context) {

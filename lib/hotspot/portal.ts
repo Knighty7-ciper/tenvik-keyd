@@ -41,6 +41,7 @@
 
 import { randomBytes } from "node:crypto";
 import { withTenant } from "@/lib/db";
+import { priceForSalesChannel } from "@/lib/plans/pricing";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
 import { selectVoucherRouterId } from "@/lib/hotspot/voucher-router";
 import { normalisePhone, samePhone } from "@/lib/phone";
@@ -145,14 +146,15 @@ export async function hotspotBranding(tenantId: string): Promise<HotspotBranding
 export async function hotspotPackages(
   tenantId: string,
 ): Promise<HotspotPackage[]> {
-  return withTenant(tenantId, (tx) =>
+  const plans = await withTenant(tenantId, (tx) =>
     tx.plan.findMany({
-      where: { tenantId, isActive: true, isHotspot: true },
+      where: { tenantId, isActive: true, isHotspot: true, prepaidEnabled: true, supportsHotspot: true },
       select: {
         id: true,
         name: true,
         description: true,
         priceMinor: true,
+        prepaidPriceMinor: true,
         downloadKbps: true,
         uploadKbps: true,
         dataCapBytes: true,
@@ -165,6 +167,12 @@ export async function hotspotPackages(
       orderBy: { priceMinor: "asc" },
     }),
   );
+  return plans
+    .map(({ prepaidPriceMinor, ...plan }) => ({
+      ...plan,
+      priceMinor: priceForSalesChannel({ ...plan, prepaidPriceMinor }, "prepaid"),
+    }))
+    .sort((a, b) => (a.priceMinor < b.priceMinor ? -1 : a.priceMinor > b.priceMinor ? 1 : 0));
 }
 
 /** Where the portal lives, for this deployment. */
@@ -344,7 +352,7 @@ export async function grantHotspotAccess(options: {
     tenantId,
     async (tx): Promise<GrantOutcome> => {
     const plan = await tx.plan.findFirst({
-      where: { id: planId, tenantId, isActive: true, isHotspot: true },
+      where: { id: planId, tenantId, isActive: true, isHotspot: true, prepaidEnabled: true, supportsHotspot: true },
       select: {
         id: true,
         name: true,

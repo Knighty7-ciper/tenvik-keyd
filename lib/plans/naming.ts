@@ -5,12 +5,13 @@
  * of its names:
  *
  *   slug        the plan's own identifier in a URL
- *   radiusGroup the name the plan becomes on the network — the profile on
- *               the MikroTik, the group in FreeRADIUS
+ *   radiusGroup the generated, persisted name the plan uses on the network —
+ *               the profile on the MikroTik and the group in FreeRADIUS.
  *
- * Both are derived from the plan's NAME, because a name is what the
- * operator already chose and what they will recognise when they see it on
- * a router.
+ * Both are derived from the plan's NAME at creation time. The group is then
+ * stored on the plan and is never regenerated when the display name changes,
+ * so an edit cannot silently move existing subscribers to a different
+ * network policy.
  *
  * WHY THEY LIVE HERE AND NOT IN THE ROUTE
  *
@@ -21,36 +22,9 @@
  * without the framework objecting.
  */
 
-/**
- * A name, as a slug.
- *
- * The same words, lowercased, with anything that is not a letter or a
- * digit turned into a dash. A name in Swahili, or a product code like
- * "5M-Bundle", survives the trip.
- */
 import { withTenant } from "@/lib/db";
-
-export function slugify(name: string): string {
-  const cleaned = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-
-  return cleaned.length > 0 ? cleaned.slice(0, 60) : "plan";
-}
-
-/**
- * The RADIUS group a plan gets when the operator does not name one.
- *
- * The group's name is the plan's name with the spaces turned into
- * dashes, because that is what the group becomes on the router and the
- * operator should recognise it there.
- */
-export function groupNameFor(name: string): string {
-  const slug = slugify(name);
-  return slug === "plan" ? "default" : slug;
-}
+import { slugify } from "./identity";
+export { groupNameFor, slugify } from "./identity";
 
 /**
  * A slug for the plan, unique inside this operator's tenant.

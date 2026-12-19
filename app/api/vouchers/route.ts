@@ -5,6 +5,7 @@ import { z } from "zod";
 import { apiPermission } from "@/lib/auth";
 import { audit, auditContext } from "@/lib/audit";
 import { withTenant } from "@/lib/db";
+import { canIssuePrepaidVoucher } from "@/lib/plans/availability";
 import { encryptSecret, secretContext } from "@/lib/crypto";
 import {
   makeUniqueCodes,
@@ -17,7 +18,7 @@ import {
 } from "@/lib/billing/vouchers";
 
 /**
- * Make a batch of hotspot vouchers.
+ * Make a batch of prepaid access vouchers.
  *
  * The operator sells these off the counter, so the batch is the unit: one
  * plan, one price, one redeem-by expiry, and a number of codes. The codes are
@@ -78,17 +79,9 @@ export async function POST(req: Request) {
   if (!plan) {
     return json({ error: "that plan is not one of yours" }, { status: 404 });
   }
-  if (!plan.isActive) {
+  if (!plan.isActive || !canIssuePrepaidVoucher(plan, input.accessType)) {
     return json(
-      { error: "that plan is switched off, so it cannot be sold" },
-      { status: 400 },
-    );
-  }
-
-  const expectedAccessType = plan.isHotspot ? "hotspot" : "pppoe";
-  if (input.accessType !== expectedAccessType) {
-    return json(
-      { error: `that plan can only be sold as ${expectedAccessType}` },
+      { error: "that package is not available for prepaid sales over the selected access method" },
       { status: 400 },
     );
   }

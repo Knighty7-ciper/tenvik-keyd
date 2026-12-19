@@ -20,6 +20,7 @@ import {
 } from "@/lib/network/connector/access-account";
 import { resolveSubscriptionProvisioningTarget } from "@/lib/radius/target";
 import { enforceSubscriberAllowance } from "@/lib/platform/allowance";
+import { canCreateRecurringSubscription } from "@/lib/plans/availability";
 
 const Body = z.object({
   fullName: z.string().min(1),
@@ -259,6 +260,10 @@ export async function POST(req: Request) {
       where: { id: input.planId, tenantId: session.tenantId },
     });
     if (!plan) return { error: "Plan not found" };
+    const accessType = input.accessType ?? "pppoe";
+    if (!canCreateRecurringSubscription(plan, accessType)) {
+      return { error: "This package is not available for recurring sales over the selected access method." };
+    }
 
     const existing = await tx.customer.findFirst({
       where: {
@@ -332,7 +337,7 @@ export async function POST(req: Request) {
         currentPeriodStart: start,
         currentPeriodEnd: end,
         radiusUsername,
-        accessType: input.accessType ?? "pppoe",
+        accessType,
         authAuthority: input.authAuthority,
         connectionType: input.connectionType ?? null,
         siteId: input.siteId ?? null,

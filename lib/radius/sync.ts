@@ -676,6 +676,7 @@ async function syncSubscriptionToRouter(
         subscription.plan.sessionTimeoutSeconds / 60,
       ),
       sharedUsers: subscription.plan.maxDevices,
+      // Sales capabilities never revoke an existing subscriber's access.
       hotspot: kind === "hotspot",
       pppoe: kind === "pppoe",
     });

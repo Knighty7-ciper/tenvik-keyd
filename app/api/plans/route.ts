@@ -54,6 +54,16 @@ export async function POST(req: Request) {
   };
 
   const name = text("name");
+  const recurringEnabled = form.get("recurringEnabled") === "on";
+  const prepaidEnabled = form.get("prepaidEnabled") === "on";
+  const supportsPppoe = form.get("supportsPppoe") === "on";
+  const supportsHotspot = form.get("supportsHotspot") === "on";
+  if (!recurringEnabled && !prepaidEnabled) {
+    return json({ error: "Choose at least one way to sell this package." }, { status: 400 });
+  }
+  if (!supportsPppoe && !supportsHotspot) {
+    return json({ error: "Choose at least one access method." }, { status: 400 });
+  }
   if (name.length === 0) {
     return json({ error: "Give the package a name." }, { status: 400 });
   }
@@ -62,6 +72,16 @@ export async function POST(req: Request) {
   if (!Number.isFinite(price) || price < 0) {
     return json({ error: "The price has to be a number of shillings." }, { status: 400 });
   }
+  const rawPrepaidPrice = text("prepaidPrice");
+  const prepaidPrice = recurringEnabled && prepaidEnabled
+    ? (rawPrepaidPrice ? Number(rawPrepaidPrice) : price)
+    : price;
+  if (recurringEnabled && prepaidEnabled && (!Number.isFinite(prepaidPrice) || prepaidPrice < 0)) {
+    return json({ error: "The prepaid price has to be a non-negative amount of shillings." }, { status: 400 });
+  }
+  const prepaidPriceMinor = recurringEnabled && prepaidEnabled && rawPrepaidPrice
+    ? BigInt(Math.round(prepaidPrice * 100))
+    : null;
 
   const downloadKbps = Number(text("downloadKbps"));
   const uploadKbps = Number(text("uploadKbps"));
@@ -139,7 +159,10 @@ export async function POST(req: Request) {
   const sessionTimeoutSeconds = sessionTimeoutMinutes * 60;
   const onlineTimeLimitSeconds = onlineTimeLimitHours * 3600;
   const isHotspot = form.get("isHotspot") === "on";
-  if (!isHotspot && (onlineTimeLimitHours > 0 || hotspotDataLimitGb > 0)) {
+  if (isHotspot && (!supportsHotspot || !prepaidEnabled)) {
+    return json({ error: "Only prepaid packages that support HotSpot can be published on the HotSpot portal." }, { status: 400 });
+  }
+  if (!supportsHotspot && (onlineTimeLimitHours > 0 || hotspotDataLimitGb > 0)) {
     return json(
       { error: "Cumulative online-time and hard data quotas are HotSpot-only policies. Mark this package as a HotSpot package or remove those limits." },
       { status: 400 },
@@ -150,13 +173,10 @@ export async function POST(req: Request) {
       ? (BigInt(Math.round(hotspotDataLimitGb * 100)) * 1024n * 1024n * 1024n) / 100n
       : 0n;
 
-  const requestedGroup = text("radiusGroup");
-  const group =
-    requestedGroup.length > 0
-      ? requestedGroup
-      : groupNameFor(name);
-
   const slug = await uniqueSlug(session.tenantId, name);
+  // The tenant-unique slug gives the generated RADIUS group a collision-free
+  // initial name. It is persisted and never regenerated on package rename.
+  const group = groupNameFor(slug);
 
   const plan = await withTenant(session.tenantId, (tx) =>
     tx.plan.create({
@@ -167,10 +187,15 @@ export async function POST(req: Request) {
         description: text("description") || name,
         // Shillings to minor units. The money is never a float.
         priceMinor: BigInt(Math.round(price * 100)),
+        prepaidPriceMinor,
         downloadKbps: Math.round(downloadKbps),
         uploadKbps: Number.isFinite(uploadKbps) ? Math.round(uploadKbps) : 0,
         dataCapBytes,
-        fairUseEnabled: form.get("fairUseEnabled") === "on",
+        recurringEnabled,
+        prepaidEnabled,
+        supportsPppoe,
+        supportsHotspot,
+        fairUseEnabled: DEFAULT_PLAN_DEFAULTS.fupEnabled,
         fairUseAccess,
         fairUseAction,
         fairUseThrottleKbps,
@@ -196,6 +221,7 @@ export async function POST(req: Request) {
         name: plan.name,
         slug: plan.slug,
         priceMinor: plan.priceMinor.toString(),
+        prepaidPriceMinor: plan.prepaidPriceMinor?.toString() ?? null,
         downloadKbps: plan.downloadKbps,
         uploadKbps: plan.uploadKbps,
         radiusGroup: plan.radiusGroup,
@@ -260,11 +286,14 @@ export async function PUT(req: Request) {
   const plan = await withTenant(session.tenantId, (tx) =>
     tx.plan.findFirst({
       where: { id: planId, tenantId: session.tenantId },
-      select: { id: true },
+      select: { id: true, supportsHotspot: true, prepaidEnabled: true },
     }),
   );
   if (!plan) {
     return json({ error: "that package does not exist" }, { status: 404 });
+  }
+  if (isHotspot && (!plan.supportsHotspot || !plan.prepaidEnabled)) {
+    return json({ error: "Only prepaid packages that support HotSpot can be published on the customer portal." }, { status: 400 });
   }
 
   const updated = await withTenant(session.tenantId, (tx) =>

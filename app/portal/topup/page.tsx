@@ -2,6 +2,7 @@ import { Card, PageHeader } from "@/components/portal-ui";
 import { formatMoney } from "@/lib/analytics";
 import { withTenant } from "@/lib/db";
 import { requirePortalSession } from "@/lib/portal/session";
+import { priceForSalesChannel } from "@/lib/plans/pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -34,14 +35,34 @@ export default async function PortalTopUpPage({
   const session = await requirePortalSession();
   const params = await searchParams;
 
-  const plans = await withTenant(session.tenantId, (tx) =>
+  const currentSubscription = await withTenant(session.tenantId, (tx) =>
+    tx.subscription.findFirst({
+      where: {
+        tenantId: session.tenantId,
+        customerId: session.customerId,
+        status: { in: ["active", "grace"] },
+      },
+      orderBy: { currentPeriodEnd: "desc" },
+      select: { accessType: true },
+    }),
+  );
+  const rawPlans = await withTenant(session.tenantId, (tx) =>
     tx.plan.findMany({
-      where: { tenantId: session.tenantId, isActive: true },
+      where: {
+        tenantId: session.tenantId,
+        isActive: true,
+        OR: [{ recurringEnabled: true }, { prepaidEnabled: true }],
+      },
       select: {
         id: true,
         name: true,
         description: true,
         priceMinor: true,
+        prepaidPriceMinor: true,
+        recurringEnabled: true,
+        prepaidEnabled: true,
+        supportsHotspot: true,
+        supportsPppoe: true,
         downloadKbps: true,
         uploadKbps: true,
         dataCapBytes: true,
@@ -49,6 +70,26 @@ export default async function PortalTopUpPage({
       orderBy: { priceMinor: "asc" },
     }),
   );
+  const accessType = currentSubscription?.accessType === "hotspot" ? "hotspot" : "pppoe";
+  const plans = rawPlans
+    .map((plan) => {
+      const prepaidPriceMinor = priceForSalesChannel(plan, "prepaid");
+      const creditPriceMinor = priceForSalesChannel(
+        plan,
+        plan.recurringEnabled ? "recurring" : "prepaid",
+      );
+      return {
+        ...plan,
+        priceMinor: plan.prepaidEnabled ? prepaidPriceMinor : creditPriceMinor,
+        creditPriceMinor,
+        canBuyBundle: Boolean(
+          currentSubscription &&
+          plan.prepaidEnabled &&
+          (accessType === "hotspot" ? plan.supportsHotspot : plan.supportsPppoe),
+        ),
+      };
+    })
+    .sort((a, b) => (a.priceMinor < b.priceMinor ? -1 : a.priceMinor > b.priceMinor ? 1 : 0));
 
   return (
     <>

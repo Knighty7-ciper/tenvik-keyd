@@ -9,7 +9,6 @@ import {
   profileNameFor,
   writeProfile,
 } from "@/lib/network/mikrotik-profiles";
-import { groupNameFor } from "@/lib/plans/naming";
 import { hotspotDataLimitGigabytes } from "@/lib/plans/limits";
 
 export const dynamic = "force-dynamic";
@@ -112,10 +111,36 @@ export async function POST(
       : 0n;
 
   const name = text("name");
-  const nextName = name || plan.name;
   const description = text("description");
-  const radiusGroup = text("radiusGroup");
-  const validityDays = Number(text("validityDays"));
+  const validityDays = form.has("validityDays")
+    ? Number(text("validityDays"))
+    : plan.validityDays;
+  const recurringEnabled = form.has("recurringEnabled")
+    ? form.get("recurringEnabled") === "on"
+    : plan.recurringEnabled;
+  const prepaidEnabled = form.has("prepaidEnabled")
+    ? form.get("prepaidEnabled") === "on"
+    : plan.prepaidEnabled;
+  const rawPrepaidPrice = text("prepaidPrice");
+  const prepaidPrice = recurringEnabled && prepaidEnabled
+    ? (rawPrepaidPrice ? Number(rawPrepaidPrice) : Number(price))
+    : Number(price);
+  if (recurringEnabled && prepaidEnabled && (!Number.isFinite(prepaidPrice) || prepaidPrice < 0)) {
+    return json({ error: "The prepaid price has to be a non-negative amount of shillings." }, { status: 400 });
+  }
+  // price_minor remains the recurring/base price used by existing
+  // subscriptions. A prepaid-only edit must never reprice those subscribers.
+  const nextPrepaidPriceMinor = !prepaidEnabled
+    ? plan.prepaidPriceMinor
+    : recurringEnabled
+      ? (rawPrepaidPrice ? BigInt(Math.round(prepaidPrice * 100)) : null)
+      : BigInt(Math.round(Number(price) * 100));
+  const supportsPppoe = form.has("supportsPppoe")
+    ? form.get("supportsPppoe") === "on"
+    : plan.supportsPppoe;
+  const supportsHotspot = form.has("supportsHotspot")
+    ? form.get("supportsHotspot") === "on"
+    : plan.supportsHotspot;
   const sessionTimeoutMinutes = form.has("sessionTimeoutMinutes")
     ? Number(text("sessionTimeoutMinutes"))
     : Math.round(plan.sessionTimeoutSeconds / 60);
@@ -128,10 +153,18 @@ export async function POST(
   const hotspotDataLimitGb = form.has("hotspotDataLimitGb")
     ? Number(text("hotspotDataLimitGb"))
     : hotspotDataLimitGigabytes(plan.hotspotDataLimitBytes);
-  const fairUseAccess = text("fairUseAccess") || "both";
-  const fairUseAction = text("fairUseAction") || "throttle";
-  const fairUseThrottleRaw = text("fairUseThrottleKbps");
-  const fairUseThrottleKbps = fairUseThrottleRaw ? Number(fairUseThrottleRaw) : null;
+  const fairUseAccess = form.has("fairUseAccess")
+    ? text("fairUseAccess") || "both"
+    : plan.fairUseAccess;
+  const fairUseAction = form.has("fairUseAction")
+    ? text("fairUseAction") || "throttle"
+    : plan.fairUseAction;
+  const fairUseThrottleRaw = form.has("fairUseThrottleKbps")
+    ? text("fairUseThrottleKbps")
+    : "";
+  const fairUseThrottleKbps = form.has("fairUseThrottleKbps")
+    ? (fairUseThrottleRaw ? Number(fairUseThrottleRaw) : null)
+    : plan.fairUseThrottleKbps;
   if (!["both", "hotspot", "pppoe", "none"].includes(fairUseAccess)) {
     return json({ error: "Choose a valid fair-use access scope." }, { status: 400 });
   }
@@ -161,10 +194,25 @@ export async function POST(
     return json({ error: "HotSpot data limit must be 0 (unlimited) or a valid number of GB." }, { status: 400 });
   }
 
-  const isHotspot = form.get("isHotspot") === "on";
-  if (!isHotspot && (onlineTimeLimitHours > 0 || hotspotDataLimitGb > 0)) {
+  const isHotspot = form.has("isHotspot")
+    ? form.get("isHotspot") === "on"
+    : plan.isHotspot;
+  if (!recurringEnabled && !prepaidEnabled) {
+    return json({ error: "Choose at least one way to sell this package." }, { status: 400 });
+  }
+  if (!supportsPppoe && !supportsHotspot) {
+    return json({ error: "Choose at least one access method." }, { status: 400 });
+  }
+  if (isHotspot && (!supportsHotspot || !prepaidEnabled)) {
+    return json({ error: "Only prepaid packages that support HotSpot can be published on the HotSpot portal." }, { status: 400 });
+  }
+  if (
+    !supportsHotspot &&
+    ((form.has("onlineTimeLimitHours") && onlineTimeLimitHours > 0) ||
+      (form.has("hotspotDataLimitGb") && hotspotDataLimitGb > 0))
+  ) {
     return json(
-      { error: "Cumulative online-time and hard data quotas are HotSpot-only policies. Mark this package as a HotSpot package or remove those limits." },
+      { error: "Cumulative online-time and hard data quotas require HotSpot access." },
       { status: 400 },
     );
   }
@@ -175,14 +223,18 @@ export async function POST(
       data: {
         ...(name.length > 0 ? { name } : {}),
         ...(form.has("description") ? { description: description || null } : {}),
-        ...(form.has("radiusGroup")
-          ? { radiusGroup: radiusGroup || groupNameFor(nextName) }
-          : {}),
-        priceMinor: BigInt(Math.round(price * 100)),
+        priceMinor: recurringEnabled ? BigInt(Math.round(price * 100)) : plan.priceMinor,
+        prepaidPriceMinor: nextPrepaidPriceMinor,
         downloadKbps: Math.round(downloadKbps),
         uploadKbps: Number.isFinite(uploadKbps) ? Math.round(uploadKbps) : 0,
         dataCapBytes,
-        fairUseEnabled: form.get("fairUseEnabled") === "on",
+        recurringEnabled,
+        prepaidEnabled,
+        supportsPppoe,
+        supportsHotspot,
+        fairUseEnabled: form.has("fairUseEnabled")
+          ? form.get("fairUseEnabled") === "on"
+          : plan.fairUseEnabled,
         fairUseAccess,
         fairUseAction,
         fairUseThrottleKbps,
@@ -209,6 +261,7 @@ export async function POST(
       after: {
         name: updated.name,
         priceMinor: updated.priceMinor.toString(),
+        prepaidPriceMinor: updated.prepaidPriceMinor?.toString() ?? null,
         downloadKbps: updated.downloadKbps,
         uploadKbps: updated.uploadKbps,
         radiusGroup: updated.radiusGroup,
@@ -243,13 +296,30 @@ async function pushToRouters(
   plan: {
     id: string;
     name: string;
+    slug: string;
     radiusGroup: string;
     downloadKbps: number;
     uploadKbps: number;
     sessionTimeoutSeconds: number;
     maxDevices: number;
+    supportsHotspot: boolean;
+    supportsPppoe: boolean;
   },
 ): Promise<{ notes: string[]; failures: string[] }> {
+  const existingAccessTypes = await withTenant(tenantId, (tx) =>
+    tx.subscription.findMany({
+      where: {
+        tenantId,
+        planId: plan.id,
+        status: { in: ["active", "grace", "past_due"] },
+      },
+      select: { accessType: true },
+      distinct: ["accessType"],
+    }),
+  );
+  const hasHotspotSubscribers = existingAccessTypes.some((item) => item.accessType === "hotspot");
+  const hasPppoeSubscribers = existingAccessTypes.some((item) => item.accessType === "pppoe");
+
   const routers = await withTenant(tenantId, (tx) =>
     tx.nasDevice.findMany({
       where: { tenantId, isActive: true },
@@ -263,7 +333,7 @@ async function pushToRouters(
 
   const profileName = profileNameFor({
     radiusGroup: plan.radiusGroup,
-    slug: plan.name,
+    slug: plan.slug,
   });
 
   for (const router of routers) {
@@ -291,6 +361,9 @@ async function pushToRouters(
           Math.round(plan.sessionTimeoutSeconds / 60),
         ),
         sharedUsers: plan.maxDevices,
+        // A sales toggle must not remove the profile used by existing subscribers.
+        hotspot: plan.supportsHotspot || hasHotspotSubscribers,
+        pppoe: plan.supportsPppoe || hasPppoeSubscribers,
       });
 
       if (result.ok) {
