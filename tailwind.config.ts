@@ -296,6 +296,18 @@ const config: Config = {
     },
     extend: {
       /**
+       * A restrained interface type scale. Shared components use these
+       * semantic steps rather than inventing a new pixel size per screen.
+       */
+      fontSize: {
+        "ui-xs": ["0.75rem", { lineHeight: "1rem" }],
+        "ui-sm": ["0.8125rem", { lineHeight: "1.25rem" }],
+        "ui-base": ["0.875rem", { lineHeight: "1.375rem" }],
+        "metric-md": ["1.5rem", { lineHeight: "1" }],
+        "metric-lg": ["1.75rem", { lineHeight: "1" }],
+      },
+
+      /**
        * THE SPACING RHYTHM — the macOS model.
        *
        * The site used raw Tailwind padding utilities — `px-6`, `py-16`,
@@ -356,11 +368,12 @@ const config: Config = {
         // face, served from here, with a metric-matched fallback.
         display: ["var(--font-display)", "Outfit", "ui-sans-serif", "system-ui", "sans-serif"],
 
-        // FIGTREE FOR THE WORDS, IBM PLEX MONO FOR THE FIGURES.
+        // FIGTREE FOR THE WORDS AND EVERYDAY FIGURES; IBM PLEX MONO
+        // ONLY FOR TECHNICAL IDENTIFIERS AND MACHINE OUTPUT.
         //
-        // One family in two voices, and the figures are the part that
-        // matters: this product talks about money, so the numbers are set in
-        // a mono with tabular figures, down to the ledger.
+        // Financial values use Figtree's tabular lining figures. The mono
+        // face remains available for IP addresses, codes, logs and other
+        // values where fixed-width glyphs improve inspection.
         //
         // Figtree is a UI sans — open, humanist and quiet at 12px, which is
         // the size this console runs its labels at. It replaced IBM Plex
