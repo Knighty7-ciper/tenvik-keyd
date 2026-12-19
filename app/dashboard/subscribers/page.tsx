@@ -41,6 +41,7 @@ export default async function SubscribersPage({
 }) {
   const { q, status, metric, site, billing, accessType } = await searchParams;
   const session = await requireStaff("/dashboard/subscribers");
+  const canCreateUser = session.role !== "accountant";
   const [all, allFacts, accessAccounts, accountOptions] = await Promise.all([
     listSubscribers(session),
     subscriberFacts(session),
@@ -124,12 +125,14 @@ export default async function SubscribersPage({
             : `${filtered.length} of ${all.length} shown`
         }
         action={
-          <Link
-            href="/dashboard/subscribers/new"
-            className="rounded-panel bg-emerald-500 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-          >
-            Add user
-          </Link>
+          canCreateUser ? (
+            <Link
+              href="/dashboard/subscribers/new"
+              className="rounded-panel bg-emerald-500 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+            >
+              Add user
+            </Link>
+          ) : undefined
         }
       />
 
@@ -219,7 +222,7 @@ export default async function SubscribersPage({
                 : "No users match those filters."
             }
             action={
-              all.length === 0 ? (
+              all.length === 0 && canCreateUser ? (
                 <Link
                   href="/dashboard/subscribers/new"
                   className="rounded-panel bg-emerald-500 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
@@ -236,7 +239,7 @@ export default async function SubscribersPage({
                 the medium breakpoint the row is not a row. */}
             <ul className="space-y-2 md:hidden">
               {filtered.map((s) => (
-                <SubscriberCard key={s.id} subscriber={s} accessAccount={accountsBySubscription.get(s.id) ?? null} />
+                <SubscriberCard key={s.id} subscriber={s} accessAccount={accountsBySubscription.get(s.id) ?? null} canManage={canCreateUser} />
               ))}
             </ul>
 
@@ -358,11 +361,13 @@ export default async function SubscribersPage({
                       </span>
                     </td>
                     <td className="px-3 py-2.5 text-right">
-                      <SubscriberRowActions
-                        subscriptionId={s.id}
-                        status={s.status}
-                        suspendReason={s.suspendReason}
-                      />
+                      {canCreateUser ? (
+                        <SubscriberRowActions
+                          subscriptionId={s.id}
+                          status={s.status}
+                          suspendReason={s.suspendReason}
+                        />
+                      ) : null}
                     </td>
                   </tr>
                 );
@@ -373,6 +378,7 @@ export default async function SubscribersPage({
         )}
       </Card>
 
+      {canCreateUser ? (
       <section className="mt-6 border-t border-zinc-800 pt-5">
         <h2 className="text-sm font-semibold text-zinc-100">Network logins</h2>
         <p className="mb-4 mt-1 text-xs text-zinc-500">Manage PPPoE users and Hotspot accounts, including their network credentials.</p>
@@ -381,6 +387,7 @@ export default async function SubscribersPage({
           routers={accountOptions.routers}
         />
       </section>
+      ) : null}
     </>
   );
 }
@@ -399,7 +406,7 @@ export default async function SubscribersPage({
  * next, the period and the countdown under that. Every figure is still
  * there, and none of it is cut off.
  */
-function SubscriberCard({ subscriber: s, accessAccount }: { subscriber: SubscriberRow; accessAccount: AccessAccountRow | null }) {
+function SubscriberCard({ subscriber: s, accessAccount, canManage }: { subscriber: SubscriberRow; accessAccount: AccessAccountRow | null; canManage: boolean }) {
   const expiry = formatExpiry(s.currentPeriodEnd);
   const trialDays = s.trialEndsAt ? trialDaysRemaining(s.trialEndsAt) : null;
 
@@ -471,11 +478,13 @@ function SubscriberCard({ subscriber: s, accessAccount }: { subscriber: Subscrib
 
       <div className="mt-4 flex items-center justify-between border-t border-zinc-800 pt-3">
         <span className="text-[12px] text-zinc-500">Account</span>
-        <SubscriberRowActions
-          subscriptionId={s.id}
-          status={s.status}
-          suspendReason={s.suspendReason}
-        />
+        {canManage ? (
+          <SubscriberRowActions
+            subscriptionId={s.id}
+            status={s.status}
+            suspendReason={s.suspendReason}
+          />
+        ) : null}
       </div>
     </li>
   );
