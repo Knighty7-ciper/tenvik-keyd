@@ -5,14 +5,14 @@ import { useState } from "react";
 import { Button, Input } from "@/components/ui";
 
 /**
- * Create an organisation.
+ * Create a workspace.
  *
  * It posts to /api/organisations, which creates the tenant, the
  * membership, the administrator's staff row and the starter data in one
  * transaction. It does not take an email address or a password: those
  * belong to the person, and the person is already signed in.
  */
-export function CreateOrganisationForm({ phone }: { phone: string | null }) {
+export function CreateWorkspaceForm({ phone }: { phone: string | null }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [contactPhone, setContactPhone] = useState(phone ?? "");
@@ -38,12 +38,12 @@ export function CreateOrganisationForm({ phone }: { phone: string | null }) {
       };
 
       if (!response.ok || !data.slug) {
-        setError(data.message ?? "We could not create that organisation.");
+        setError(data.message ?? "We could not create that workspace.");
         setBusy(false);
         return;
       }
 
-      router.push(`/organisations/${data.slug}`);
+      router.push(`/workspaces/${data.slug}`);
       router.refresh();
     } catch {
       setError("We could not reach the server. Please try again.");
@@ -54,7 +54,7 @@ export function CreateOrganisationForm({ phone }: { phone: string | null }) {
   return (
     <form onSubmit={submit} className="max-w-md space-y-4">
       <Input
-        label="Organisation name"
+        label="Workspace name"
         name="name"
         value={name}
         onChange={(event) => setName(event.target.value)}
@@ -80,7 +80,7 @@ export function CreateOrganisationForm({ phone }: { phone: string | null }) {
       ) : null}
 
       <Button type="submit" disabled={busy || name.trim().length < 2}>
-        {busy ? "Creating…" : "Create organisation"}
+        {busy ? "Creating…" : "Create workspace"}
       </Button>
     </form>
   );

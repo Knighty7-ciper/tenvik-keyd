@@ -238,27 +238,27 @@ export const ROUTES: RouteDef[] = [
     // which is the state a new signup is in. The switcher links here,
     // and the switcher is no longer the only way to see your
     // organisations.
-    path: "/organisations",
-    label: "Your organisations",
+    path: "/workspaces",
+    label: "Your workspaces",
     access: "authenticated",
     hidden: true,
-    description: "Every organisation you belong to",
+    description: "Every workspace you belong to",
   },
   {
-    path: "/organisations/[slug]",
-    label: "Organisation",
+    path: "/workspaces/[slug]",
+    label: "Workspace",
     access: "authenticated",
     dynamic: true,
     hidden: true,
-    description: "One organisation: its members, its sites and its activity",
+    description: "One workspace: its members, its sites and its activity",
   },
   {
-    path: "/organisations/[slug]/members",
+    path: "/workspaces/[slug]/members",
     label: "Members",
     access: "authenticated",
     dynamic: true,
     hidden: true,
-    description: "Who is in this organisation, and who has been invited",
+    description: "Who is in this workspace, and who has been invited",
   },
   {
     // The invitation link.
@@ -273,7 +273,7 @@ export const ROUTES: RouteDef[] = [
     access: "public",
     dynamic: true,
     hidden: true,
-    description: "Join an organisation with an invitation token",
+    description: "Join a workspace with an invitation token",
   },
   {
     path: "/login",
@@ -750,8 +750,9 @@ export const API_ROUTES: RouteDef[] = [
    * membership, not the session's current organisation, is what decides
    * whether the caller may read or change an organisation.
    */
-  { path: "/api/organisations", label: "Your organisations", access: "authenticated" },
-  { path: "/api/organisations/[slug]/members", label: "Organisation members", access: "authenticated", dynamic: true },
+  { path: "/api/organisations", label: "Your workspaces", access: "authenticated" },
+  { path: "/api/organisations/[slug]", label: "Update workspace settings", access: "authenticated", dynamic: true },
+  { path: "/api/organisations/[slug]/members", label: "Workspace members", access: "authenticated", dynamic: true },
   { path: "/api/organisations/[slug]/members/[identityId]", label: "One member", access: "authenticated", dynamic: true },
   { path: "/api/organisations/[slug]/invites", label: "Create an invitation", access: "authenticated", dynamic: true },
   { path: "/api/organisations/[slug]/invites/[invitationId]", label: "Revoke an invitation", access: "authenticated", dynamic: true },

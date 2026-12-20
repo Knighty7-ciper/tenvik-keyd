@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, Input, Select } from "@/components/ui";
 
 /**
- * Invite somebody into the organisation.
+ * Invite somebody into the workspace.
  *
  * The response carries the invitation link back, because the link is
  * the secret and a deployment with no mail provider configured still

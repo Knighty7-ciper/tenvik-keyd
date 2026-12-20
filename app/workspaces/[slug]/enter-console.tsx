@@ -5,12 +5,12 @@ import { useState } from "react";
 import { Button } from "@/components/ui";
 
 /**
- * Enter the console for an organisation.
+ * Enter the console for a workspace.
  *
- * It switches the session into the organisation — a new session, pinned
+ * It switches the session into the workspace — a new session, pinned
  * to that tenant — and then goes to the dashboard. The session is
- * switched first because the console is organisation-scoped: it reads
- * tenant data, and a session with no organisation cannot read any.
+ * switched first because the console is workspace-scoped: it reads
+ * tenant data, and a session with no workspace cannot read any.
  */
 export function EnterConsole({
   tenantId,
@@ -39,7 +39,7 @@ export function EnterConsole({
         const data = (await response.json().catch(() => ({}))) as {
           message?: string;
         };
-        setError(data.message ?? "Could not open that organisation.");
+        setError(data.message ?? "Could not open that workspace.");
         setBusy(false);
         return;
       }
@@ -55,11 +55,11 @@ export function EnterConsole({
   return (
     <div>
       <Button onClick={enter} disabled={busy || archived}>
-        {archived ? "Organisation archived" : busy ? "Opening…" : "Enter the console"}
+        {archived ? "Workspace archived" : busy ? "Opening…" : "Enter the console"}
       </Button>
       {archived ? (
         <p className="mt-2 text-[12.5px] text-zinc-500">
-          Restore this organisation before opening its console.
+          Restore this workspace before opening its console.
         </p>
       ) : null}
       {error ? (

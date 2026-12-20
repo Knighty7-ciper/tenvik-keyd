@@ -7,7 +7,7 @@ import { Badge, Button } from "@/components/ui";
 /**
  * The member list.
  *
- * It shows who is in the organisation, what role they have, and the
+ * It shows who is in the workspace, what role they have, and the
  * invitations that are still outstanding.
  *
  * The last administrator cannot be demoted or removed. The API refuses
@@ -215,7 +215,7 @@ export function MemberList({
                       title={
                         member.role === "admin" && administrators <= 1
                           ? "They are the only administrator"
-                          : "Remove from this organisation"
+                          : "Remove from this workspace"
                       }
                     >
                       Remove
