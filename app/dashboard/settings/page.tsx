@@ -59,7 +59,6 @@ export default async function SettingsPage() {
   const header = (
     <PageHeader
       title="Settings"
-      description="Payments, support, device policy and staff"
     />
   );
 

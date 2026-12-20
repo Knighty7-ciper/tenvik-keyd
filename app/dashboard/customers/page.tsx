@@ -45,7 +45,6 @@ export default async function CustomersPage({
   const header = (
     <PageHeader
       title="Customers"
-      description="One customer's history: contacts, service changes, notes, payments and network events, in the order they happened."
     />
   );
 
