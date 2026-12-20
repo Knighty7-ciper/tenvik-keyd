@@ -36,7 +36,6 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { NavIcon } from "@/components/console/nav-icon";
-import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 
 export interface MobileNavGroup {
   group: string;
@@ -45,14 +44,18 @@ export interface MobileNavGroup {
 
 export function MobileNav({
   groups,
-  tenantName,
 }: {
   groups: MobileNavGroup[];
-  tenantName: string;
 }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
+  const activeGroup = groups.find((group) => group.items.some((item) => pathname === item.path || pathname.startsWith(`${item.path}/`)))?.group ?? "Overview";
+  const [openGroups, setOpenGroups] = useState<string[]>([activeGroup]);
+
+  useEffect(() => {
+    setOpenGroups((current) => current.includes(activeGroup) ? current : [...current, activeGroup]);
+  }, [activeGroup]);
 
   // The portal can only be opened from the browser.
   useEffect(() => {
@@ -97,8 +100,7 @@ export function MobileNav({
         aria-label="Console navigation"
         className="absolute inset-y-0 left-0 flex w-[264px] max-w-[88vw] flex-col border-r border-white/10 bg-zinc-950 shadow-2xl shadow-black/40"
       >
-        <div className="px-3 pt-3">
-          <WorkspaceSwitcher currentName={tenantName} />
+        <div className="flex justify-end px-3 pt-3">
           <div className="flex justify-end py-1">
           <button
             type="button"
@@ -113,25 +115,23 @@ export function MobileNav({
           </div>
         </div>
 
-        <nav aria-label="Console navigation" className="scrollbar-none min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-2.5">
-          {groups.flatMap((group) => group.items).map((item) => {
-            const active =
-              item.path === "/dashboard"
-                ? pathname === "/dashboard"
-                : pathname === item.path || pathname.startsWith(`${item.path}/`);
+        <nav aria-label="Console navigation" className="scrollbar-none min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2.5">
+          {groups.map((group) => {
+            const expanded = openGroups.includes(group.group);
+            const groupActive = group.items.some((item) => pathname === item.path || pathname.startsWith(`${item.path}/`));
             return (
-              <Link
-                key={item.path}
-                href={item.path}
-                className={`relative flex min-h-8 items-center gap-2 rounded-md px-2.5 py-1 text-[13px] leading-[18px] tracking-[-0.005em] transition-colors ${
-                  active
-                    ? "bg-emerald-500/[0.09] font-medium text-emerald-400 before:absolute before:bottom-2 before:left-0 before:top-2 before:w-[2px] before:rounded-full before:bg-emerald-400"
-                    : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
-                }`}
-              >
-                <NavIcon path={item.path} className="h-4 w-4 shrink-0 opacity-80" />
-                <span className="truncate">{item.label}</span>
-              </Link>
+              <section key={group.group}>
+                <button type="button" aria-expanded={expanded}
+                  onClick={() => setOpenGroups((current) => expanded ? current.filter((name) => name !== group.group) : [...current, group.group])}
+                  className={`flex min-h-10 w-full items-center justify-between rounded-md px-3 text-left text-[13px] font-semibold ${groupActive ? "text-zinc-100" : "text-zinc-400 hover:bg-zinc-900"}`}>
+                  {group.group}
+                  <svg aria-hidden viewBox="0 0 20 20" className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 7.5 5 5 5-5" /></svg>
+                </button>
+                {expanded ? <div className="mt-1 space-y-0.5">{group.items.map((item) => {
+                  const active = item.path === "/dashboard" ? pathname === "/dashboard" : pathname === item.path || pathname.startsWith(`${item.path}/`);
+                  return <Link key={item.path} href={item.path} className={`flex min-h-10 items-center gap-2.5 rounded-md px-3 text-[14px] ${active ? "bg-emerald-500/[0.09] font-semibold text-emerald-400" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"}`}><NavIcon path={item.path} className="h-[17px] w-[17px] shrink-0 opacity-80" /><span className="truncate">{item.label}</span></Link>;
+                })}</div> : null}
+              </section>
             );
           })}
         </nav>
