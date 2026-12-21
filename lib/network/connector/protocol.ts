@@ -25,6 +25,7 @@ export const RouterOsOperationSchema = z.enum([
   "router.access-account.reconcile",
   "router.radius.wire",
   "router.hotspot.portal.wire",
+  "router.hotspot.server.setup",
 ]);
 
 /**
@@ -106,6 +107,50 @@ export const RadiusWireOperationInputSchema = z.object({
 
 export type RadiusWireOperationInput = z.infer<typeof RadiusWireOperationInputSchema>;
 export type RadiusWirePersistedOperationInput = z.infer<typeof RadiusWirePersistedOperationInputSchema>;
+
+const HotspotServerSetupInputFields = {
+  tenantId: z.string().uuid(),
+  serverName: z.string().min(1).max(48).regex(/^[A-Za-z0-9._-]+$/),
+  interfaceName: z.string().min(1).max(48).regex(/^[A-Za-z0-9._-]+$/),
+  addressCidr: z.string().regex(/^(?:\d{1,3}\.){3}\d{1,3}\/24$/).refine((value) => {
+    const [address, prefix] = value.split("/");
+    return prefix === "24" && isIP(address ?? "") === 4;
+  }),
+  poolName: z.string().min(1).max(48).regex(/^[A-Za-z0-9._-]+$/),
+  poolRange: z.string().regex(/^(?:\d{1,3}\.){3}\d{1,3}-(?:\d{1,3}\.){3}\d{1,3}$/).refine((value) => {
+    const [start, end, extra] = value.split("-");
+    return extra === undefined && isIP(start ?? "") === 4 && isIP(end ?? "") === 4;
+  }),
+  profileName: z.string().min(1).max(48).regex(/^[A-Za-z0-9._-]+$/),
+} as const;
+
+function validateHotspotServerSetupSubnet(
+  input: { addressCidr: string; poolRange: string },
+  context: z.RefinementCtx,
+) {
+  const gateway = input.addressCidr.split("/")[0] ?? "";
+  const [start, end] = input.poolRange.split("-");
+  const network = gateway.split(".").slice(0, 3).join(".");
+  const startNetwork = (start ?? "").split(".").slice(0, 3).join(".");
+  const endNetwork = (end ?? "").split(".").slice(0, 3).join(".");
+  const octets = (value: string) => value.split(".").map(Number);
+  const toNumber = (value: string) => octets(value).reduce((total, octet) => total * 256 + octet, 0);
+  if (startNetwork !== network || endNetwork !== network ||
+      !start || !end || toNumber(start) > toNumber(end)) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["poolRange"],
+      message: "Customer range must be ordered and inside the gateway /24 subnet.",
+    });
+  }
+}
+
+export const HotspotServerSetupOperationInputSchema = z.object({
+  operation: z.literal("router.hotspot.server.setup"),
+  input: z.object(HotspotServerSetupInputFields).strict().superRefine(validateHotspotServerSetupSubnet),
+}).strict();
+
+export type HotspotServerSetupOperationInput = z.infer<typeof HotspotServerSetupOperationInputSchema>;
 
 export const HotspotPortalWireOperationInputSchema = z.object({
   operation: z.literal("router.hotspot.portal.wire"),
@@ -211,6 +256,10 @@ export const RouterOsOperationInputSchema = z.discriminatedUnion("operation", [
         services: z.array(z.enum(["ppp", "hotspot"])).min(1).max(2),
       })
       .strict(),
+  }).strict(),
+  z.object({
+    operation: z.literal("router.hotspot.server.setup"),
+    input: z.object(HotspotServerSetupInputFields).strict().superRefine(validateHotspotServerSetupSubnet),
   }).strict(),
   z.object({
     operation: z.literal("router.hotspot.portal.wire"),
@@ -451,6 +500,15 @@ const HotspotPortalWireDataSchema = WiringChangesDataSchema.extend({
   kind: z.literal("hotspot_portal_wire"),
 }).strict();
 
+const HotspotServerSetupDataSchema = z.object({
+  kind: z.literal("hotspot_server_setup"),
+  changes: z.array(z.object({
+    step: z.string().min(1).max(128),
+    action: z.enum(["created", "updated", "unchanged", "failed"]),
+    detail: z.string().max(512).nullable().optional(),
+  }).strict()).max(64),
+}).strict();
+
 export const ConnectorOperationResultSchema = z
   .discriminatedUnion("ok", [
     z
@@ -473,6 +531,7 @@ export const ConnectorOperationResultSchema = z
           AccessAccountReconcileDataSchema,
           RadiusWireDataSchema,
           HotspotPortalWireDataSchema,
+          HotspotServerSetupDataSchema,
         ]),
       })
       .strict(),
@@ -510,7 +569,9 @@ export const ConnectorOperationResultSchema = z
                     ? "radius_wire"
                     : result.operation === "router.hotspot.portal.wire"
                       ? "hotspot_portal_wire"
-                      : "access_account_reconcile";
+                      : result.operation === "router.hotspot.server.setup"
+                        ? "hotspot_server_setup"
+                        : "access_account_reconcile";
 
     if (result.data.kind !== expectedKind) {
       context.addIssue({

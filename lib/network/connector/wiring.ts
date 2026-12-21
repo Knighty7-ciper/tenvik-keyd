@@ -14,18 +14,21 @@ import { withTenant } from "@/lib/db";
 import {
   type RadiusWirePersistedOperationInput,
   type HotspotPortalWireOperationInput,
+  type HotspotServerSetupOperationInput,
 } from "./protocol";
 import { connectorPresence } from "./presence";
 
-export const WIRING_CONNECTOR_VERSION = "1.4.0";
+export const WIRING_CONNECTOR_VERSION = "1.5.0";
 
 const READBACK_WAIT_MS = 12_000;
 const READBACK_POLL_MS = 500;
 
+export type HotspotSetupChange = { step: string; action: "created" | "updated" | "unchanged" | "failed"; detail?: string | null };
+
 export type WiringOutcome =
-  | { status: "applied"; detail: string; changes?: string[] }
-  | { status: "pending"; detail: string }
-  | { status: "failed"; detail: string }
+  | { status: "applied"; detail: string; changes?: string[]; setupChanges?: HotspotSetupChange[] }
+  | { status: "pending"; detail: string; changes?: string[]; setupChanges?: HotspotSetupChange[] }
+  | { status: "failed"; detail: string; changes?: string[]; setupChanges?: HotspotSetupChange[] }
   | { status: "unmanaged"; detail: string };
 
 export function supportsWiring(version: string | null): boolean {
@@ -35,8 +38,9 @@ export function supportsWiring(version: string | null): boolean {
   const minor = Number(match[2]);
   if (major > 1) return true;
   if (major < 1) return false;
-  if (minor > 4) return true;
-  return minor === 4;
+  if (minor > 5) return true;
+  if (minor < 5) return false;
+  return Number(match[3]) >= 0;
 }
 
 interface BindingRow {
@@ -122,10 +126,11 @@ async function queueAndPoll(
   nasDeviceId: string,
   connectorId: string,
   connectorName: string,
-  operation: "router.radius.wire" | "router.hotspot.portal.wire",
+  operation: "router.radius.wire" | "router.hotspot.portal.wire" | "router.hotspot.server.setup",
   input:
     | RadiusWirePersistedOperationInput["input"]
-    | HotspotPortalWireOperationInput["input"],
+    | HotspotPortalWireOperationInput["input"]
+    | HotspotServerSetupOperationInput["input"],
   now: Date,
   idempotencyKey: string,
 ): Promise<WiringOutcome> {
@@ -167,11 +172,18 @@ async function queueAndPoll(
 
   while (Date.now() < deadline) {
     if (current.status === "succeeded") {
-      const data = (current.result as { data?: { changes?: string[] } } | null)?.data;
+      const data = (current.result as { data?: { changes?: string[] | HotspotSetupChange[] } } | null)?.data;
+      if (operation === "router.hotspot.server.setup") {
+        return {
+          status: "applied",
+          detail: `${connectorName} confirmed the HotSpot setup on the router.`,
+          setupChanges: data?.changes as HotspotSetupChange[] | undefined,
+        };
+      }
       return {
         status: "applied",
         detail: `${connectorName} confirmed the wiring on the router.`,
-        changes: data?.changes,
+        changes: data?.changes as string[] | undefined,
       };
     }
     if (current.status === "failed" || current.status === "cancelled") {
@@ -252,6 +264,45 @@ export async function wireRadiusThroughConnector(args: {
     binding.binding.connector.name,
     "router.radius.wire",
     input,
+    now,
+    key,
+  );
+}
+
+export async function setupHotspotServerThroughConnector(args: {
+  tenantId: string;
+  nasDeviceId: string;
+  serverName: string;
+  interfaceName: string;
+  addressCidr: string;
+  poolName: string;
+  poolRange: string;
+  profileName: string;
+}): Promise<WiringOutcome> {
+  const now = new Date();
+  const binding = await resolveBinding(args.tenantId, args.nasDeviceId, now);
+  if (!binding.bound) return { status: "unmanaged", detail: "This router has no management connector bound." };
+  if (!binding.usable) return { status: "failed", detail: binding.reason };
+
+  const key = [
+    "hotspot-server-setup", args.nasDeviceId, args.serverName, args.interfaceName,
+    args.addressCidr, args.poolName, args.poolRange, args.profileName,
+  ].join(":");
+  return queueAndPoll(
+    args.tenantId,
+    args.nasDeviceId,
+    binding.binding.connectorId,
+    binding.binding.connector.name,
+    "router.hotspot.server.setup",
+    {
+      tenantId: args.tenantId,
+      serverName: args.serverName,
+      interfaceName: args.interfaceName,
+      addressCidr: args.addressCidr,
+      poolName: args.poolName,
+      poolRange: args.poolRange,
+      profileName: args.profileName,
+    },
     now,
     key,
   );

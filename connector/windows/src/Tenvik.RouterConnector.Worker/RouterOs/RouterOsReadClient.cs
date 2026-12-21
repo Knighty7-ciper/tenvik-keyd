@@ -35,6 +35,8 @@ public sealed record RouterOsQueueReconcileResult(
 
 public sealed record RouterOsQueueCleanupResult(int Removed, int RemainingOrphans);
 
+public sealed record RouterOsHotspotSetupChange(string Step, string Action, string? Detail);
+
 /// <summary>The plan profile an account points at, as the platform asked for it.</summary>
 public sealed record RouterOsAccessProfileDesired(
     string Name, string RateLimit, int SessionTimeoutSeconds, int SharedUsers);
@@ -80,6 +82,10 @@ public interface IRouterOsReadClient
         IReadOnlyList<string> services, CancellationToken cancellationToken);
     Task<IReadOnlyList<string>> WireHotspotPortalAsync(
         RouterCredential router, string portalUrl, IReadOnlyList<string> walledGardenHosts,
+        CancellationToken cancellationToken);
+    Task<IReadOnlyList<RouterOsHotspotSetupChange>> ConfigureHotspotServerAsync(
+        RouterCredential router, Guid tenantId, string serverName, string interfaceName,
+        string addressCidr, string poolName, string poolRange, string profileName,
         CancellationToken cancellationToken);
 }
 
@@ -1015,6 +1021,164 @@ public sealed class RouterOsReadClient : IRouterOsReadClient
             !queue.Comment.StartsWith(ownershipPrefix, StringComparison.Ordinal) ||
             !queue.Comment.EndsWith(queue.Target, StringComparison.Ordinal))
             throw new InvalidDataException("Fair-use queue ownership comment does not match the tenant, subscriber and target.");
+    }
+
+    public async Task<IReadOnlyList<RouterOsHotspotSetupChange>> ConfigureHotspotServerAsync(
+        RouterCredential router, Guid tenantId, string serverName, string interfaceName,
+        string addressCidr, string poolName, string poolRange, string profileName,
+        CancellationToken cancellationToken)
+    {
+        static bool ValidName(string value) => value.Length is > 0 and <= 48 &&
+            value.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '_' or '-');
+        if (tenantId == Guid.Empty || !ValidName(serverName) || !ValidName(interfaceName) ||
+            !ValidName(poolName) || !ValidName(profileName))
+            throw new InvalidDataException("HotSpot setup names or tenant identity are invalid.");
+        var cidr = addressCidr.Split('/');
+        var range = poolRange.Split('-');
+        if (cidr.Length != 2 || cidr[1] != "24" || range.Length != 2 ||
+            !IPAddress.TryParse(cidr[0], out var gatewayIp) || gatewayIp.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+            !IPAddress.TryParse(range[0], out var startIp) || startIp.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+            !IPAddress.TryParse(range[1], out var endIp) || endIp.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+            throw new InvalidDataException("HotSpot gateway and pool must be valid IPv4 /24 values.");
+        var gatewayBytes = gatewayIp.GetAddressBytes();
+        var startBytes = startIp.GetAddressBytes();
+        var endBytes = endIp.GetAddressBytes();
+        if (!gatewayBytes.Take(3).SequenceEqual(startBytes.Take(3)) ||
+            !gatewayBytes.Take(3).SequenceEqual(endBytes.Take(3)) ||
+            startBytes.AsSpan().SequenceCompareTo(endBytes) > 0)
+            throw new InvalidDataException("HotSpot customer range must be ordered and inside the gateway /24 subnet.");
+        var networkCidr = $"{gatewayBytes[0]}.{gatewayBytes[1]}.{gatewayBytes[2]}.0/24";
+        var gateway = cidr[0];
+        var changes = new List<RouterOsHotspotSetupChange>();
+        void AddChange(string step, string action, string? detail = null) =>
+            changes.Add(new RouterOsHotspotSetupChange(step, action, detail));
+
+        var interfaces = await ExecuteAsync(router, "/interface/print", cancellationToken,
+            propertyList: "=.proplist=name,type");
+        var iface = interfaces.FirstOrDefault(row => Optional(row, "name", 48) == interfaceName);
+        if (iface is null || Optional(iface, "type", 32)?.Equals("bridge", StringComparison.OrdinalIgnoreCase) != true)
+            throw new RouterOsWiringReadbackException("The selected HotSpot interface is missing or is not a bridge.");
+
+        var addresses = await ExecuteAsync(router, "/ip/address/print", cancellationToken, 512,
+            "=.proplist=.id,address,interface,comment");
+        if (addresses.Any(row => Optional(row, "interface", 48) == interfaceName &&
+            Optional(row, "address", 64)?.Split('/')[0] == router.Host.Trim()))
+            throw new RouterOsWiringReadbackException("The selected bridge already carries the connector management address.");
+        var address = addresses.FirstOrDefault(row => Optional(row, "address", 64) == addressCidr);
+        if (address is not null && Optional(address, "interface", 48) != interfaceName)
+            throw new RouterOsWiringReadbackException("The requested gateway address is already assigned to another interface.");
+        if (address is null)
+        {
+            await ExecuteWordsAsync(router, ["/ip/address/add", $"=address={addressCidr}", $"=interface={interfaceName}", "=comment=Tenvik HotSpot gateway"], cancellationToken);
+            AddChange("gateway address", "created", $"{addressCidr} on {interfaceName}");
+        }
+        else AddChange("gateway address", "unchanged", addressCidr);
+
+        var pools = await ExecuteAsync(router, "/ip/pool/print", cancellationToken, 256,
+            "=.proplist=.id,name,ranges,comment");
+        var pool = pools.FirstOrDefault(row => Optional(row, "name", 48) == poolName);
+        if (pool is not null && Optional(pool, "ranges", 128) != poolRange)
+            throw new RouterOsWiringReadbackException($"IP pool {poolName} already exists with a different range; it was not changed.");
+        if (pool is null)
+        {
+            await ExecuteWordsAsync(router, ["/ip/pool/add", $"=name={poolName}", $"=ranges={poolRange}", "=comment=Tenvik HotSpot customers"], cancellationToken);
+            AddChange("address pool", "created", $"{poolName} — {poolRange}");
+        }
+        else AddChange("address pool", "unchanged", poolName);
+
+        var dhcpServers = await ExecuteAsync(router, "/ip/dhcp-server/print", cancellationToken, 256,
+            "=.proplist=.id,name,interface,address-pool,disabled");
+        var dhcp = dhcpServers.FirstOrDefault(row => Optional(row, "interface", 48) == interfaceName);
+        if (dhcp is not null && Optional(dhcp, "address-pool", 48) != poolName)
+            throw new RouterOsWiringReadbackException("A DHCP server already exists on this bridge with a different address pool; it was not changed.");
+        if (dhcp is null)
+        {
+            await ExecuteWordsAsync(router, ["/ip/dhcp-server/add", $"=name={serverName}-dhcp", $"=interface={interfaceName}", $"=address-pool={poolName}", "=disabled=no"], cancellationToken);
+            AddChange("DHCP server", "created", $"{serverName}-dhcp on {interfaceName}");
+        }
+        else if (Optional(dhcp, "disabled", 8) is "yes" or "true")
+            throw new RouterOsWiringReadbackException("The existing DHCP server on this bridge is disabled; it was not enabled automatically.");
+        else AddChange("DHCP server", "unchanged", $"{serverName}-dhcp on {interfaceName}");
+
+        var dhcpNetworks = await ExecuteAsync(router, "/ip/dhcp-server/network/print", cancellationToken, 256,
+            "=.proplist=.id,address,gateway,dns-server");
+        var dhcpNetwork = dhcpNetworks.FirstOrDefault(row => Optional(row, "address", 64) == networkCidr);
+        if (dhcpNetwork is not null && (Optional(dhcpNetwork, "gateway", 64) != gateway || Optional(dhcpNetwork, "dns-server", 128) != gateway))
+            throw new RouterOsWiringReadbackException("The DHCP network already exists with a different gateway or DNS server; it was not changed.");
+        if (dhcpNetwork is null)
+        {
+            await ExecuteWordsAsync(router, ["/ip/dhcp-server/network/add", $"=address={networkCidr}", $"=gateway={gateway}", $"=dns-server={gateway}"], cancellationToken);
+            AddChange("DHCP network", "created", $"{networkCidr} gateway {gateway}");
+        }
+        else AddChange("DHCP network", "unchanged", networkCidr);
+
+        var profiles = await ExecuteAsync(router, "/ip/hotspot/profile/print", cancellationToken, 256,
+            "=.proplist=.id,name,hotspot-address,dns-name,login-by,use-radius,radius-accounting");
+        var profile = profiles.FirstOrDefault(row => Optional(row, "name", 48) == profileName);
+        var radiusRows = await ExecuteAsync(router, "/radius/print", cancellationToken, 64,
+            "=.proplist=.id,disabled,service");
+        var useRadius = radiusRows.Any(row => Optional(row, "disabled", 8) is not ("yes" or "true"));
+        if (profile is null)
+        {
+            await ExecuteWordsAsync(router, ["/ip/hotspot/profile/add", $"=name={profileName}", $"=hotspot-address={gateway}", "=dns-name=wifi.local", "=login-by=http-chap,cookie,mac-cookie", $"=use-radius={(useRadius ? "yes" : "no")}", $"=radius-accounting={(useRadius ? "yes" : "no")}"], cancellationToken);
+            AddChange("HotSpot server profile", "created", profileName);
+        }
+        else if (Optional(profile, "hotspot-address", 64) != gateway)
+            throw new RouterOsWiringReadbackException($"HotSpot profile {profileName} already exists with a different gateway address; it was not changed.");
+        else AddChange("HotSpot server profile", "unchanged", profileName);
+
+        var servers = await ExecuteAsync(router, "/ip/hotspot/print", cancellationToken, 256,
+            "=.proplist=.id,name,interface,address-pool,profile,disabled");
+        var server = servers.FirstOrDefault(row => Optional(row, "name", 48) == serverName);
+        if (server is not null && (Optional(server, "interface", 48) != interfaceName ||
+            Optional(server, "address-pool", 48) != poolName || Optional(server, "profile", 48) != profileName))
+            throw new RouterOsWiringReadbackException($"HotSpot server {serverName} exists with different settings; it was not changed.");
+        if (server is null)
+        {
+            await ExecuteWordsAsync(router, ["/ip/hotspot/add", $"=name={serverName}", $"=interface={interfaceName}", $"=address-pool={poolName}", $"=profile={profileName}", "=disabled=no", $"=comment=tenvik:hotspot:{tenantId:D}"], cancellationToken);
+            AddChange("HotSpot server", "created", $"{serverName} on {interfaceName}, pool {poolName}, profile {profileName}");
+        }
+        else if (Optional(server, "disabled", 8) is "yes" or "true")
+            throw new RouterOsWiringReadbackException("The existing HotSpot server is disabled; it was not enabled automatically.");
+        else AddChange("HotSpot server", "unchanged", $"{serverName} on {interfaceName}");
+
+        var finalServers = await ExecuteAsync(router, "/ip/hotspot/print", cancellationToken, 256,
+            "=.proplist=name,interface,address-pool,profile,disabled");
+        var finalServer = finalServers.FirstOrDefault(row => Optional(row, "name", 48) == serverName);
+        if (finalServer is null || Optional(finalServer, "interface", 48) != interfaceName ||
+            Optional(finalServer, "address-pool", 48) != poolName || Optional(finalServer, "profile", 48) != profileName ||
+            Optional(finalServer, "disabled", 8) is "yes" or "true")
+            throw new RouterOsWiringReadbackException("RouterOS did not confirm the complete enabled HotSpot server configuration.");
+
+        var finalAddress = (await ExecuteAsync(router, "/ip/address/print", cancellationToken, 512,
+            "=.proplist=address,interface")).FirstOrDefault(row => Optional(row, "address", 64) == addressCidr);
+        var finalPool = (await ExecuteAsync(router, "/ip/pool/print", cancellationToken, 256,
+            "=.proplist=name,ranges")).FirstOrDefault(row => Optional(row, "name", 48) == poolName);
+        var finalDhcp = (await ExecuteAsync(router, "/ip/dhcp-server/print", cancellationToken, 256,
+            "=.proplist=name,interface,address-pool,disabled")).FirstOrDefault(row => Optional(row, "interface", 48) == interfaceName);
+        var finalNetwork = (await ExecuteAsync(router, "/ip/dhcp-server/network/print", cancellationToken, 256,
+            "=.proplist=address,gateway,dns-server")).FirstOrDefault(row => Optional(row, "address", 64) == networkCidr);
+        var finalProfile = (await ExecuteAsync(router, "/ip/hotspot/profile/print", cancellationToken, 256,
+            "=.proplist=name,hotspot-address,dns-name,login-by,use-radius,radius-accounting")).FirstOrDefault(row => Optional(row, "name", 48) == profileName);
+        var loginMethods = (Optional(finalProfile ?? new Dictionary<string, string>(), "login-by", 128) ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (finalAddress is null || Optional(finalAddress, "interface", 48) != interfaceName ||
+            finalPool is null || Optional(finalPool, "ranges", 128) != poolRange ||
+            finalDhcp is null || Optional(finalDhcp, "address-pool", 48) != poolName ||
+            Optional(finalDhcp, "disabled", 8) is "yes" or "true" ||
+            finalNetwork is null || Optional(finalNetwork, "gateway", 64) != gateway ||
+            Optional(finalNetwork, "dns-server", 128) != gateway ||
+            finalProfile is null || Optional(finalProfile, "hotspot-address", 64) != gateway ||
+            Optional(finalProfile, "dns-name", 128) != "wifi.local" ||
+            !loginMethods.Contains("http-chap", StringComparer.Ordinal) ||
+            !loginMethods.Contains("cookie", StringComparer.Ordinal) ||
+            !loginMethods.Contains("mac-cookie", StringComparer.Ordinal) ||
+            (Optional(finalProfile, "use-radius", 8) is "yes" or "true") != useRadius ||
+            (Optional(finalProfile, "radius-accounting", 8) is "yes" or "true") != useRadius)
+            throw new RouterOsWiringReadbackException("RouterOS did not confirm the complete gateway, pool, DHCP, profile and enabled HotSpot server configuration.");
+
+        AddChange("read back", "unchanged", "gateway, pool, DHCP server/network, HotSpot profile and server match the requested configuration");
+        return changes;
     }
 
     private static async Task<IReadOnlyList<RouterOsSimpleQueue>> ReadSimpleQueuesAsync(
