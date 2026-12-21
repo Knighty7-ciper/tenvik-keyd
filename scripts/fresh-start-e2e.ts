@@ -115,6 +115,8 @@ async function seed(args: Args) {
   const created = await createOrganisation({
     identityId: identity.id,
     name: `Fresh Start ${args.label}`,
+    planCode: "starter",
+    planVersion: 1,
     email,
     fullName,
   });

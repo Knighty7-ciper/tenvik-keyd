@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import {
   Callout,
@@ -57,49 +58,51 @@ export default function PricingPage() {
       >
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {PLATFORM_TIERS.map((tier) => (
-            <article
+            <Link
               key={tier.code}
-              className="flex flex-col rounded-panel border border-site-hair bg-site-panel/40 p-6"
+              href={`/sign-up?plan=${tier.code}&version=${tier.version}`}
+              aria-label={`Choose ${tier.name}: ${tier.includedSubscribers.toLocaleString("en-KE")} subscribers for ${formatMoney(tier.priceMinor)} per month. Start a 14-day trial.`}
+              className="group flex rounded-panel outline-none transition-transform duration-200 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-site-accent focus-visible:ring-offset-4 focus-visible:ring-offset-site-ground"
             >
-              <h2 className="text-[15px] font-semibold text-site-ink">{tier.name}</h2>
-              <p className="mt-1 text-[13px] leading-6 text-site-muted">{tier.summary}</p>
+              <article className="flex w-full flex-col rounded-panel border border-site-hair bg-site-panel/40 p-6 transition-colors group-hover:border-site-accent/60 group-hover:bg-site-panel/70">
+                <h2 className="text-[15px] font-semibold text-site-ink">{tier.name}</h2>
+                <p className="mt-1 text-[13px] leading-6 text-site-muted">{tier.summary}</p>
 
-              <p className="mt-5 font-display text-[34px] font-semibold leading-none text-site-ink">
-                {formatMoney(tier.priceMinor)}
-              </p>
-              <p className="mt-1 text-[12px] text-site-muted">per month, excluding VAT</p>
+                <p className="mt-5 font-display text-[34px] font-semibold leading-none text-site-ink">
+                  {formatMoney(tier.priceMinor)}
+                </p>
+                <p className="mt-1 text-[12px] text-site-muted">per month, excluding VAT</p>
 
-              <p className="mt-5 border-t border-site-hair pt-4 font-mono text-[12px] text-site-muted">
-                Up to {tier.includedSubscribers.toLocaleString("en-KE")} subscribers
-              </p>
+                <p className="mt-5 border-t border-site-hair pt-4 font-mono text-[12px] text-site-muted">
+                  Up to {tier.includedSubscribers.toLocaleString("en-KE")} subscribers
+                </p>
 
-              <ul className="mt-4 space-y-2 text-[13px] leading-6 text-site-ink">
-                {tier.includes.map((line) => (
-                  <li key={line} className="flex gap-2">
-                    <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
+                <ul className="mt-4 space-y-2 text-[13px] leading-6 text-site-ink">
+                  {tier.includes.map((line) => (
+                    <li key={line} className="flex gap-2">
+                      <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
 
-              <p className="mt-auto pt-5 text-[12px] leading-5 text-site-muted">
-                {tier.onboarding}
-              </p>
-              <SiteButton
-                href={`/sign-up?plan=${tier.code}&version=${tier.version}`}
-                className="mt-5 w-full"
-              >
-                Start 14-day {tier.name} trial
-              </SiteButton>
-            </article>
+                <p className="mt-auto pt-5 text-[12px] leading-5 text-site-muted">
+                  {tier.onboarding}
+                </p>
+                <span className="mt-5 inline-flex w-full items-center justify-center rounded-full bg-site-accent px-5 py-3 text-[13px] font-semibold text-site-ground transition-colors group-hover:bg-[#5BEBB8]">
+                  Start 14-day {tier.name} trial <span aria-hidden="true" className="ml-2">→</span>
+                </span>
+              </article>
+            </Link>
           ))}
         </div>
 
         <Callout title="Going over the allowance is not a surprise">
-          If your book passes the limit, you get {GRACE_DAYS} days of grace.
-          We email the address you signed up with and send a message to your
-          phone. Everything keeps working during the grace. After it, new
-          subscribers are refused until you remove some or move up a plan.
+          You get a {GRACE_DAYS}-day grace period when your subscriber count
+          exceeds your plan&apos;s allowance. We email the address you signed up
+          with and send a message to your phone. Everything keeps working
+          during the grace period. After it, new subscribers are refused until
+          you remove some or move up a plan.
           Nobody is disconnected.
         </Callout>
       </Section>

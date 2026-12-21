@@ -32,7 +32,8 @@ export const dynamic = "force-dynamic";
 const CreateBody = z.object({
   name: z.string().trim().min(2).max(120),
   phone: z.string().trim().max(40).optional(),
-  planCode: z.enum(["starter", "growth", "scale"]).optional(),
+  planCode: z.enum(["starter", "growth", "scale"]),
+  planVersion: z.number().int().positive(),
 });
 
 export async function GET(request: Request) {
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
   const parsed = CreateBody.safeParse(body);
   if (!parsed.success) {
     return json(
-      { error: "invalid_request", message: "Enter your workspace name." },
+      { error: "invalid_request", message: "Enter your workspace name and select a Tenvik plan." },
       { status: 400 },
     );
   }
@@ -109,7 +110,8 @@ export async function POST(request: Request) {
     email: identity.email,
     fullName: identity.fullName,
     phone: parsed.data.phone ?? identity.phone,
-    planCode: parsed.data.planCode ?? "starter",
+    planCode: parsed.data.planCode,
+    planVersion: parsed.data.planVersion,
   });
 
   if (!result.ok) {
