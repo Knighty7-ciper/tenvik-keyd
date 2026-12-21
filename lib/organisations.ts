@@ -318,6 +318,28 @@ export async function createOrganisation(params: {
         },
       });
 
+      // A trial must have an actual package assignment, not just a separate
+      // date record. Starter is the entry package during the 14-day trial;
+      // the immutable published catalogue row is the source of its terms.
+      const starter = await tx.platformPlanVersion.findFirst({
+        where: { code: "starter", version: 1, status: "active" },
+        select: { id: true },
+      });
+      if (!starter) {
+        throw new Error("The published Starter platform plan is unavailable.");
+      }
+
+      await tx.platformSubscription.create({
+        data: {
+          tenantId: tenant.id,
+          planVersionId: starter.id,
+          status: "trialing",
+          activatedAt: trial.startedAt,
+          currentPeriodStart: trial.startedAt,
+          currentPeriodEnd: trial.endsAt,
+        },
+      });
+
       // The membership and the staff row. The same primitive the
       // invitation acceptance uses — there is no other way in.
       await addToOrganisationWithin(tx as never, {
