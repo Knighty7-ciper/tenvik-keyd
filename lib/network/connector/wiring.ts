@@ -9,9 +9,10 @@
  * connector confirmed the write.
  */
 
+import { createHash } from "node:crypto";
 import { withTenant } from "@/lib/db";
 import {
-  type RadiusWireOperationInput,
+  type RadiusWirePersistedOperationInput,
   type HotspotPortalWireOperationInput,
 } from "./protocol";
 import { connectorPresence } from "./presence";
@@ -123,7 +124,7 @@ async function queueAndPoll(
   connectorName: string,
   operation: "router.radius.wire" | "router.hotspot.portal.wire",
   input:
-    | RadiusWireOperationInput["input"]
+    | RadiusWirePersistedOperationInput["input"]
     | HotspotPortalWireOperationInput["input"],
   now: Date,
   idempotencyKey: string,
@@ -208,7 +209,6 @@ export async function wireRadiusThroughConnector(args: {
   tenantId: string;
   nasDeviceId: string;
   serverIp: string;
-  secret: string;
   coaPort: number;
   services: Array<"ppp" | "hotspot">;
 }): Promise<WiringOutcome> {
@@ -222,11 +222,25 @@ export async function wireRadiusThroughConnector(args: {
     return { status: "failed", detail: binding.reason };
   }
 
-  const key = `radius-wire:${args.nasDeviceId}:${args.serverIp}:${args.coaPort}:${args.services.join(",")}`;
+  const stored = await withTenant(args.tenantId, (tx) =>
+    tx.nasDevice.findFirst({
+      where: { id: args.nasDeviceId, tenantId: args.tenantId },
+      select: { radiusSecret: true },
+    }),
+  );
+  if (!stored?.radiusSecret) {
+    return { status: "failed", detail: "No RADIUS shared secret is configured for this router." };
+  }
+  // Fingerprint the encrypted value, never the plaintext secret, so a
+  // deliberate secret rotation creates a fresh idempotent operation.
+  const secretVersion = createHash("sha256")
+    .update(stored.radiusSecret)
+    .digest("hex")
+    .slice(0, 16);
+  const key = `radius-wire:${args.nasDeviceId}:${args.serverIp}:${args.coaPort}:${args.services.join(",")}:${secretVersion}`;
   const input = {
     tenantId: args.tenantId,
     serverIp: args.serverIp,
-    secret: args.secret,
     coaPort: args.coaPort,
     services: args.services,
   };
