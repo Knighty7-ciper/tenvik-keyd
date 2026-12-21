@@ -197,6 +197,19 @@ jobs:
       - name: Unit and regression tests
         run: pnpm test
 
+      # All brand fonts are checked-in local assets. This production
+      # build therefore validates the site without depending on Google Fonts.
+      - name: Build production website
+        env:
+          AUTH0_DOMAIN: ci.example.auth0.com
+          AUTH0_CLIENT_ID: ci-build-client
+          AUTH0_CLIENT_SECRET: ci-build-secret
+          AUTH0_SECRET: 0000000000000000000000000000000000000000000000000000000000000000
+          APP_BASE_URL: https://v0-tenvikisup.vercel.app
+          APP_URL: https://v0-tenvikisup.vercel.app
+          NEXT_PUBLIC_SITE_URL: https://v0-tenvikisup.vercel.app
+        run: pnpm build
+
 
   # -------------------------------------------------------------------------
   # Detect desktop-related changes before spending two platform build jobs.

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, IBM_Plex_Mono, Outfit } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { themeScript } from "@/components/theme-toggle";
 import { NetworkStatus } from "@/components/network-status";
@@ -31,32 +31,34 @@ import { SessionContinuity } from "@/components/session-continuity";
  * THE THREE FACES, SELF-HOSTED.
  *
  * Outfit is the statement face, Figtree the interface sans and IBM Plex
- * Mono the figures. They used to arrive through a Google Fonts <link> in
- * the head: a render-blocking request to a third-party origin before the
- * first paint, and one more host that has to answer before the console
- * can show a page.
+ * Mono the figures. Their licensed font files live beside this layout:
+ * Outfit and Figtree are variable fonts; IBM Plex Mono is bundled at the
+ * three weights used by the interface.
  *
- * `next/font` fetches them at build time, serves them from this origin,
- * subsets them, and generates a fallback with matching metrics so the
- * text does not jump when the real face arrives.
+ * `next/font/local` packages the files with the application and generates
+ * metric-aware fallbacks. Builds do not contact Google Fonts, and visitors
+ * fetch the fonts from Tenvik's own origin.
  */
-const display = Outfit({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+const display = localFont({
+  src: "./fonts/outfit/Outfit[wght].ttf",
+  weight: "100 900",
   variable: "--font-display",
   display: "swap",
 });
 
-const sans = Figtree({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const sans = localFont({
+  src: "./fonts/figtree/Figtree[wght].ttf",
+  weight: "300 900",
   variable: "--font-sans",
   display: "swap",
 });
 
-const mono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const mono = localFont({
+  src: [
+    { path: "./fonts/ibm-plex-mono/IBMPlexMono-Regular.ttf", weight: "400" },
+    { path: "./fonts/ibm-plex-mono/IBMPlexMono-Medium.ttf", weight: "500" },
+    { path: "./fonts/ibm-plex-mono/IBMPlexMono-SemiBold.ttf", weight: "600" },
+  ],
   variable: "--font-mono",
   display: "swap",
 });
@@ -143,9 +145,8 @@ export default function RootLayout({
           identifiers and machine output; everyday figures use tabular
           lining numerals in the interface face.
 
-          They are declared at the top of this file with `next/font`, so
-          there is no font link here and no request to Google before the
-          first paint.
+          They are declared at the top of this file with `next/font/local` and
+          loaded from checked-in font files. There is no remote font request.
         */}
         {/*
           The theme is settled before the first paint.

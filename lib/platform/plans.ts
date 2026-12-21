@@ -76,7 +76,12 @@ export const PLATFORM_TIERS: readonly PlatformTier[] = [
     includedSubscribers: 1500,
     summary: "For an operator whose book has outgrown one person's memory.",
     includes: [
-      "Everything in Starter",
+      "A ledger that always balances, and bills that run themselves",
+      "M-Pesa collection, by request or by paybill",
+      "MikroTik discovery, connection and provisioning",
+      "Hotspot vouchers, packages and a portal on your own domain",
+      "Usage tracking, and limits the network enforces",
+      "Customer portal",
       "WhatsApp notifications",
       "KRA eTIMS invoices, submitted for you",
       "Your own KRA device, registered against your own TIN",
@@ -104,9 +109,17 @@ export const PLATFORM_TIERS: readonly PlatformTier[] = [
     includedSubscribers: 5000,
     summary: "For a regional operator with several sites and a finance team.",
     includes: [
-      "Everything in Growth",
+      "A ledger that always balances, and bills that run themselves",
+      "M-Pesa collection, by request or by paybill",
+      "MikroTik discovery, connection and provisioning",
+      "Hotspot vouchers, packages and a portal on your own domain",
+      "Usage tracking, and limits the network enforces",
+      "Customer portal",
+      "WhatsApp notifications",
+      "KRA eTIMS invoices, submitted for you",
+      "Your own KRA device, registered against your own TIN",
+      "Priority support, same-day response",
       "A named engineer for incidents",
-      "Same-day support",
       "Help with the KRA certification process",
     ],
     onboarding: "Self-hosted setup is KES 25,000 once. Managed setup is included.",
@@ -125,21 +138,17 @@ export const PLATFORM_TIERS: readonly PlatformTier[] = [
   },
 ] as const;
 
-export const INCLUDED_IN_EVERY_PLAN = [
-  "The platform, including every release",
-  "Invoicing, collection, provisioning, usage and notifications",
-  "The hotspot portal on your own domain",
-  "The customer portal",
-  "A migration plan for your current billing export",
-];
-
-export const NOT_INCLUDED = [
-  "KRA eTIMS certification, which is an external process with its own cost and lead time",
-  "Message provider charges, passed through at cost",
-  "Payment provider charges, which Safaricom sets",
-  "Infrastructure, if you choose to self-host",
-  "Your network: routers, radios, fibre and the management of them",
-];
+/**
+ * Costs outside the monthly Tenvik platform subscription.
+ * These apply independently of the selected plan.
+ */
+export const ADDITIONAL_COSTS = [
+  "KRA eTIMS certification is an external process with its own cost and lead time.",
+  "Message-provider charges are passed through at cost.",
+  "M-Pesa and other payment-provider charges are set by the payment provider.",
+  "Self-hosted infrastructure is a separate operating cost.",
+  "Routers, radios, fibre, field work and network management are your ISP's responsibility.",
+] as const;
 
 export function tierByCode(code: string): PlatformTier | null {
   return PLATFORM_TIERS.find((tier) => tier.code === code) ?? null;

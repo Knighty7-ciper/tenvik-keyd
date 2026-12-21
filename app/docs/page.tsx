@@ -13,7 +13,7 @@ import {
 export const metadata: Metadata = {
   title: "Quickstart — Tenvik",
   description:
-    "Start with Tenvik in an afternoon: what you need, the five steps to a billing ISP, the MikroTik procedure in full, and where to get help.",
+    "Create your ISP workspace, install Tenvik once on Windows, enrol the local site runtime, and configure MikroTik through the currently supported management paths.",
 };
 
 /**
@@ -22,9 +22,11 @@ export const metadata: Metadata = {
  * WHAT THIS PAGE IS
  *
  * The five steps, in the order they happen, with the one thing that can go
- * wrong at each of them. Then the MikroTik procedure in full — the values
- * it takes, the ports that have to be open, the four settings it writes
- * and the five checks that follow them.
+ * wrong at each of them. The local Windows runtime handles discovery and
+ * the RouterOS operations supported by the current connector release.
+ * Some legacy console actions still use the hosted RouterOS API client and
+ * require a private routed management path. Then the optional RADIUS
+ * procedure in full — its values, ports, settings and checks.
  *
  * The long reference — the endpoint list, the data model, the deployment
  * runbook — is not here. It belongs to the people running an operator
@@ -38,24 +40,25 @@ export const metadata: Metadata = {
 /**
  * THE VALUES THE PROCEDURE TAKES.
  *
- * Six values, and every one of them comes from the operator's own
- * network. Nothing here is a value Tenvik supplies.
+ * The first three values are used by the local Windows runtime to reach
+ * the router on its private LAN. The remaining values are for optional
+ * RADIUS authentication and accounting.
  */
 const INPUTS: { input: string; what: string; from: string }[] = [
   {
     input: "Router address",
-    what: "The router's own IP address or hostname, as the platform will reach it.",
-    from: "Your network. Register the address the router reports in its own requests — everything on it is then attributed correctly.",
+    what: "The router's management IP address or hostname, reachable from the Windows computer running Tenvik.",
+    from: "Your private LAN. This address is used locally by the site runtime; it is not exposed as a public router endpoint.",
   },
   {
     input: "RouterOS username",
-    what: "A RouterOS account that may read the configuration and write the four settings below.",
-    from: "Your router's own admin access.",
+    what: "A RouterOS account that can read the router identity and perform the management operations you approve.",
+    from: "Your router's local administration. Use a dedicated account with only the permissions the selected operations require.",
   },
   {
     input: "RouterOS password",
-    what: "The password for that account. Entered once, stored encrypted, never shown again.",
-    from: "Your router's own admin access. A freshly reset MikroTik has no password — leave it blank and use the username admin.",
+    what: "The password for that local RouterOS account. Enter it in the Tenvik desktop setup assistant.",
+    from: "It is protected locally using Windows DPAPI. Do not paste it into the public console or share it with support.",
   },
   {
     input: "RADIUS shared secret",
@@ -77,10 +80,16 @@ const INPUTS: { input: string; what: string; from: string }[] = [
 /** WHAT HAS TO BE REACHABLE, AND FROM WHERE. */
 const PORTS: { from: string; to: string; port: string; why: string }[] = [
   {
-    from: "Tenvik",
+    from: "Windows site runtime",
+    to: "Tenvik cloud",
+    port: "443 / HTTPS",
+    why: "Outbound control channel for enrolment, heartbeats, discovery and approved operations. No inbound port-forward is required.",
+  },
+  {
+    from: "Windows site runtime",
     to: "Your router",
     port: "8728",
-    why: "The RouterOS API. Tenvik reads the configuration and writes the four settings through it.",
+    why: "Local RouterOS API traffic on the trusted private LAN. The cloud does not connect directly to this port.",
   },
   {
     from: "Your router",
@@ -94,25 +103,31 @@ const PORTS: { from: string; to: string; port: string; why: string }[] = [
     port: "3799",
     why: "Change of authority. This is how a subscriber is disconnected or throttled while they are online.",
   },
+  {
+    from: "Tenvik hosted API (legacy setup routes)",
+    to: "Your router",
+    port: "8728",
+    why: "Some existing hotspot and router-setup actions still use the hosted RouterOS client rather than the local runtime. They require a private routed management path; never expose this API publicly.",
+  },
 ];
 
 /** THE SETTINGS TENVIK WRITES, AND THE EXACT ROUTEROS PATHS. */
 const SETTINGS: { path: string; why: string }[] = [
   {
     path: "/radius/add  =address=<your RADIUS server>  =secret=<shared secret>  =use-radius=yes  =radius-version=2",
-    why: "Points the router's RADIUS client at your server, with the shared secret, and switches the client on.",
+    why: "Manual RouterOS configuration. The current local connector does not automatically apply this RADIUS client setting.",
   },
   {
     path: "/ppp/aaa/set  =use-radius=yes",
-    why: "Makes PPPoE subscribers authenticate against the RADIUS server instead of a list on the router itself.",
+    why: "Manual RouterOS configuration. Enables RADIUS authentication for PPPoE subscribers.",
   },
   {
     path: "/ip/hotspot/profile/set  =name=default  =use-radius=yes",
-    why: "The same for hotspot logins. The profile has to be the one named default.",
+    why: "Manual RouterOS configuration. Enables RADIUS authentication on the active hotspot profile; use the profile name configured on your router.",
   },
   {
     path: "/radius/incoming/set  =accept=yes  =port=3799",
-    why: "Opens the listener the platform uses to disconnect or throttle a live session.",
+    why: "Manual RouterOS configuration. Enables the CoA listener; allow your RADIUS server to reach the router on the configured port.",
   },
 ];
 
@@ -121,30 +136,30 @@ const FAILURES: { symptom: string; cause: string; fix: string }[] = [
   {
     symptom: "Nothing is found by the sweep",
     cause: "The range is wrong, or the router's API is not on 8728.",
-    fix: "Check the router's address in WinBox. If the API service is off, turn it on.",
+    fix: "Check the private-LAN address and discovery range. Confirm the Windows runtime is on the same routed management network and the RouterOS API is enabled only for that trusted network.",
   },
   {
     symptom: "The scan cannot log in.",
     cause:
       "The address is right, but the RouterOS credentials are not, or the account may not read the configuration.",
-    fix: "Check the account can read /system/resource and write the /radius, /ppp and /ip hotspot menus.",
+    fix: "Check the host, API port and local RouterOS account. Confirm the account can read /system/resource and has only the permissions needed for the operations you intend to run.",
   },
   {
     symptom: "Subscribers sign in, and the platform never sees them.",
     cause:
       "The router is authenticating subscribers locally instead of against the RADIUS server.",
-    fix: "Apply. It sets /ppp/aaa use-radius=yes, which is the setting this symptom comes from. This one fails silently — the router looks completely healthy.",
+    fix: "In RouterOS, enable /ppp/aaa use-radius=yes and verify the RADIUS server and shared secret. This can fail silently while the router still looks healthy.",
   },
   {
     symptom: "Hotspot logins are not checked.",
     cause: "The default hotspot profile is not using RADIUS.",
-    fix: "Apply sets it on the profile named default. If your profile has another name, name it default or point it at the server yourself.",
+    fix: "In RouterOS, enable use-radius=yes on the active hotspot profile and confirm that the profile points to the intended RADIUS server.",
   },
   {
     symptom: "A subscriber is not disconnected when they should be.",
     cause:
       "The router is not accepting change-of-authority, usually because of a firewall rule.",
-    fix: "Apply opens the listener on the CoA port. Check the rule lets your RADIUS server reach the router on it.",
+    fix: "Enable the incoming RADIUS listener in RouterOS and allow the RADIUS server to reach the router on the configured CoA port.",
   },
   {
     symptom: "The access request is rejected, or times out.",
@@ -155,7 +170,7 @@ const FAILURES: { symptom: string; cause: string; fix: string }[] = [
   {
     symptom: "The password is refused",
     cause: "The RouterOS user needs the API group, not just the read group.",
-    fix: "Add the user to the api group on the router, or use a user that already is.",
+    fix: "Use a dedicated RouterOS account with the API permission required by the local runtime; do not expose that account or API port publicly.",
   },
   {
     symptom: "Sign-in works, and usage never arrives.",
@@ -173,6 +188,11 @@ const FAILURES: { symptom: string; cause: string; fix: string }[] = [
 
 const NEEDS = [
   {
+    name: "A Windows computer at the site",
+    detail:
+      "Install Tenvik once on a Windows computer connected to the same trusted private LAN as the MikroTik routers. The installer includes the local management runtime and discovery agent; there is no separate connector installation.",
+  },
+  {
     name: "A MikroTik router",
     detail:
       "RouterOS 7 is what we test against. RouterOS 6 works, but the hotspot portal needs 7.",
@@ -180,48 +200,48 @@ const NEEDS = [
   {
     name: "Optional: a RADIUS server",
     detail:
-      "Only if you want central authentication. FreeRADIUS, with accounting switched on. You do not need one to start: Tenvik can write each subscriber's account straight onto the MikroTik, and the router checks logins from its own local list. Nothing has to be installed on your side.",
+      "Only if you want central authentication. FreeRADIUS, with accounting switched on. You do not need one to start: subscriber accounts can be written to the MikroTik through the existing private routed management path. The local connector does not yet write subscriber credentials or RADIUS profiles.",
   },
   {
-    name: "An M-Pesa paybill",
+    name: "Your ISP's M-Pesa collection account (optional)",
     detail:
-      "A Safaricom paybill and a merchant account. You can start without it and add it later — everything except collection works without it.",
+      "Your own Safaricom Paybill and Daraja credentials are used for collecting payments from your ISP customers. You can create the workspace and complete network setup before configuring collections. This is separate from Tenvik's own subscription billing.",
   },
 ];
 
 const STEPS = [
   {
     n: "1",
-    title: "Create the account",
-    body: "Your workspace, administrator and chart of accounts are created. Your service catalogue starts empty so you can add the packages and prices you actually sell. You land on the network page, because without a router there is nothing else to do.",
-    check: "You are signed in, and the console opens on MikroTik and RADIUS.",
+    title: "Choose a plan and create the account",
+    body: "Choose Starter, Growth or Scale on the pricing page, create your operator account, verify your email and create the ISP workspace. The exact plan you selected is assigned to the workspace and its 14-day Tenvik trial begins.",
+    check: "You are signed in and the workspace shows the same Tenvik plan you selected.",
   },
   {
     n: "2",
-    title: "Find the router",
-    body: "Give the console the range your routers are on — 192.168.88.0/24 for a freshly reset MikroTik, or 192.168.1.0/24 for example. It sweeps the range, finds the MikroTiks, and shows you the model and the version of each one. Nothing is changed and no password is needed for this step.",
-    check: "Your router is on the list, with its model on the card.",
+    title: "Install Tenvik once on Windows",
+    body: "Install the unified Tenvik Windows desktop app on a computer connected to the site's private router LAN. It installs one Windows service that supervises router management and discovery. There is no separate connector download, PowerShell setup or Node.js installation.",
+    check: "The desktop app is installed and its local site-service panel is available.",
   },
   {
     n: "3",
-    title: "Connect it",
-    body: "Pick the router, type the RouterOS password, and press the button. Tenvik logs in and saves the router against your workspace. If you have a RADIUS server, it also points the router at it and reads the wiring back. Without one, the router keeps its accounts locally and everything still works.",
+    title: "Enrol the site and verify the router",
+    body: "In Network → Remote, choose Set up one Tenvik site runtime, select the site and routers, and create the one-time management and discovery credentials. Open the desktop setup assistant, approve the Windows administrator prompt and enter those tokens in their masked fields. Add the RouterOS credentials; the assistant stores them locally and verifies the router with a read-only identity check before you confirm the binding. Optional RADIUS settings are documented below for manual RouterOS configuration; the current local connector does not apply them automatically.",
     check:
-      "The router is saved and Tenvik can reach it. With a RADIUS server, four green ticks: the RADIUS client, PPPoE, hotspot, and the CoA listener.",
+      "Network → Remote and Device Discovery show recent check-ins, and the approved router identity matches the router selected in your workspace.",
   },
   {
     n: "4",
-    title: "Point the hotspot at your portal",
-    body: "On the hotspot page, press the button against your router. The router is given your portal's address, the walled garden is opened to the payment provider, and the profile is set to remember a customer's phone so they reconnect on their own.",
+    title: "Configure the hotspot and customer portal",
+    body: "The hotspot setup screen currently uses the hosted RouterOS API path, not the local runtime. Use it only when the router has a private routed management path to Tenvik; never expose the API publicly. If your router is private-LAN-only, configure the hotspot server and walled garden manually in RouterOS until this operation is moved to the local runtime.",
     check:
-      "A customer joining your wifi sees your portal, not MikroTik's login page.",
+      "A customer joining your Wi-Fi sees your portal, not the MikroTik default login page, and the router API remains private.",
   },
   {
     n: "5",
-    title: "Sell something",
-    body: "Add a subscriber with their package, their site and how they are connected — fibre or wireless — and the account is on the router before the form closes. Or make a batch of voucher codes, or put a package on the portal for your customers to buy with M-Pesa.",
+    title: "Configure packages and serve your first subscriber",
+    body: "Create the internet packages your ISP sells, add a subscriber with their site and access type, or generate a batch of voucher codes. These are your ISP's customer packages, separate from the Tenvik Starter, Growth or Scale platform subscription.",
     check:
-      "One subscriber on service, or one voucher on the shelf, and a customer can connect.",
+      "Your first test subscriber or voucher is created and its router provisioning completes through an approved private management path.",
   },
 ];
 
@@ -234,38 +254,38 @@ const STEPS = [
 const PROCEDURE = [
   {
     n: "1",
-    title: "Scan the router",
-    body: "Enter the address and a RouterOS account. The platform opens the API on 8728, logs in, and reads what the router is, whether it is already wired, and who is connected to it right now.",
+    title: "Create the site runtime identities",
+    body: "In Network → Remote, choose Set up one Tenvik site runtime, select the site and the routers this computer may manage, then create the management and discovery identities together.",
     detail:
-      "Nothing is written. This is the cheapest way to find out that the address is wrong, and it happens before the router is saved.",
+      "Tenvik displays one-time tokens for the two identities. Copy them securely; they cannot be retrieved later. They are scoped to the workspace, site and router selection.",
   },
   {
     n: "2",
-    title: "Register it",
-    body: "Fill in the six values. The RouterOS password and the shared secret are stored encrypted against your workspace and never shown again.",
+    title: "Install and enrol the local runtime",
+    body: "Install the Tenvik Windows desktop app once, open its setup assistant and approve the administrator prompt. Enter the management and discovery tokens in their masked fields.",
     detail:
-      "The wiring does not depend on anybody being signed in. Once the router is registered, the platform still reaches it for every apply and every check.",
+      "One Windows service supervises the RouterOS management runtime and discovery agent. The local service initiates outbound HTTPS to Tenvik; no inbound port-forward or separate connector install is required.",
   },
   {
     n: "3",
-    title: "Apply",
-    body: "The platform writes the four settings below into the router over the API. Each one is idempotent, so applying to a wired router changes nothing and says so.",
+    title: "Verify and bind the router",
+    body: "Enter the router's private-LAN address and RouterOS credentials in the assistant. The local runtime performs a read-only system-identity request, then asks you to confirm that the returned identity matches the router selected in Tenvik.",
     detail:
-      "One failing step does not stop the others. A router that refuses the hotspot profile still gets its PPPoE profile and its CoA listener, and the report says which step failed and why.",
+      "RouterOS credentials are protected locally with Windows DPAPI. Do not expose the API port publicly. The router binding is not confirmed until the cloud identity and local router identity agree.",
   },
   {
     n: "4",
-    title: "Verify",
-    body: "The same four settings are read back without being changed, and reported one line at a time: the RADIUS client, PPPoE, hotspot, and the CoA listener.",
+    title: "Configure optional RADIUS manually",
+    body: "The current local connector does not write RADIUS profiles, PPP AAA settings or firewall listeners. If you use RADIUS, apply the four reference commands below yourself in WinBox or the RouterOS terminal, then read the settings back and verify each one.",
     detail:
-      "The report is deliberately not a single verdict. An operator told that the router is not wired cannot act on it. An operator told that the hotspot profile is not wired can.",
+      "Do not interpret a successful connector heartbeat as proof that RADIUS is configured. Authentication, accounting and change-of-authority each need their own test.",
   },
   {
     n: "5",
-    title: "Test",
-    body: "The platform sends a real RADIUS access request to your server with a subscriber's username and password, and tells you what came back: accepted, rejected, or no answer.",
+    title: "Verify and test",
+    body: "Read the four RADIUS settings back from the router, then run the RADIUS authentication test from the console. Confirm the result is accepted, rejected or no response before moving production subscribers onto the configuration.",
     detail:
-      "This is the only check that settles the whole chain, because it is the same request your router sends.",
+      "The check is deliberately reported per setting and per test. A successful local API connection alone does not prove that subscriber authentication, accounting or CoA works end to end.",
   },
 ];
 
@@ -279,7 +299,7 @@ export default function DocsPage() {
         index={[
           {
             label: "What you need",
-            detail: "Three things",
+            detail: "Four things",
             href: "#needs",
           },
           {
@@ -300,15 +320,15 @@ export default function DocsPage() {
         ]}
       >
         <div className="flex flex-wrap gap-3">
-          <SiteButton href="/sign-up">Create an account</SiteButton>
+          <SiteButton href="/pricing">Choose a Tenvik plan</SiteButton>
           <SiteButton href="#mikrotik" variant="secondary">
             The MikroTik procedure
           </SiteButton>
         </div>
       </PageHero>
 
-      <Section id="needs" eyebrow="What you need" title="Three things.">
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
+      <Section id="needs" eyebrow="What you need" title="Four things.">
+        <div className="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {NEEDS.map((item) => (
             <div key={item.name} className="site-panel p-6">
               <h3 className="text-[18px] font-semibold tracking-tight text-site-ink">
@@ -362,11 +382,11 @@ export default function DocsPage() {
       {/* -------------------------------------------------------------------
           THE MIKROTIK PROCEDURE.
 
-          The whole of the integration, in one place: the six values, the
-          three ports, the four settings, and the five checks. This used to
-          be its own page; it is here because it is the thing an operator
-          actually has to do, and a page of its own is one more thing to
-          find.
+          The local runtime setup and optional RADIUS reference,
+          in one place. The connector handles discovery and the RouterOS
+          operations supported by the current release. Some existing setup
+          screens still use the hosted RouterOS client and need a private
+          routed management path.
           ------------------------------------------------------------------- */}
       <section
         id="mikrotik"
@@ -379,9 +399,12 @@ export default function DocsPage() {
             Connect your router.
           </h2>
           <p className="mt-5 max-w-[52ch] text-[16.5px] leading-relaxed text-site-muted">
-            Five checks, in order. Each one is idempotent, and each one reports
-            what it did rather than whether it succeeded. This section is for
-            the optional RADIUS path; local MikroTik accounts need none of it.
+            The local runtime uses outbound HTTPS for discovery and the
+            RouterOS operations supported by the current connector release.
+            Some legacy hotspot and router-setup routes still use the hosted
+            RouterOS client and need a private routed path. The RADIUS
+            configuration below is optional; local MikroTik accounts need
+            none of it.
           </p>
 
           <ol className="mt-12 space-y-6">
@@ -443,7 +466,7 @@ export default function DocsPage() {
               </div>
 
               <div id="radius" className="mt-10 scroll-mt-24">
-                <Eyebrow>The four RADIUS settings</Eyebrow>
+                <Eyebrow>The four manual RADIUS settings</Eyebrow>
                 <div className="mt-5 space-y-4">
                   {SETTINGS.map((setting) => (
                     <div
@@ -493,7 +516,7 @@ export default function DocsPage() {
       <ClosingCta
         title="That is the whole of it."
         body="Everything past this point is in the console, where it belongs."
-        primary={{ href: "/sign-up", label: "Create an account" }}
+        primary={{ href: "/pricing", label: "Compare Tenvik plans" }}
         secondary={{ href: "/contact", label: "Ask a question" }}
       />
     </SiteShell>
