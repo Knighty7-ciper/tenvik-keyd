@@ -388,6 +388,33 @@ export const ROUTES: RouteDef[] = [
     access: "authenticated",
     roles: ["admin"],
   },
+  {
+    path: "/dashboard/reports/revenue",
+    label: "Revenue Report",
+    group: "Reports",
+    access: "authenticated",
+    roles: ["admin", "manager", "accountant"],
+    hidden: true,
+    description: "Revenue breakdown by plan, site and period",
+  },
+  {
+    path: "/dashboard/reports/usage",
+    label: "Usage Report",
+    group: "Reports",
+    access: "authenticated",
+    roles: ["admin", "manager"],
+    hidden: true,
+    description: "Bandwidth and data consumption across subscribers",
+  },
+  {
+    path: "/dashboard/reports/network",
+    label: "Network Report",
+    group: "Reports",
+    access: "authenticated",
+    roles: ["admin", "manager"],
+    hidden: true,
+    description: "Network performance, uptime and capacity by site",
+  },
 
   // PPPoE users
   {
