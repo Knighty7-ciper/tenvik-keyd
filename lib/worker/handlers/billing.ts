@@ -27,7 +27,10 @@ import type { JobContext, JobResult } from "@/lib/worker/types";
 import { withTenant } from "@/lib/db";
 import { postPayment } from "@/lib/ledger/posting";
 import { generateInvoices } from "@/lib/billing/invoicing";
-import { applyPaymentToAccount } from "@/lib/billing/allocation";
+import {
+  applyCreditToInvoices,
+  applyPaymentToAccount,
+} from "@/lib/billing/allocation";
 import { paymentClearsSuspension } from "@/lib/subscriptions/lifecycle";
 import {
   airtelProvider,
@@ -905,10 +908,23 @@ export async function handleReleaseService(ctx: JobContext): Promise<JobResult> 
   // transaction is not nested.
   if (outcome.wasActive) {
     try {
-      await renewSubscription(ctx.tenantId, outcome.subscriptionId, {
+      const renewal = await renewSubscription(ctx.tenantId, outcome.subscriptionId, {
         reason: "customer",
         allowEarly: true,
       });
+      // The payment was already allocated to older invoices (or held as
+      // credit) by handleApplyPayment. Spend that credit against the
+      // freshly issued renewal invoice so it is not left unpaid.
+      if (renewal.ok && renewal.invoiceId && renewal.customerId) {
+        await withTenant(ctx.tenantId, async (tx) => {
+          await applyCreditToInvoices(tx, {
+            tenantId: ctx.tenantId,
+            customerId: renewal.customerId!,
+            invoiceId: renewal.invoiceId!,
+            amountOwedMinor: renewal.totalMinor ?? 0n,
+          });
+        });
+      }
     } catch (err) {
       // A renewal failure must not block service release: the payment was
       // made and the subscriber should still be able to connect.

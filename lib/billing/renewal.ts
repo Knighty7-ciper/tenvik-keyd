@@ -56,6 +56,8 @@ export interface RenewalResult {
   message: string;
   /** The subscription that was renewed. */
   subscriptionId?: string;
+  /** The customer the subscription belongs to. */
+  customerId?: string;
   /** The new period. */
   periodStart?: Date;
   periodEnd?: Date;
@@ -327,6 +329,7 @@ export async function renewSubscription(
       ok: true,
       message: "Renewed. No invoice was issued.",
       subscriptionId: prepared.subscriptionId,
+      customerId: prepared.customerId,
       periodStart: prepared.periodStart,
       periodEnd: prepared.periodEnd,
       creditMinor: prepared.creditMinor,
@@ -361,6 +364,7 @@ export async function renewSubscription(
       ok: true,
       message: `Renewed and invoiced as ${invoice.number}.`,
       subscriptionId: prepared.subscriptionId,
+      customerId: prepared.customerId,
       periodStart: prepared.periodStart,
       periodEnd: prepared.periodEnd,
       invoiceId: invoice.id,
@@ -386,6 +390,7 @@ export async function renewSubscription(
         "Run the invoice job for the new period.",
       error: "invoicing-failed",
       subscriptionId: prepared.subscriptionId,
+      customerId: prepared.customerId,
       periodStart: prepared.periodStart,
       periodEnd: prepared.periodEnd,
       creditMinor: prepared.creditMinor,
