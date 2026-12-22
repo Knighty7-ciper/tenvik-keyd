@@ -70,7 +70,7 @@ export async function POST(request: Request) {
 
   const outcome = await createAccessAccount({
     tenantId: auth.session.tenantId,
-    actor: { session: auth.session, request },
+    actor: { session: auth.session, audit: auditContext(auth.session, request) },
     subscriptionId,
     username: usernameChecked.username,
     password,
