@@ -32,7 +32,7 @@ export const dynamic = "force-dynamic";
 const CreateBody = z.object({
   name: z.string().trim().min(2).max(120),
   phone: z.string().trim().max(40).optional(),
-  planCode: z.enum(["starter", "growth", "scale"]),
+  planCode: z.enum(["starter", "growth"]),
   planVersion: z.number().int().positive(),
 });
 

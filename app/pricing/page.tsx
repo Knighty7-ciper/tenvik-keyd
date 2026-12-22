@@ -27,7 +27,6 @@ export const metadata: Metadata = {
  */
 export default function PricingPage() {
   const growth = PLATFORM_TIERS[1]!;
-  const scale = PLATFORM_TIERS[2]!;
   const included = (tier: (typeof PLATFORM_TIERS)[number], key: string) =>
     tier.entitlements.features[key] === true ? "Included" : "—";
 
@@ -140,10 +139,6 @@ export default function PricingPage() {
                 ...PLATFORM_TIERS.map((tier) => included(tier, "reports.export")),
               ],
               [
-                "WhatsApp notifications",
-                ...PLATFORM_TIERS.map((tier) => included(tier, "notifications.whatsapp")),
-              ],
-              [
                 "Priority support",
                 ...PLATFORM_TIERS.map((tier) => included(tier, "support.priority")),
               ],
@@ -204,11 +199,6 @@ export default function PricingPage() {
             </p>
           </li>
         </ol>
-        <p className="mt-6 max-w-2xl text-[13px] leading-6 text-site-muted">
-          {scale.name} covers {scale.includedSubscribers.toLocaleString("en-KE")} subscribers
-          at {formatMoney(scale.priceMinor)} a month. Above that, talk to us: the same
-          platform runs a book of any size.
-        </p>
       </Section>
 
       <ClosingCta

@@ -13,12 +13,11 @@ test("the published prices are the agreed ones", () => {
   );
   assert.equal(prices.starter, 60_000n);
   assert.equal(prices.growth, 120_000n);
-  assert.equal(prices.scale, 250_000n);
 });
 
 test("the allowances do not overlap, and are ordered", () => {
   const limits = PLATFORM_TIERS.map((tier) => tier.includedSubscribers);
-  assert.deepEqual(limits, [250, 1500, 5000]);
+  assert.deepEqual(limits, [250, 1500]);
 });
 
 test("a subscriber count picks the smallest tier that covers it", () => {
@@ -26,10 +25,9 @@ test("a subscriber count picks the smallest tier that covers it", () => {
   assert.equal(tierForSubscribers(250).code, "starter");
   assert.equal(tierForSubscribers(251).code, "growth");
   assert.equal(tierForSubscribers(1500).code, "growth");
-  assert.equal(tierForSubscribers(1501).code, "scale");
   // Above the largest tier the largest tier is still the answer; the
   // operator is over its allowance rather than quietly unlimited.
-  assert.equal(tierForSubscribers(99_999).code, "scale");
+  assert.equal(tierForSubscribers(99_999).code, "growth");
 });
 
 test("within the allowance there is no grace to speak of", () => {
@@ -91,7 +89,6 @@ test("every published plan uses the versioned entitlement document contract", ()
   for (const tier of PLATFORM_TIERS) {
     assert.equal(tier.entitlements.schemaVersion, 1);
     assert.equal(typeof tier.entitlements.features["billing.invoices"], "boolean");
-    assert.equal(typeof tier.entitlements.features["notifications.whatsapp"], "boolean");
     assert.deepEqual(tier.entitlements.limits, {});
   }
 });
@@ -99,7 +96,6 @@ test("every published plan uses the versioned entitlement document contract", ()
 test("higher-tier plan cards spell out their full inclusions without shorthand", () => {
   const starter = PLATFORM_TIERS.find((tier) => tier.code === "starter")!;
   const growth = PLATFORM_TIERS.find((tier) => tier.code === "growth")!;
-  const scale = PLATFORM_TIERS.find((tier) => tier.code === "scale")!;
 
   for (const tier of PLATFORM_TIERS) {
     assert.ok(
@@ -110,23 +106,13 @@ test("higher-tier plan cards spell out their full inclusions without shorthand",
 
   for (const item of starter.includes) {
     assert.ok(growth.includes.includes(item), `Growth must explicitly include: ${item}`);
-    assert.ok(scale.includes.includes(item), `Scale must explicitly include: ${item}`);
   }
-
-  for (const item of growth.includes.filter((item) => item !== "Priority support, one business day")) {
-    assert.ok(scale.includes.includes(item), `Scale must explicitly include: ${item}`);
-  }
-  assert.ok(scale.includes.includes("Priority support, same-day response"));
 });
 
-test("Growth and Scale retain the explicitly published feature differences", () => {
+test("Growth retains the explicitly published feature differences", () => {
   const starter = PLATFORM_TIERS.find((tier) => tier.code === "starter")!;
   const growth = PLATFORM_TIERS.find((tier) => tier.code === "growth")!;
-  const scale = PLATFORM_TIERS.find((tier) => tier.code === "scale")!;
 
-  assert.equal(starter.entitlements.features["notifications.whatsapp"], false);
   assert.equal(starter.entitlements.features["support.priority"], false);
-  assert.equal(growth.entitlements.features["notifications.whatsapp"], true);
   assert.equal(growth.entitlements.features["support.priority"], true);
-  assert.deepEqual(scale.entitlements.features, growth.entitlements.features);
 });

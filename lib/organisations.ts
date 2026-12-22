@@ -259,7 +259,7 @@ export async function createOrganisation(params: {
   fullName: string;
   phone?: string | null;
   role?: string;
-  planCode: "starter" | "growth" | "scale";
+  planCode: "starter" | "growth";
   planVersion: number;
 }): Promise<CreateOrganisationResult> {
   const name = params.name.trim();

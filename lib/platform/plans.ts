@@ -18,7 +18,7 @@ export const GRACE_DAYS = 7;
 /** Kenya has no cents in practice; prices are whole shillings. */
 const KES = (shillings: number) => BigInt(shillings) * 100n;
 
-export type PlatformTierCode = "starter" | "growth" | "scale";
+export type PlatformTierCode = "starter" | "growth";
 
 export interface PlatformTier {
   code: PlatformTierCode;
@@ -62,7 +62,6 @@ export const PLATFORM_TIERS: readonly PlatformTier[] = [
         "network.radius": true,
         "hotspot.portal": true,
         "reports.export": true,
-        "notifications.whatsapp": false,
         "support.priority": false,
       },
       limits: {},
@@ -82,7 +81,6 @@ export const PLATFORM_TIERS: readonly PlatformTier[] = [
       "Hotspot vouchers, packages and a portal on your own domain",
       "Usage tracking, and limits the network enforces",
       "Customer portal",
-      "WhatsApp notifications",
       "KRA eTIMS invoices, submitted for you",
       "Your own KRA device, registered against your own TIN",
       "Priority support, one business day",
@@ -95,42 +93,6 @@ export const PLATFORM_TIERS: readonly PlatformTier[] = [
         "network.radius": true,
         "hotspot.portal": true,
         "reports.export": true,
-        "notifications.whatsapp": true,
-        "support.priority": true,
-      },
-      limits: {},
-    },
-  },
-  {
-    code: "scale",
-    version: 1,
-    name: "Scale",
-    priceMinor: KES(2500),
-    includedSubscribers: 5000,
-    summary: "For a regional operator with several sites and a finance team.",
-    includes: [
-      "A ledger that always balances, and bills that run themselves",
-      "M-Pesa collection, by request or by paybill",
-      "MikroTik discovery, connection and provisioning",
-      "Hotspot vouchers, packages and a portal on your own domain",
-      "Usage tracking, and limits the network enforces",
-      "Customer portal",
-      "WhatsApp notifications",
-      "KRA eTIMS invoices, submitted for you",
-      "Your own KRA device, registered against your own TIN",
-      "Priority support, same-day response",
-      "A named engineer for incidents",
-      "Help with the KRA certification process",
-    ],
-    onboarding: "Self-hosted setup is KES 25,000 once. Managed setup is included.",
-    entitlements: {
-      schemaVersion: 1,
-      features: {
-        "billing.invoices": true,
-        "network.radius": true,
-        "hotspot.portal": true,
-        "reports.export": true,
-        "notifications.whatsapp": true,
         "support.priority": true,
       },
       limits: {},
