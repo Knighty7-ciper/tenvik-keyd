@@ -56,16 +56,17 @@ export async function POST(request: Request) {
     return json({ error: usernameChecked.error }, { status: 400 });
   }
 
-  let password = typedPassword;
   if (typedPassword.length === 0) {
-    const { generateRadiusPassword } = await import("@/lib/radius/password");
-    password = generateRadiusPassword();
-  } else {
-    const passwordChecked = validateAccessPassword(typedPassword);
-    if (!passwordChecked.ok) {
-      return json({ error: passwordChecked.error }, { status: 400 });
-    }
+    return json(
+      { error: "A password is required. The platform does not generate one." },
+      { status: 400 },
+    );
   }
+  const passwordChecked = validateAccessPassword(typedPassword);
+  if (!passwordChecked.ok) {
+    return json({ error: passwordChecked.error }, { status: 400 });
+  }
+  const password = typedPassword;
 
   const outcome = await createAccessAccount({
     tenantId: auth.session.tenantId,

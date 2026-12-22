@@ -7,7 +7,6 @@ import { withTenant } from "@/lib/db";
 import { advancePeriod } from "@/lib/billing/proration";
 import { encryptCredential } from "@/lib/credentials";
 import {
-  generateRadiusPassword,
   isAcceptableRadiusPassword,
 } from "@/lib/radius/password";
 import { trialEndDate, TRIAL_DAYS } from "@/lib/billing/trial";
@@ -24,14 +23,9 @@ import { canCreateRecurringSubscription } from "@/lib/plans/availability";
 
 const Body = z.object({
   fullName: z.string().min(1),
-  // The parts of the name. Optional: a name typed into one box is still a
-  // name, and the parts are what a letter or a search needs.
   firstName: z.string().trim().max(120).optional(),
   lastName: z.string().trim().max(120).optional(),
-  // Optional now: one is generated when the operator leaves it blank.
   accountNumber: z.string().optional(),
-  // Optional, and validated when it is there. A customer with no phone is
-  // a customer who pays by paybill and is reached by email.
   phone: z
     .string()
     .regex(/^254\d{9}$/, "Phone must be E.164, e.g. 254712345009")
@@ -40,38 +34,22 @@ const Body = z.object({
   email: z.string().email().optional().or(z.literal("")),
   planId: z.string().uuid(),
   location: z.string().optional(),
-  // Where they are, for the map and the technician's visit. Optional.
   latitude: z.coerce.number().min(-90).max(90).optional(),
   longitude: z.coerce.number().min(-180).max(180).optional(),
-  // Staff: on the network, not on the invoice.
   isStaff: z.boolean().optional(),
   startTrial: z.boolean().optional(),
   trialAutoConvert: z.boolean().optional(),
-  // The PPPoE username. Optional — one is derived from the account number
-  // when it is left blank, but an operator who already told the customer
-  // what their username is must be able to type it.
   radiusUsername: z.string().trim().max(64).optional(),
-  // The PPPoE password. Optional — one is generated when it is left blank.
   radiusPassword: z.string().optional(),
-  // Which site serves this subscriber. The site is the town, the estate or
-  // the estate's estate, and it is what makes "the service in Westlands is
-  // down" a sentence the platform can say.
   siteId: z.string().uuid().optional(),
-  // How they are connected: fiber | wireless | fixed_wireless | hotspot.
   connectionType: z
     .enum(["fiber", "wireless", "fixed_wireless", "hotspot"])
     .optional(),
-  // Which kind of account they get: a PPPoE secret or a hotspot user.
   accessType: z.enum(["pppoe", "hotspot"]).optional(),
-  // Local MikroTik is the default: it needs no RADIUS server, which is the
-  // case for a normal ISP with one router. An operator who runs a central
-  // RADIUS server asks for it, here or on the subscriber.
   authAuthority: z.enum(["automatic", "freeradius", "router_local"]).default("router_local"),
-  // Put the account on this router before the form comes back.
   nasDeviceId: z.string().uuid().optional(),
 });
 
-/** List the subscribers on this operator's account. */
 export async function GET(req: Request) {
   const session = await apiStaff();
   if (!session) {
@@ -101,9 +79,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   }
 
-  // The plan bought from Tenvik is a limit on the book, not a label.
-  // Over the allowance starts a seven-day grace; past it, no new
-  // subscribers until the book shrinks or the plan moves up.
   const allowance = await enforceSubscriberAllowance(session.tenantId);
   if (allowance.state === "over") {
     return json(
@@ -150,16 +125,6 @@ export async function POST(req: Request) {
   const now = new Date();
   const startedAt = Date.now();
 
-  // A subscriber whose account lands on the router is written through the
-  // site connector. A connector older than 1.3.0 cannot write an account, so
-  // creating the subscriber would only produce a customer who cannot connect
-  // and a failed job nobody is watching. Refuse here, and say which connector
-  // to update.
-  //
-  // The decision follows the resolved policy, not the word in the form:
-  // "automatic" is not an authority, it is a question, and the answer is
-  // either central RADIUS or the router. A check that only looks for
-  // "router_local" misses every subscriber created with the default.
   const planPolicy = await withTenant(session.tenantId, (tx) =>
     tx.plan.findFirst({
       where: { id: input.planId, tenantId: session.tenantId },
@@ -202,14 +167,6 @@ export async function POST(req: Request) {
     }
   }
 
-  /**
-   * The account number.
-   *
-   * Left to the operator it is one more field to get wrong, and a
-   * duplicated account number is a customer whose bill goes to somebody
-   * else. So one is made when the field is blank: the operator's next
-   * number in their own series.
-   */
   let accountNumber = input.accountNumber?.trim() ?? "";
   if (!accountNumber) {
     const last = await withTenant(session.tenantId, (tx) =>
@@ -227,33 +184,23 @@ export async function POST(req: Request) {
     accountNumber = `ACC-${String(next).padStart(4, "0")}`;
   }
 
-  // The PPPoE password.
-  //
-  // The operator may type one, or leave it blank and take the generated
-  // one. Either way it is stored encrypted, and it is returned ONCE, here,
-  // in the response to the creation — because the operator has to hand it
-  // to the subscriber, and there is no other way to get it back.
-  //
-  // A password that was typed and is too weak is refused rather than
-  // quietly replaced. Replacing it would give the operator a different
-  // password from the one they typed, and they would hand the subscriber
-  // the wrong one.
-  let password: string;
-  if (input.radiusPassword) {
-    if (!isAcceptableRadiusPassword(input.radiusPassword)) {
-      return NextResponse.json(
-        {
-          error:
-            "That PPPoE password is too short, or is a single character " +
-            "repeated. Use at least 8 characters.",
-        },
-        { status: 400 },
-      );
-    }
-    password = input.radiusPassword;
-  } else {
-    password = generateRadiusPassword();
+  if (!input.radiusPassword) {
+    return NextResponse.json(
+      { error: "A PPPoE password is required. The platform does not generate one." },
+      { status: 400 },
+    );
   }
+  if (!isAcceptableRadiusPassword(input.radiusPassword)) {
+    return NextResponse.json(
+      {
+        error:
+          "That PPPoE password is too short, or is a single character " +
+          "repeated. Use at least 8 characters.",
+      },
+      { status: 400 },
+    );
+  }
+  const password = input.radiusPassword;
 
   const result = await withTenant(session.tenantId, async (tx) => {
     const plan = await tx.plan.findFirst({
@@ -275,22 +222,12 @@ export async function POST(req: Request) {
 
     const isTrial = Boolean(input.startTrial);
 
-    /*
-     * The PPPoE username.
-     *
-     * Derived from the account number when the operator leaves it blank,
-     * because an account number is already unique and already on the bill.
-     * When the operator types one, that is what the customer dials with —
-     * some operators hand out a username from their own series, and the
-     * platform does not argue.
-     */
-    const derivedUsername = accountNumber
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "")
-      .slice(0, 32);
-    const radiusUsername = input.radiusUsername
-      ? normaliseAccessUsername(input.radiusUsername)
-      : derivedUsername;
+    if (!input.radiusUsername) {
+      return {
+        error: "A PPPoE username is required. The platform does not derive one.",
+      };
+    }
+    const radiusUsername = normaliseAccessUsername(input.radiusUsername);
 
     if (radiusUsername.length < 3) {
       return {
@@ -353,9 +290,6 @@ export async function POST(req: Request) {
       },
     });
 
-    // Enqueue provisioning so the RADIUS attributes land on the router.
-    // Enqueued in the same transaction as the subscription write, so a
-    // rollback takes the job with it.
     await tx.jobQueue.create({
       data: {
         id: crypto.randomUUID(),
@@ -366,18 +300,6 @@ export async function POST(req: Request) {
       },
     });
 
-    /*
-     * Tell the operator's endpoints, in the same transaction.
-     *
-     * If this were emitted after the commit there would be a window where the
-     * subscriber exists and their signup webhook never fires — and the
-     * opposite window, where a webhook fires for a subscriber whose
-     * transaction then rolls back. Writing the delivery row here means the two
-     * cannot disagree.
-     *
-     * It cannot throw (see emitEventInTx): a webhook problem must never
-     * prevent a subscriber being created.
-     */
     await emitEventInTx(tx, session.tenantId, "subscriber.created", {
       customerId: customer.id,
       subscriptionId: subscription.id,
@@ -395,11 +317,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: result.error }, { status: 400 });
   }
 
-  /**
-   * Provision through the resolved access policy, not by writing to a
-   * router merely because one was selected in the form. The same path
-   * chooses local RouterOS or central FreeRADIUS and records the outcome.
-   */
   let router: { ok: boolean; error?: string } | null = null;
   try {
     const provisioned = await syncSubscriptionToRadius(
@@ -418,13 +335,6 @@ export async function POST(req: Request) {
     };
   }
 
-  // The record of what was done.
-  //
-  // Adding a subscriber is the single most consequential thing an operator
-  // does in this platform: it creates a customer, a subscription and a
-  // bill. If it is not in the log, then "who added this, and when" has no
-  // answer, and the platform analytics cannot say how much of the system
-  // is actually being used.
   await audit(
     auditContext(session, req),
     "subscriber.created",
@@ -448,15 +358,9 @@ export async function POST(req: Request) {
       id: result.subscription!.id,
       accountNumber,
       radiusUsername: result.subscription!.radiusUsername,
-      // The password is returned once, here, and never again. There is no
-      // endpoint that will hand it back: it is encrypted at rest, and the
-      // operator has to write it down or send it to the subscriber now.
       radiusPassword: password,
       router,
       authAuthority: input.authAuthority,
-      // How long it took. An operator adding fifty subscribers in an
-      // afternoon should be able to see that the platform is not the slow
-      // part of their day.
       durationMs: Date.now() - startedAt,
     },
     { status: 201 },

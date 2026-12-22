@@ -77,7 +77,7 @@ export const RECONCILE_LABELS: Record<string, string> = {
 export const PROVISION_LABELS: Record<string, string> = {
   pending: "Waiting to be set up",
   applied: "Set up and working",
-  failed: "Setup failed",
+  failed: "Offline",
   drifted: "Out of step with the platform",
 };
 

@@ -18,31 +18,15 @@ import {
   PROVISION_LABELS,
 } from "@/lib/console/insights";
 import {
-  calculateArrears,
-  calculateArpu,
-  calculateMrr,
   capUsageDistribution,
-  cashPosition,
-  collectionsByMonth,
   formatBytes,
-  formatMoney,
-  formatMoneyShort,
   growthSeries,
   monthLabel,
   planMix,
   accessMix,
-  revenueByPlan,
-  revenueSeries,
   readAccessMix,
-  readArpuTrend,
-  readArrearsAgeing,
   readCapUsage,
-  readCashPosition,
-  readCollectionsByMonth,
-  readHotspotRevenue,
   readPlanMix,
-  readRevenueConcentration,
-  readRevenueTrend,
   readStateMix,
   readSubscriberGrowth,
   readSubscriberSeries,
@@ -56,16 +40,12 @@ import {
   Card,
   EmptyState,
   Table,
-  splitCurrency,
 } from "@/components/ui";
-import { BarChart, HorizontalBarChart } from "@/components/charts";
 import { QuickActions } from "@/components/quick-actions";
 import { panelOf } from "@/components/panel-status";
 import { load } from "@/lib/safe-load";
 import { readSubscriberAllowance } from "@/lib/platform/allowance";
 import {
-  CashMeter,
-  DayColumns,
   DivergingBars,
   Figure,
   GroupedColumns,
@@ -131,9 +111,14 @@ const PROVISION_STATES = ["applied", "pending", "failed", "drifted"];
  */
 const DEEPER_LINKS = [
   {
+    href: "/dashboard/billing",
+    title: "Billing",
+    description: "Payments, invoices and balances",
+  },
+  {
     href: "/dashboard/reports",
     title: "Reports",
-    description: "Revenue, subscriber movement and collections in full",
+    description: "Subscriber movement and collections in full",
   },
   {
     href: "/dashboard/profitability",
@@ -190,12 +175,6 @@ export default async function DashboardPage({
   const session = await requireStaff("/dashboard");
   const now = new Date();
 
-  // One read of the operator's book, and every panel is computed from it.
-  //
-  // The panels cannot disagree with each other, because they are all
-  // looking at the same rows from the same moment in time.
-  // Each source loads on its own, and each panel draws only from sources
-  // that answered. A failure costs one panel, not the page.
   const [
     dataSrc,
     countsSrc,
@@ -248,11 +227,6 @@ export default async function DashboardPage({
 
       <QuickActions />
 
-      {/* OPERATIONS.
-          Money is the first question a dashboard answers. The second is
-          whether the network is up, and it used to be five screens down
-          under the charts. Four counts, one row, each one a link to the
-          screen that can fix it. */}
       {panelOf(
         [networkSrc, provisioningSrc, countsSrc, dataSrc] as const,
         "Operations",
@@ -286,8 +260,8 @@ export default async function DashboardPage({
             value={String(provisionedOk)}
             hint={
               provisionedBad > 0
-                ? `${provisionedBad} failed`
-                : "Nothing failing"
+                ? `${provisionedBad} offline`
+                : "Nothing offline"
             }
             tone={provisionedBad > 0 ? "bad" : "good"}
           />
@@ -313,99 +287,21 @@ export default async function DashboardPage({
         },
       )}
 
-      {/* THE STATE OF THE BUSINESS.
-          One block, bigger than everything below it, because the money is
-          the question the page is really about. The cash is on the left
-          because it is the answer; the supporting figures sit to its right
-          like the rest of a statement. */}
-      {/* THE HERO. Opaque, with the accent on the rule rather than on a
-          wash across the whole panel. Green is the accent in this product,
-          not the wallpaper. */}
-      {panelOf([dataSrc] as const, "The state of the business", (data) => {
-        const cash = cashPosition(data.invoices, data.payments, now);
-        const mrrMinor = calculateMrr(data.subscriptions);
-        const arpuMinor = calculateArpu(data.subscriptions);
-        const states = stateMix(data.subscriptions);
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-5">
+        <div>
+          <div className="text-ui-xs font-medium text-emerald-500">Billing</div>
+          <p className="mt-1 text-ui-sm text-zinc-400">
+            Payments, invoices and balances live on the billing screen.
+          </p>
+        </div>
+        <Link
+          href="/dashboard/billing"
+          className="rounded-panel border border-zinc-700 bg-zinc-900 px-4 py-2 text-ui-sm font-medium text-zinc-100 transition hover:border-emerald-500/50 hover:text-emerald-400"
+        >
+          Open billing →
+        </Link>
+      </div>
 
-        return (
-      <section className="relative mb-8 border-t border-zinc-800 pt-5 sm:pt-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <div className="mb-1 text-ui-xs font-medium text-emerald-400">Business performance</div>
-              <h2 className="text-lg font-semibold leading-tight tracking-[-0.01em] text-zinc-50">
-                The state of the business
-              </h2>
-            </div>
-            <span className="text-ui-xs text-zinc-400">
-              {now.toISOString().slice(0, 10)} · {session.tenantName}
-            </span>
-          </div>
-
-          <div className="mt-5 grid gap-8 lg:grid-cols-[1.3fr_1fr]">
-            <div className="min-w-0">
-              <Figure
-                label="Cash collected"
-                value={formatMoney(cash.collectedMinor)}
-                size="lg"
-                tone="good"
-                hint={`${cash.collectionRatePercent.toFixed(0)}% of the ${formatMoney(
-                  cash.billedMinor,
-                )} billed has landed`}
-              />
-              <div className="mt-5">
-                <CashMeter
-                  collected={Number(cash.collectedMinor / 100n)}
-                  outstanding={Number(cash.outstandingMinor / 100n)}
-                  labels={["Collected", "Still owing"]}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-              <Figure
-                label="Still owing"
-                value={formatMoney(cash.outstandingMinor)}
-                tone={cash.outstandingMinor > 0n ? "warn" : "good"}
-                hint={
-                  cash.unpaidInvoiceCount === 0
-                    ? "Nothing outstanding"
-                    : `${cash.unpaidInvoiceCount} unpaid invoice${
-                        cash.unpaidInvoiceCount === 1 ? "" : "s"
-                      }`
-                }
-              />
-              <Figure
-                label="MRR"
-                value={formatMoney(mrrMinor)}
-                hint={`ARPU ${formatMoney(arpuMinor)}`}
-              />
-              <Figure
-                label="Paying subscribers"
-                value={states.active}
-                hint={`${states.total} subscriptions in the book`}
-              />
-              <Figure
-                label="Collection rate"
-                value={`${cash.collectionRatePercent.toFixed(0)}%`}
-                hint={`${cash.paidInvoiceCount} of ${cash.invoiceCount} invoices settled`}
-              />
-            </div>
-          </div>
-
-          <Reading>{readCashPosition(cash)}</Reading>
-      </section>
-        );
-      })}
-
-
-      {/* ----------------------------------------------------------------
-          SOLD, AND WHO IS ASKING
-
-          Three cards, one per product, each repeating the same four time
-          windows: three panels for four numbers. It is one table now —
-          windows down the side, products across — with the sign-in
-          leaderboard beside it instead of on a row of its own.
-          ---------------------------------------------------------------- */}
       {panelOf(
         [factsSrc, salesSrc] as const,
         "Sold, and who is asking",
@@ -441,15 +337,9 @@ export default async function DashboardPage({
                   </td>
                   <td className="px-3 py-2 text-right text-zinc-300 tabular">
                     {packages.count.toLocaleString("en-KE")}
-                    <span className="ml-1.5 text-[11.5px] text-zinc-500">
-                      {splitCurrency(formatMoney(packages.amountMinor))}
-                    </span>
                   </td>
                   <td className="px-3 py-2 text-right text-zinc-300 tabular">
                     {hotspot.count.toLocaleString("en-KE")}
-                    <span className="ml-1.5 text-[11.5px] text-zinc-500">
-                      {splitCurrency(formatMoney(hotspot.amountMinor))}
-                    </span>
                   </td>
                 </tr>
               );
@@ -491,189 +381,12 @@ export default async function DashboardPage({
         ),
       )}
 
-
-      {/* ----------------------------------------------------------------
-          MONEY
-          ---------------------------------------------------------------- */}
-      {panelOf([dataSrc] as const, "Money", (data) => {
-        const revenue = revenueSeries(data.subscriptions, 6, now);
-        const collections = collectionsByMonth(
-          data.invoices,
-          data.payments,
-          6,
-          now,
-        );
-        const arrears = calculateArrears(data.invoices, now).buckets;
-        const cash = cashPosition(data.invoices, data.payments, now);
-        const plans = planMix(data.subscriptions);
-        const byPlan = revenueByPlan(data.subscriptions);
-
-        return (
-        <>
-      <SectionLabel>Money</SectionLabel>
-
-      <div className="mb-4 grid gap-4 lg:grid-cols-3">
-        <Card
-          title="Revenue earned"
-          description="What the book was worth at the end of each month"
-          className="lg:col-span-2"
-        >
-          <TrendChart
-            data={revenue.map((point) => ({
-              label: monthLabel(point.month),
-              revenue: Number(point.mrrMinor / 100n),
-            }))}
-            series={[
-              {
-                key: "revenue",
-                label: "Recurring revenue",
-                stroke: "stroke-emerald-500",
-                fill: "fill-emerald-500/10",
-                dot: "bg-emerald-500",
-              },
-            ]}
-            formatValue={(v) => `KES ${v.toLocaleString("en-KE")}`}
-          />
-          <Reading>{readRevenueTrend(revenue)}</Reading>
-        </Card>
-
-        <Card
-          title="Average revenue per subscriber"
-          description="What one subscriber is worth a month"
-        >
-          <TrendChart
-            data={revenue.map((point) => ({
-              label: monthLabel(point.month),
-              arpu: Number(point.arpuMinor / 100n),
-            }))}
-            series={[
-              {
-                key: "arpu",
-                label: "ARPU",
-                stroke: "stroke-amber-500",
-                dot: "bg-amber-500",
-              },
-            ]}
-            formatValue={(v) => `KES ${v.toLocaleString("en-KE")}`}
-            height={170}
-          />
-          <Reading>{readArpuTrend(revenue)}</Reading>
-        </Card>
-      </div>
-
-      <div className="mb-4 grid gap-4 lg:grid-cols-3">
-        <Card
-          title="Billed against collected"
-          description="What was raised each month, and how much of it landed"
-          className="lg:col-span-2"
-          action={
-            <Link
-              href="/dashboard/payments"
-              className="text-xs text-zinc-400 transition hover:text-emerald-400"
-            >
-              Payments →
-            </Link>
-          }
-        >
-          <GroupedColumns
-            columns={collections.map((month) => ({
-              label: monthLabel(month.month),
-              values: [
-                {
-                  value: Number(month.billedMinor / 100n),
-                  className: "bg-zinc-500",
-                },
-                {
-                  value: Number(month.collectedMinor / 100n),
-                  className: "bg-emerald-500",
-                },
-              ],
-            }))}
-            legend={[
-              { label: "Billed", className: "bg-zinc-500" },
-              { label: "Collected", className: "bg-emerald-500" },
-            ]}
-            formatValue={(v) => v.toLocaleString("en-KE")}
-          />
-          <Reading>{readCollectionsByMonth(collections)}</Reading>
-        </Card>
-
-        <Card
-          title="Arrears by age"
-          description="Unpaid invoices by how late they are"
-          action={
-            <Link
-              href="/dashboard/arrears"
-              className="text-xs text-zinc-400 transition hover:text-emerald-400"
-            >
-              Arrears →
-            </Link>
-          }
-        >
-          {arrears.every((bucket) => bucket.count === 0) ? (
-            <EmptyState message="Nothing outstanding. Every invoice is settled." />
-          ) : (
-            <>
-              <BarChart
-                data={arrears.map((bucket) => ({
-                  label: bucket.label,
-                  value: Number(bucket.amountMinor / 100n),
-                }))}
-                formatValue={(v) => `KES ${v.toLocaleString("en-KE")}`}
-                colour="copper"
-                height={150}
-              />
-              <Reading>
-                {readArrearsAgeing(arrears, cash.oldestUnpaidDays)}
-              </Reading>
-            </>
-          )}
-        </Card>
-      </div>
-
-      <Card
-        title="Revenue by plan"
-        description="What each package brings in every month"
-        className="mb-8"
-        action={
-          <Link
-            href="/dashboard/profitability"
-            className="text-xs text-zinc-400 transition hover:text-emerald-400"
-          >
-            Plan economics →
-          </Link>
-        }
-      >
-        {byPlan.length === 0 ? (
-          <EmptyState message="No revenue-bearing subscriptions." />
-        ) : (
-          <>
-            <HorizontalBarChart
-              data={byPlan.map((plan) => ({
-                label: plan.plan,
-                value: Number(plan.mrrMinor / 100n),
-              }))}
-              formatValue={(v) => `KES ${v.toLocaleString("en-KE")}`}
-              labelWidth={170}
-            />
-            <Reading>{readRevenueConcentration(plans)}</Reading>
-          </>
-        )}
-      </Card>
-        </>
-        );
-      })}
-
-
-      {/* ----------------------------------------------------------------
-          PEOPLE
-          ---------------------------------------------------------------- */}
       {panelOf([dataSrc] as const, "People", (data) => {
         const book = subscriberSeries(data.subscriptions, 6, now);
         const states = stateMix(data.subscriptions);
         const growth = growthSeries(data.subscriptions, 6, now);
         const plans = planMix(data.subscriptions);
-        const totalMrr = plans.reduce((s, p) => s + p.mrrMinor, 0n);
+        const totalSubs = plans.reduce((s, p) => s + p.subscribers, 0);
         const stateSegments = [
           { label: "Paying", value: states.active, className: "bg-emerald-500" },
           { label: "On trial", value: states.trial, className: "bg-zinc-400" },
@@ -750,11 +463,11 @@ export default async function DashboardPage({
                 tiles={plans.map((plan) => ({
                   label: plan.plan,
                   value: plan.subscribers,
-                  detail: `${formatMoneyShort(plan.mrrMinor)} a month`,
+                  detail: `${plan.subscribers} subscriber${plan.subscribers === 1 ? "" : "s"}`,
                   share:
-                    totalMrr === 0n
+                    totalSubs === 0
                       ? 0
-                      : Number((plan.mrrMinor * 100n) / totalMrr),
+                      : Number((plan.subscribers * 100) / totalSubs),
                   className: "bg-emerald-500",
                 }))}
               />
@@ -767,10 +480,6 @@ export default async function DashboardPage({
         );
       })}
 
-
-      {/* ----------------------------------------------------------------
-          NETWORK AND USAGE
-          ---------------------------------------------------------------- */}
       {panelOf([dataSrc] as const, "Network and usage", (data) => {
         const usage = capUsageDistribution(data.usage);
         const access = accessMix(data.subscriptions);
@@ -878,10 +587,6 @@ export default async function DashboardPage({
         );
       })}
 
-
-      {/* ----------------------------------------------------------------
-          HOTSPOT
-          ---------------------------------------------------------------- */}
       {panelOf([dataSrc] as const, "Hotspot", (data) => {
         const vouchers = voucherSummary(data.vouchers, now);
 
@@ -912,82 +617,34 @@ export default async function DashboardPage({
                   label="On the shelf"
                   value={vouchers.onShelfCount}
                   size="md"
-                  hint={formatMoneyShort(vouchers.onShelfValue)}
                 />
                 <Figure
                   label="Redeemed"
                   value={vouchers.redeemedCount}
                   size="md"
                   tone="good"
-                  hint={formatMoneyShort(vouchers.redeemedValue)}
                 />
                 <Figure
                   label="Expired"
                   value={vouchers.expiredCount}
                   size="md"
                   tone={vouchers.expiredCount > 0 ? "warn" : "neutral"}
-                  hint={formatMoneyShort(vouchers.expiredValue)}
                 />
                 <Figure
                   label="Disabled"
                   value={vouchers.disabledCount}
                   size="md"
-                  hint={formatMoneyShort(vouchers.disabledValue)}
                 />
               </div>
               <Reading>{readVouchers(vouchers)}</Reading>
             </>
           )}
         </Card>
-
-        <Card
-          title="Hotspot revenue"
-          description="Redemptions, day by day"
-          action={
-            <Link
-              href="/dashboard/hotspot"
-              className="text-xs text-zinc-400 transition hover:text-emerald-400"
-            >
-              Portal →
-            </Link>
-          }
-        >
-          <DayColumns
-            days={vouchers.byDay.map((day) => ({
-              day: day.day,
-              label: day.day.slice(8),
-              count: day.count,
-            }))}
-          />
-          <div className="mt-4 grid grid-cols-2 gap-4 border-t border-zinc-800 pt-4">
-            <Figure
-              label="Last 7 days"
-              value={formatMoneyShort(vouchers.soldLast7Value)}
-              size="sm"
-              hint={`${vouchers.soldLast7Count} redemption${
-                vouchers.soldLast7Count === 1 ? "" : "s"
-              }`}
-            />
-            <Figure
-              label="Last 30 days"
-              value={formatMoneyShort(vouchers.soldLast30Value)}
-              size="sm"
-              hint={`${vouchers.soldLast30Count} redemption${
-                vouchers.soldLast30Count === 1 ? "" : "s"
-              }`}
-            />
-          </div>
-          <Reading>{readHotspotRevenue(vouchers)}</Reading>
-        </Card>
       </div>
         </>
         );
       })}
 
-
-      {/* ----------------------------------------------------------------
-          THE NETWORK, AND THE REST OF THE CONSOLE
-          ---------------------------------------------------------------- */}
       <div className="grid gap-4 lg:grid-cols-3">
         {panelOf(
           [networkSrc, provisioningSrc] as const,
@@ -1056,9 +713,6 @@ export default async function DashboardPage({
           ),
         )}
 
-        {/* There used to be a second, five-step "Getting started" card
-            here that disagreed with the setup page. The floating guide and
-            /dashboard/setup own that job now. */}
         {panelOf(
           [dataSrc, countsSrc, networkSrc] as const,
           "Trials and tickets",
@@ -1093,8 +747,6 @@ export default async function DashboardPage({
         )}
       </div>
 
-
-      {/* The screens that answer a question this page can only summarise. */}
       <SectionLabel>Go deeper</SectionLabel>
       <div className="mb-8 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
         {DEEPER_LINKS.map((link) => (
@@ -1116,12 +768,6 @@ export default async function DashboardPage({
   );
 }
 
-/**
- * One count in the operations row.
- *
- * It is a link because every one of these numbers has a screen that can
- * change it, and a number an operator cannot act on is decoration.
- */
 function OpsCell({
   href,
   label,

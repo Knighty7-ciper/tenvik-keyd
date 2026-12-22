@@ -7,6 +7,25 @@
 --
 -- This does not suspend or alter ISP customer subscriptions or network access.
 
+-- The 0039 constraint predates the 'trialing' status. Widen it before
+-- inserting trialing rows, so this migration does not depend on 0064.
+ALTER TABLE platform_subscriptions
+  DROP CONSTRAINT IF EXISTS platform_subscriptions_status;
+
+ALTER TABLE platform_subscriptions
+  ADD CONSTRAINT platform_subscriptions_status
+  CHECK (
+    status IN (
+      'pending',
+      'trialing',
+      'active',
+      'past_due',
+      'grace',
+      'canceled',
+      'expired'
+    )
+  );
+
 INSERT INTO platform_subscriptions (
   id,
   tenant_id,

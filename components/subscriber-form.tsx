@@ -64,12 +64,6 @@ const CONNECTION_TYPES = [
   { value: "hotspot", label: "Hotspot" },
 ];
 
-/**
- * A titled group of fields.
- *
- * A panel, not a floating card: it sits on the page with a hairline around
- * it, the way the rest of the console sits on the page.
- */
 function Section({
   title,
   children,
@@ -85,13 +79,6 @@ function Section({
   );
 }
 
-/**
- * A checkbox and its label.
- *
- * The box is a field like any other — the same hairline, the same dark
- * ground — and the tick is the accent green. The label is body text; the
- * line under it is the quiet one.
- */
 function CheckboxRow({
   name,
   checked,
@@ -107,7 +94,6 @@ function CheckboxRow({
   onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   title: string;
   description?: string;
-  /** Indents the row under the control it belongs to. */
   indent?: boolean;
 }) {
   return (
@@ -167,9 +153,6 @@ export function SubscriberForm({
   >({ kind: "idle" });
 
   const [nasDeviceId, setNasDeviceId] = useState("");
-  // The trial is on by default, and the auto-convert is a child of it: it
-  // is an instruction about what happens WHEN a trial ends, so it stays
-  // dead until there is a trial for it to apply to.
   const [trial, setTrial] = useState(true);
   const [trialAutoConvert, setTrialAutoConvert] = useState(false);
   const [isStaff, setIsStaff] = useState(false);
@@ -388,16 +371,18 @@ export function SubscriberForm({
           <Input
             label="PPPoE username"
             name="radiusUsername"
-            placeholder="leave blank to derive it from the account number"
-            hint="The name they dial in with. Blank uses the account number"
+            required
+            placeholder="the username they dial in with"
+            hint="Set by you. At least three letters or digits."
             className="font-mono"
           />
           <Input
             label="PPPoE password"
             name="radiusPassword"
             type="password"
-            placeholder="leave blank to generate one"
-            hint="Generated if you leave it blank. At least 8 characters if you set one."
+            required
+            placeholder="at least 8 characters"
+            hint="Set by you. At least 8 characters."
             className="font-mono"
           />
           <Input

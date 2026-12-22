@@ -9,8 +9,6 @@ import { MixStrip } from "@/components/charts";
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
 
-// Theme variables rather than fixed hex, so the chart follows the console's
-// palette on both surfaces instead of pinning one theme's values.
 const STATE_COLOURS: Record<string, string> = {
   applied: "rgb(var(--c-emerald-400))",
   pending: "rgb(var(--c-amber-500))",
@@ -18,13 +16,6 @@ const STATE_COLOURS: Record<string, string> = {
   drifted: "rgb(var(--c-zinc-500))",
 };
 
-/**
- * Provisioning health.
- *
- * A subscriber whose setup failed cannot connect, and they will phone about
- * it. Before this screen existed, the platform could not tell that apart
- * from a subscriber whose password was simply not accepted.
- */
 export async function ProvisioningPanel() {
   const session = await requireStaff("/dashboard/provisioning");
   const loaded = await loadTogether([
@@ -54,7 +45,7 @@ export async function ProvisioningPanel() {
         className="mb-4"
         stats={[
                 { label: "Working", value: applied, hint: "Set up on the network", tone: applied > 0 ? "good" : "neutral" },
-                { label: "Failed", value: failed, hint: "A subscriber cannot connect", tone: failed > 0 ? "bad" : "good" },
+                { label: "Offline", value: failed, hint: "A subscriber cannot connect", tone: failed > 0 ? "bad" : "good" },
                 { label: "Waiting", value: pending, hint: "Not yet pushed to the router", tone: pending > 0 ? "warn" : "good" },
                 { label: "Out of step", value: drifted, hint: "The router and the platform disagree", tone: drifted > 0 ? "warn" : "good" },
         ]}

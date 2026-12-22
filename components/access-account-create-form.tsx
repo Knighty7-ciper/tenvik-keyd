@@ -112,11 +112,8 @@ export function AccessAccountCreateForm({
           onChange={(event) => {
             const id = event.target.value;
             setSubscriptionId(id);
-            // The username follows the subscriber until the operator types
-            // one of their own: it is the account number, lower-cased, and
-            // that is what the platform would have made for them.
-            const subscriber = subscribers.find((sub) => sub.id === id);
-            if (subscriber) setUsername(subscriber.username);
+            // The operator sets the username and the password themselves.
+            // The platform does not derive either one.
           }}
           options={[
             { value: "", label: "Choose a subscriber…" },
@@ -140,7 +137,7 @@ export function AccessAccountCreateForm({
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           placeholder="acc0001"
-          hint="What the subscriber types to connect."
+          hint="What the subscriber types to connect. Set by you."
         />
 
         <div className="flex items-start gap-2">
@@ -151,8 +148,8 @@ export function AccessAccountCreateForm({
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="leave blank for one to be made"
-              hint="Eight characters or more. Blank makes one."
+              placeholder="At least 8 characters"
+              hint="Eight characters or more. Required."
             />
           </div>
           <button
@@ -201,7 +198,7 @@ export function AccessAccountCreateForm({
         </Button>
         <span className="text-[11px] text-zinc-500">
           {subscriptionId
-            ? "The password is shown once, after it is made."
+            ? "The password is shown once, after it is set."
             : "Choose a subscriber first."}
         </span>
       </div>
