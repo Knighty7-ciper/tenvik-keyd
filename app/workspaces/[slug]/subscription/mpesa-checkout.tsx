@@ -91,7 +91,7 @@ export function PlatformMpesaCheckout({
   const waiting = payment && ["initiated", "pending", "unknown"].includes(payment.status);
 
   return (
-    <div className="rounded-2xl border border-site-hair bg-site-panel/60 p-5 md:p-6">
+    <section className="border-t border-site-hair pt-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-site-accent">Payment method</p>
@@ -155,6 +155,6 @@ export function PlatformMpesaCheckout({
       ) : null}
 
       {error ? <p role="alert" className="mt-3 text-[12px] leading-5 text-rose-400">{error}</p> : null}
-    </div>
+    </section>
   );
 }
