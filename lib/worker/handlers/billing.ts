@@ -1812,8 +1812,28 @@ async function handleQueueExpiryWarnings(ctx: JobContext): Promise<JobResult> {
   let queued = 0;
   let skipped = 0;
 
+  const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
   for (const sub of subscriptions) {
     if (!sub.customer.phone) {
+      skipped += 1;
+      continue;
+    }
+
+    // Dedup: skip if a notification of this kind was already queued for
+    // this customer within the last 24 hours.
+    const recentExpiry = await withTenant(ctx.tenantId, (tx) =>
+      tx.notification.findFirst({
+        where: {
+          tenantId: ctx.tenantId,
+          kind: "expiry_warning",
+          recipient: sub.customer.phone as string,
+          createdAt: { gt: twentyFourHoursAgo },
+        },
+        select: { id: true },
+      }),
+    );
+    if (recentExpiry) {
       skipped += 1;
       continue;
     }
@@ -1938,8 +1958,28 @@ async function handleQueueDunning(ctx: JobContext): Promise<JobResult> {
   let queued = 0;
   let skipped = 0;
 
+  const twentyFourHoursAgoDunning = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
   for (const inv of invoices) {
     if (!inv.customer.phone) {
+      skipped += 1;
+      continue;
+    }
+
+    // Dedup: skip if a dunning notification was already queued for this
+    // customer within the last 24 hours.
+    const recentDunning = await withTenant(ctx.tenantId, (tx) =>
+      tx.notification.findFirst({
+        where: {
+          tenantId: ctx.tenantId,
+          kind: "dunning",
+          recipient: inv.customer.phone as string,
+          createdAt: { gt: twentyFourHoursAgoDunning },
+        },
+        select: { id: true },
+      }),
+    );
+    if (recentDunning) {
       skipped += 1;
       continue;
     }
