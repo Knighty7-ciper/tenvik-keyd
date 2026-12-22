@@ -7,6 +7,7 @@ import { EmailForm } from "./email-form";
 import { SessionList } from "./session-list";
 import { LeaveOrganisation } from "./leave-organisation";
 import { DeleteAccountForm } from "./delete-form";
+import { SectionLabel } from "@/components/analytics-panels";
 
 export const dynamic = "force-dynamic";
 
@@ -69,111 +70,85 @@ export default async function AccountPage({
   return (
     <div className="mx-auto max-w-3xl">
       <p className="text-[12px] text-zinc-500">Account</p>
-      <h1 className="mt-1.5 text-[28px] font-semibold tracking-[-0.015em] text-zinc-50">
+      <h1 className="mt-1.5 bg-gradient-to-br from-zinc-50 to-zinc-400 bg-clip-text text-[28px] font-semibold tracking-[-0.015em] text-transparent">
         Your account.
       </h1>
       <p className="mt-1.5 text-[13px] text-zinc-500">
         One account, and every workspace you operate.
       </p>
 
-      <section className="mt-8 rounded-panel border border-zinc-800 bg-zinc-900">
-        <div className="border-b border-zinc-800 px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-zinc-50">Details</h2>
+      <SectionLabel>Details</SectionLabel>
+      <dl className="grid gap-x-6 gap-y-3 text-[13px] sm:grid-cols-3">
+        <div>
+          <dt className="text-zinc-500">Name</dt>
+          <dd className="mt-0.5 text-zinc-100">{identity?.fullName}</dd>
         </div>
-        <dl className="grid gap-x-6 gap-y-3 px-5 py-4 text-[13px] sm:grid-cols-3">
-          <div>
-            <dt className="text-zinc-500">Name</dt>
-            <dd className="mt-0.5 text-zinc-100">{identity?.fullName}</dd>
-          </div>
-          <div>
-            <dt className="text-zinc-500">Email</dt>
-            <dd className="mt-0.5 text-zinc-100">
-              {identity?.email}
-              {identity?.emailVerifiedAt ? null : (
-                <span className="ml-2 text-[11.5px] text-amber-400">
-                  not verified
-                </span>
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-zinc-500">Phone</dt>
-            <dd className="mt-0.5 text-zinc-100">{identity?.phone ?? "—"}</dd>
-          </div>
-        </dl>
-      </section>
+        <div>
+          <dt className="text-zinc-500">Email</dt>
+          <dd className="mt-0.5 text-zinc-100">
+            {identity?.email}
+            {identity?.emailVerifiedAt ? null : (
+              <span className="ml-2 text-[11.5px] text-amber-400">
+                not verified
+              </span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-zinc-500">Phone</dt>
+          <dd className="mt-0.5 text-zinc-100">
+            {identity?.phone ?? "—"}
+          </dd>
+        </div>
+      </dl>
 
-      <section className="mt-6 rounded-panel border border-zinc-800 bg-zinc-900">
-        <div className="border-b border-zinc-800 px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-zinc-50">
-            Email address
-          </h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-            We send separate verification links to your current and new email
-            addresses. Both mailboxes must confirm before the sign-in email changes.
-          </p>
-        </div>
-        <div className="p-5">
-          <EmailForm currentEmail={identity?.email ?? ""} />
-        </div>
-      </section>
+      <SectionLabel>Email address</SectionLabel>
+      <p className="mb-3 text-[13px] leading-relaxed text-zinc-500">
+        We send separate verification links to your current and new email
+        addresses. Both mailboxes must confirm before the sign-in email changes.
+      </p>
+      <EmailForm currentEmail={identity?.email ?? ""} />
 
-      <section className="mt-6 rounded-panel border border-zinc-800 bg-zinc-900">
-        <div className="border-b border-zinc-800 px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-zinc-50">
-            Signed-in devices
-          </h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-            Every session is a row in the database, so it can be killed
-            here, now.
-          </p>
-        </div>
-        <div className="p-5">
-          <SessionList
-            sessions={sessions.map((row) => ({
-              id: row.id,
-              tenantId: row.tenantId,
-              userAgent: row.userAgent,
-              ipAddress: row.ipAddress,
-              createdAt: row.createdAt.toISOString(),
-              expiresAt: row.expiresAt.toISOString(),
-              current: row.id === session.sessionId,
-            }))}
-          />
-        </div>
-      </section>
+      <SectionLabel>Signed-in devices</SectionLabel>
+      <p className="mb-3 text-[13px] leading-relaxed text-zinc-500">
+        Every session is a row in the database, so it can be killed here, now.
+      </p>
+      <SessionList
+        sessions={sessions.map((row) => ({
+          id: row.id,
+          tenantId: row.tenantId,
+          userAgent: row.userAgent,
+          ipAddress: row.ipAddress,
+          createdAt: row.createdAt.toISOString(),
+          expiresAt: row.expiresAt.toISOString(),
+          current: row.id === session.sessionId,
+        }))}
+      />
 
-      <section className="mt-6 rounded-panel border border-zinc-800 bg-zinc-900">
-        <div className="border-b border-zinc-800 px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-zinc-50">
-            Your workspaces
-          </h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-            Leaving a workspace removes your access to it. Your other
-            workspaces are unaffected.
-          </p>
-        </div>
-        <div className="p-5">
-          {organisations.length === 0 ? (
-            <p className="text-[13px] text-zinc-500">
-              You are not in a workspace.{" "}
-              <Link href="/workspaces" className="text-emerald-400 hover:underline">
-                Create one
-              </Link>
-              .
-            </p>
-          ) : (
-            <LeaveOrganisation
-              organisations={organisations.map((organisation) => ({
-                tenantId: organisation.tenantId,
-                name: organisation.name,
-                role: organisation.role,
-              }))}
-            />
-          )}
-        </div>
-      </section>
+      <SectionLabel>Your workspaces</SectionLabel>
+      <p className="mb-3 text-[13px] leading-relaxed text-zinc-500">
+        Leaving a workspace removes your access to it. Your other workspaces
+        are unaffected.
+      </p>
+      {organisations.length === 0 ? (
+        <p className="text-[13px] text-zinc-500">
+          You are not in a workspace.{" "}
+          <Link href="/workspaces" className="text-emerald-400 hover:underline">
+            Create one
+          </Link>
+          .
+        </p>
+      ) : (
+        <LeaveOrganisation
+          organisations={organisations.map((organisation) => ({
+            tenantId: organisation.tenantId,
+            name: organisation.name,
+            role: organisation.role,
+          }))}
+        />
+      )}
 
+      <SectionLabel>Delete account</SectionLabel>
       <DeleteAccountForm
         currentEmail={identity?.email ?? ""}
         confirmMode={params.delete === "confirm"}
