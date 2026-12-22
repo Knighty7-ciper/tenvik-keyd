@@ -6,14 +6,15 @@ import { withTenant } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await apiPermission("manageNetwork");
   if (!auth.ok) return json({ error: auth.error }, { status: auth.status });
   const { session } = auth;
+  const { id } = await params;
 
   const device = await withTenant(session.tenantId, (tx) =>
     tx.nasDevice.findFirst({
-      where: { id: params.id, tenantId: session.tenantId },
+      where: { id, tenantId: session.tenantId },
       select: { id: true, name: true },
     }),
   );
@@ -23,16 +24,16 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   }
 
   await withTenant(session.tenantId, (tx) =>
-    tx.nasDevice.delete({ where: { id: params.id } }),
+    tx.nasDevice.delete({ where: { id } }),
   );
 
   await audit(
     auditContext(session, request),
     "router.deleted",
     "nas_device",
-    params.id,
+    id,
     { before: { name: device.name } },
   );
 
-  return json({ ok: true, id: params.id });
+  return json({ ok: true, id });
 }
