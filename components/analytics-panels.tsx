@@ -1,36 +1,3 @@
-/**
- * The dashboard's analytics panels.
- *
- * WHY THIS FILE EXISTS
- *
- * The chart kit (components/charts.tsx) draws four shapes and the UI kit
- * (components/ui.tsx) draws the panels around them. Both are being reworked
- * at the same time as this page, so the shapes this page needs and the kit
- * does not have — a filled trend, a diverging bar, a distribution with
- * bands, a set of proportion tiles — live here rather than in the kit.
- *
- * The kit's rules are the rules here too:
- *
- *   * every chart has a value axis, in the same units as the figure
- *   * the axis is sized to its longest label
- *   * a category's name is never truncated
- *   * the figure is written on the chart whenever there is room for it
- *
- * COLOUR
- *
- * Every colour here is a token class — zinc, emerald, amber, rose — and
- * never a hex value. The console's palette is re-mapped underneath this
- * code: the same class names carry the light theme and the dark theme, and
- * a hardcoded colour is the one thing that does not follow the theme
- * through.
- *
- * TYPE
- *
- * Words are set in the sans face, at a size that can be read without
- * straining. Figures, identifiers and dates are set in the mono face,
- * because a column of numbers has to line up and a row of words does not.
- */
-
 import {
   axisColumnWidth,
   axisTicks,
@@ -144,7 +111,7 @@ export function Figure({
  */
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="mb-3 mt-8 border-t border-zinc-800 pt-4 text-base font-semibold tracking-tight text-zinc-200 first:mt-0 first:border-0 first:pt-0">
+    <h2 className="mb-3 mt-6 border-t border-zinc-800 pt-4 text-base font-semibold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-zinc-200 first:mt-0 first:border-0 first:pt-0">
       {children}
     </h2>
   );
@@ -320,7 +287,7 @@ export function TrendChart({
                       role="img"
                       aria-label={pointLabel + ", " + s.label + ": " + formatValue(v)}
                       title={pointLabel + " — " + s.label + ": " + formatValue(v)}
-                      className={`group absolute z-10 rounded-full ring-2 ring-zinc-900 outline-none transition-transform duration-150 hover:scale-150 focus-visible:scale-150 focus-visible:ring-2 focus-visible:ring-emerald-300 motion-reduce:transition-none ${s.dot}`}
+                      className={`group absolute z-10 rounded-full ring-2 ring-zinc-900 outline-none transition-transform duration-150 hover:scale-150 focus-visible:scale-150 focus-visible:ring-2 focus-visible:ring-emerald-400/80 motion-reduce:transition-none ${s.dot}`}
                       style={{
                         left: `${xFor(i)}%`,
                         top: yFor(v),
@@ -716,7 +683,6 @@ export function GroupedColumns({
 }: {
   columns: GroupedColumn[];
   legend?: ChartLegendEntry[];
-  height?: number;
   formatValue?: (v: number) => string;
 }) {
   if (columns.length === 0) {
@@ -865,79 +831,11 @@ export function DayColumns({
         {days.map((day, i) => (
           <div
             key={day.day}
-            className="min-w-0 flex-1 truncate text-center text-[10.5px] text-zinc-500"
+            className="min-w-0 flex-1 truncate text-center text-[10px] text-zinc-500"
           >
             {i % labelEvery === 0 ? day.label : ""}
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// The cash meter
-// ---------------------------------------------------------------------------
-
-/**
- * The money that has landed against the money that has not.
- *
- * ONE BAR, TWO PARTS.
- *
- * The operator's question is a ratio — how much of what we billed has
- * arrived — and a ratio is one length split in two. The parts are the
- * brand colour and the attention colour, so the eye finds the outstanding
- * money without being told to.
- */
-export function CashMeter({
-  collected,
-  outstanding,
-  labels,
-}: {
-  collected: number;
-  outstanding: number;
-  labels: [string, string];
-}) {
-  const total = collected + outstanding;
-
-  if (total === 0) {
-    return (
-      <div className="flex min-h-28 items-center justify-center px-3 text-center text-[13px] leading-relaxed text-zinc-500">
-        Nothing has been billed yet.
-      </div>
-    );
-  }
-
-  const collectedShare = (collected / total) * 100;
-
-  return (
-    <div className="w-full">
-      <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-zinc-800/60">
-        <div
-          className="h-full bg-emerald-500"
-          style={{ width: `${collectedShare}%` }}
-        />
-        <div
-          className="h-full bg-amber-500"
-          style={{ width: `${100 - collectedShare}%` }}
-        />
-      </div>
-
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1">
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-sm bg-emerald-500" />
-          <span className="text-[12.5px] text-zinc-500">{labels[0]}</span>
-          <span className="metric-number text-ui-sm text-zinc-200">
-            {collected.toLocaleString("en-KE")}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-sm bg-amber-500" />
-          <span className="text-[12.5px] text-zinc-500">{labels[1]}</span>
-          <span className="metric-number text-ui-sm text-zinc-200">
-            {outstanding.toLocaleString("en-KE")}
-          </span>
-        </div>
       </div>
     </div>
   );

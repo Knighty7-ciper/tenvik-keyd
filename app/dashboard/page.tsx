@@ -175,6 +175,12 @@ export default async function DashboardPage({
   const session = await requireStaff("/dashboard");
   const now = new Date();
 
+  // One read of the operator's book, and every panel is computed from it.
+  //
+  // The panels cannot disagree with each other, because they are all
+  // looking at the same rows from the same moment in time.
+  // Each source loads on its own, and each panel draws only from sources
+  // that answered. A failure costs one panel, not the page.
   const [
     dataSrc,
     countsSrc,
@@ -227,6 +233,11 @@ export default async function DashboardPage({
 
       <QuickActions />
 
+      {/* OPERATIONS.
+          Money is the first question a dashboard answers. The second is
+          whether the network is up, and it used to be five screens down
+          under the charts. Four counts, one row, each one a link to the
+          screen that can fix it. */}
       {panelOf(
         [networkSrc, provisioningSrc, countsSrc, dataSrc] as const,
         "Operations",
@@ -242,7 +253,7 @@ export default async function DashboardPage({
             provisioning.find((entry) => entry.state === "failed")?.itemCount ?? 0;
 
           return (
-      <section className="mb-8 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="mb-6 grid gap-x-4 gap-y-4 rounded-2xl bg-gradient-to-br from-emerald-500/[0.06] via-transparent to-amber-500/[0.04] p-4 sm:grid-cols-2 lg:grid-cols-4">
           <OpsCell
             href="/dashboard/network"
             label="Routers"
@@ -287,7 +298,9 @@ export default async function DashboardPage({
         },
       )}
 
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-5">
+      {/* Billing is not shown here. Money belongs on the billing screen,
+          not on a dashboard that many staff can open. */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/20 bg-gradient-to-r from-emerald-500/[0.08] to-transparent px-4 py-4">
         <div>
           <div className="text-ui-xs font-medium text-emerald-500">Billing</div>
           <p className="mt-1 text-ui-sm text-zinc-400">
@@ -302,6 +315,14 @@ export default async function DashboardPage({
         </Link>
       </div>
 
+      {/* ----------------------------------------------------------------
+          SOLD, AND WHO IS ASKING
+
+          Three cards, one per product, each repeating the same four time
+          windows: three panels for four numbers. It is one table now —
+          windows down the side, products across — with the sign-in
+          leaderboard beside it instead of on a row of its own.
+          ---------------------------------------------------------------- */}
       {panelOf(
         [factsSrc, salesSrc] as const,
         "Sold, and who is asking",
@@ -309,7 +330,7 @@ export default async function DashboardPage({
         <>
       <SectionLabel>Sold</SectionLabel>
 
-      <div className="mb-8 grid gap-4 lg:grid-cols-3">
+      <div className="mb-6 grid gap-4 lg:grid-cols-3">
         <Card
           title="By window"
           description="Registrations, package sales and prepaid vouchers"
@@ -381,6 +402,10 @@ export default async function DashboardPage({
         ),
       )}
 
+
+      {/* ----------------------------------------------------------------
+          PEOPLE
+          ---------------------------------------------------------------- */}
       {panelOf([dataSrc] as const, "People", (data) => {
         const book = subscriberSeries(data.subscriptions, 6, now);
         const states = stateMix(data.subscriptions);
@@ -438,7 +463,7 @@ export default async function DashboardPage({
         </Card>
       </div>
 
-      <div className="mb-8 grid gap-4 lg:grid-cols-3">
+      <div className="mb-6 grid gap-4 lg:grid-cols-3">
         <Card
           title="Added against churned"
           description="Who joined, and who left"
@@ -480,6 +505,10 @@ export default async function DashboardPage({
         );
       })}
 
+
+      {/* ----------------------------------------------------------------
+          NETWORK AND USAGE
+          ---------------------------------------------------------------- */}
       {panelOf([dataSrc] as const, "Network and usage", (data) => {
         const usage = capUsageDistribution(data.usage);
         const access = accessMix(data.subscriptions);
@@ -547,7 +576,7 @@ export default async function DashboardPage({
       <Card
         title="How subscribers connect"
         description="How they get on the network, and what they are plugged into"
-        className="mb-8"
+        className="mb-6"
       >
         <div className="grid gap-6 sm:grid-cols-2">
           <div>
@@ -587,6 +616,10 @@ export default async function DashboardPage({
         );
       })}
 
+
+      {/* ----------------------------------------------------------------
+          HOTSPOT
+          ---------------------------------------------------------------- */}
       {panelOf([dataSrc] as const, "Hotspot", (data) => {
         const vouchers = voucherSummary(data.vouchers, now);
 
@@ -594,7 +627,7 @@ export default async function DashboardPage({
         <>
       <SectionLabel>Hotspot</SectionLabel>
 
-      <div className="mb-8 grid gap-4 lg:grid-cols-3">
+      <div className="mb-6 grid gap-4 lg:grid-cols-3">
         <Card
           title="Voucher shelf"
           description="Codes made, sold and expired"
@@ -645,6 +678,10 @@ export default async function DashboardPage({
         );
       })}
 
+
+      {/* ----------------------------------------------------------------
+          THE NETWORK, AND THE REST OF THE CONSOLE
+          ---------------------------------------------------------------- */}
       <div className="grid gap-4 lg:grid-cols-3">
         {panelOf(
           [networkSrc, provisioningSrc] as const,
@@ -713,6 +750,9 @@ export default async function DashboardPage({
           ),
         )}
 
+        {/* There used to be a second, five-step "Getting started" card
+            here that disagreed with the setup page. The floating guide and
+            /dashboard/setup own that job now. */}
         {panelOf(
           [dataSrc, countsSrc, networkSrc] as const,
           "Trials and tickets",
@@ -747,13 +787,15 @@ export default async function DashboardPage({
         )}
       </div>
 
+
+      {/* The screens that answer a question this page can only summarise. */}
       <SectionLabel>Go deeper</SectionLabel>
-      <div className="mb-8 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
         {DEEPER_LINKS.map((link) => (
           <Link
             key={link.href}
             href={link.href}
-            className="group border-t border-zinc-800 py-3 transition-colors hover:border-emerald-500/50"
+            className="group border-t border-zinc-800 py-3 transition-colors hover:border-emerald-500/50 hover:bg-gradient-to-r hover:from-emerald-500/[0.06] hover:to-transparent"
           >
             <div className="text-ui-sm font-medium text-zinc-200">
               {link.title}
@@ -768,6 +810,12 @@ export default async function DashboardPage({
   );
 }
 
+/**
+ * One count in the operations row.
+ *
+ * It is a link because every one of these numbers has a screen that can
+ * change it, and a number an operator cannot act on is decoration.
+ */
 function OpsCell({
   href,
   label,
