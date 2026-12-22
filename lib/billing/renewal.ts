@@ -148,6 +148,12 @@ export async function renewSubscription(
     actorStaffId?: string;
     /** Whether to issue the invoice now or only move the period. */
     issueInvoice?: boolean;
+    /**
+     * Allow renewal even when the current period has not ended. Used for
+     * payment-triggered renewals where the customer pays early and the
+     * unused days are credited against the new period.
+     */
+    allowEarly?: boolean;
   } = { reason: "operator" },
 ): Promise<RenewalResult> {
   const issueInvoice = options.issueInvoice !== false;
@@ -208,20 +214,40 @@ export async function renewSubscription(
 
     const renewalPlan = renewalPlanTerms(subscription.plan, pendingPlan);
 
+    const allowEarly = options.allowEarly === true;
+
     // The next period, on the subscription's own anchor. The anchor is
     // the day it started, so the periods keep lining up with the
     // calendar rather than drifting by a day each time somebody renews
     // early.
-    const next = nextRenewalPeriod({
-      accessType: subscription.accessType,
-      cycleAnchor: subscription.cycleAnchor,
-      now,
-      validityDays: renewalPlan.validityDays,
-    });
+    // For an early renewal, advance from the current period end so the
+    // new period starts when the old one finishes. For a normal renewal,
+    // advance from the cycle anchor as usual.
+    const next = allowEarly
+      ? subscription.accessType === "hotspot"
+        ? hotspotAccessPeriod(
+            new Date(subscription.currentPeriodEnd),
+            renewalPlan.validityDays,
+          )
+        : {
+            start: new Date(subscription.currentPeriodEnd),
+            end: new Date(
+              subscription.currentPeriodEnd.getTime() +
+                renewalPlan.validityDays * 24 * 60 * 60 * 1000,
+            ),
+          }
+      : nextRenewalPeriod({
+          accessType: subscription.accessType,
+          cycleAnchor: subscription.cycleAnchor,
+          now,
+          validityDays: renewalPlan.validityDays,
+        });
 
     // A subscription whose period has not ended yet is already current.
     // Renewing it now would be billing twice for the same period.
-    if (subscription.currentPeriodEnd.getTime() > now.getTime()) {
+    // An early renewal (payment-triggered) is exempt: the unused days
+    // are credited against the new period.
+    if (!allowEarly && subscription.currentPeriodEnd.getTime() > now.getTime()) {
       return { error: "already-current" as const };
     }
 

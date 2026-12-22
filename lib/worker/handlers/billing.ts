@@ -38,6 +38,7 @@ import {
   expireDueNonRenewingSubscriptions,
   isExpiryJobCurrent,
   renewDueSubscriptions,
+  renewSubscription,
 } from "@/lib/billing/renewal";
 import { expireTrials } from "@/lib/billing/trial-expiry";
 import {
@@ -890,11 +891,32 @@ export async function handleReleaseService(ctx: JobContext): Promise<JobResult> 
       attributes: attributes.length,
       routerId: metadataRouterId ?? subscription.radiusProvision?.nasDeviceId ?? null,
       detail: "",
+      wasActive: subscription.status === "active" && !subscription.isTrial,
     };
   });
 
   if (!outcome.released || !outcome.subscriptionId) {
     return { ok: true, detail: outcome.detail };
+  }
+
+  // A payment on an already-active subscription renews the period. The
+  // renewal advances currentPeriodEnd, issues an invoice and credits any
+  // unused days. It runs outside the transaction so the renewal's own
+  // transaction is not nested.
+  if (outcome.wasActive) {
+    try {
+      await renewSubscription(ctx.tenantId, outcome.subscriptionId, {
+        reason: "customer",
+        allowEarly: true,
+      });
+    } catch (err) {
+      // A renewal failure must not block service release: the payment was
+      // made and the subscriber should still be able to connect.
+      console.error(
+        `[release_service] renewal failed for ${outcome.subscriptionId}:`,
+        err,
+      );
+    }
   }
 
   const synced = await syncSubscriptionToRadius(
