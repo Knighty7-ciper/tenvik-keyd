@@ -125,6 +125,10 @@ export const RECURRING_JOBS: RecurringJob[] = [
     everySeconds: 3600,
   },
   {
+    kind: "queue_dunning",
+    everySeconds: 3600,
+  },
+  {
     // Refresh RADIUS/RouterOS counters first. A successful ingest queues the
     // fair-use enforcement job against those freshly written rollups.
     kind: INGEST_USAGE_JOB,

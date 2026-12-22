@@ -1916,4 +1916,76 @@ export async function handleExpireNonRenewingSubscriptions(
 
 registerJobHandler("renew_subscriptions", handleRenewSubscriptions);
 registerJobHandler("check_trial_expiry", handleCheckTrialExpiry);
+async function handleQueueDunning(ctx: JobContext): Promise<JobResult> {
+  const now = new Date();
+
+  // Find overdue invoices (open or overdue with dueAt in the past).
+  const invoices = await withTenant(ctx.tenantId, (tx) =>
+    tx.invoice.findMany({
+      where: {
+        tenantId: ctx.tenantId,
+        status: { in: ["open", "overdue"] },
+        dueAt: { lt: now },
+      },
+      include: {
+        customer: { select: { id: true, fullName: true, accountNumber: true, phone: true } },
+      },
+      orderBy: { dueAt: "asc" },
+      take: 500,
+    }),
+  );
+
+  let queued = 0;
+  let skipped = 0;
+
+  for (const inv of invoices) {
+    if (!inv.customer.phone) {
+      skipped += 1;
+      continue;
+    }
+
+    const amountOwed = inv.totalMinor - inv.amountPaidMinor;
+    if (amountOwed <= 0n) continue;
+
+    const daysOverdue = Math.max(
+      0,
+      Math.floor((now.getTime() - inv.dueAt.getTime()) / (24 * 60 * 60 * 1000)),
+    );
+
+    // Suspension date: 7 days after due date (grace period).
+    const suspendOn = new Date(inv.dueAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+    try {
+      await queueNotification({
+        tenantId: ctx.tenantId,
+        kind: "dunning",
+        channel: "sms",
+        recipient: inv.customer.phone,
+        context: {
+          kind: "dunning",
+          customerName: inv.customer.fullName,
+          accessNumber: inv.customer.accountNumber,
+          amountMinor: amountOwed,
+          invoiceNumber: inv.number,
+          dueOn: inv.dueAt,
+          daysOverdue,
+          suspendOn,
+        },
+      });
+      queued += 1;
+    } catch (err) {
+      console.error(
+        `[dunning] failed to queue for invoice ${inv.number}:`,
+        err,
+      );
+    }
+  }
+
+  return {
+    ok: true,
+    detail: `Queued ${queued} dunning SMS; ${skipped} skipped (no phone).`,
+  };
+}
+
 registerJobHandler("queue_expiry_warnings", handleQueueExpiryWarnings);
+registerJobHandler("queue_dunning", handleQueueDunning);
