@@ -1779,6 +1779,102 @@ async function handleCheckTrialExpiry(ctx: JobContext): Promise<JobResult> {
 }
 
 /**
+ * Queue expiry-warning SMS for subscriptions expiring within 3 days.
+ *
+ * Finds active subscriptions whose current period ends within the next
+ * three days and queues an expiry_warning notification for each customer
+ * that has a phone number. The invoice and amount due are pulled from the
+ * customer's open or overdue invoice, when one exists.
+ */
+async function handleQueueExpiryWarnings(ctx: JobContext): Promise<JobResult> {
+  const now = new Date();
+  const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+
+  const subscriptions = await withTenant(ctx.tenantId, (tx) =>
+    tx.subscription.findMany({
+      where: {
+        tenantId: ctx.tenantId,
+        isTrial: false,
+        status: { in: ["active", "grace"] },
+        currentPeriodEnd: {
+          gt: now,
+          lte: threeDaysFromNow,
+        },
+      },
+      include: {
+        customer: { select: { id: true, fullName: true, accountNumber: true, phone: true } },
+        plan: { select: { name: true } },
+      },
+      take: 500,
+    }),
+  );
+
+  let queued = 0;
+  let skipped = 0;
+
+  for (const sub of subscriptions) {
+    if (!sub.customer.phone) {
+      skipped += 1;
+      continue;
+    }
+
+    // Find the customer's open or overdue invoice for the amount due.
+    const invoice = await withTenant(ctx.tenantId, (tx) =>
+      tx.invoice.findFirst({
+        where: {
+          tenantId: ctx.tenantId,
+          customerId: sub.customer.id,
+          status: { in: ["open", "overdue"] },
+        },
+        orderBy: { dueAt: "asc" },
+        select: { number: true, totalMinor: true, amountPaidMinor: true, dueAt: true },
+      }),
+    );
+
+    const daysRemaining = Math.max(
+      0,
+      Math.ceil(
+        (sub.currentPeriodEnd.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
+      ),
+    );
+
+    try {
+      await queueNotification({
+        tenantId: ctx.tenantId,
+        kind: "expiry_warning",
+        channel: "sms",
+        recipient: sub.customer.phone,
+        context: {
+          kind: "expiry_warning",
+          customerName: sub.customer.fullName,
+          accessNumber: sub.customer.accountNumber,
+          expiresOn: sub.currentPeriodEnd,
+          daysRemaining,
+          ...(invoice
+            ? {
+                invoiceNumber: invoice.number,
+                amountMinor: invoice.totalMinor - invoice.amountPaidMinor,
+                dueOn: invoice.dueAt,
+              }
+            : {}),
+        },
+      });
+      queued += 1;
+    } catch (err) {
+      console.error(
+        `[expiry_warning] failed to queue for subscription ${sub.id}:`,
+        err,
+      );
+    }
+  }
+
+  return {
+    ok: true,
+    detail: `Queued ${queued} expiry-warning SMS; ${skipped} skipped (no phone).`,
+  };
+}
+
+/**
  * Read a number out of a job payload.
  *
  * The payload is JSON that came from a cron definition or an API call,
@@ -1820,3 +1916,4 @@ export async function handleExpireNonRenewingSubscriptions(
 
 registerJobHandler("renew_subscriptions", handleRenewSubscriptions);
 registerJobHandler("check_trial_expiry", handleCheckTrialExpiry);
+registerJobHandler("queue_expiry_warnings", handleQueueExpiryWarnings);
