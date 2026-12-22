@@ -708,7 +708,7 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/dashboard/system-users/new",
-    label: "Create System User",
+    label: "New System User",
     group: "System Config",
     access: "authenticated",
     roles: ["admin", "manager"],
