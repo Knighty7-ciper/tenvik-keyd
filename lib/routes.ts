@@ -449,6 +449,22 @@ export const ROUTES: RouteDef[] = [
     description: "Packages, pricing and RADIUS profiles",
   },
   {
+    path: "/dashboard/plans/new",
+    label: "New Plan",
+    group: "Plans",
+    access: "authenticated",
+    roles: ["admin", "manager"],
+    description: "Create a new service plan",
+  },
+  {
+    path: "/dashboard/plans/pricing",
+    label: "Plan Pricing",
+    group: "Plans",
+    access: "authenticated",
+    roles: ["admin", "manager"],
+    description: "Manage plan pricing across channels",
+  },
+  {
     path: "/dashboard/subscriptions",
     label: "Legacy subscriptions route",
     group: "Users",
