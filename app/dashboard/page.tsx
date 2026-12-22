@@ -309,7 +309,7 @@ export default async function DashboardPage({
         </div>
         <Link
           href="/dashboard/billing"
-          className="rounded-panel border border-zinc-700 bg-zinc-900 px-4 py-2 text-ui-sm font-medium text-zinc-100 transition hover:border-emerald-500/50 hover:text-emerald-400"
+          className="rounded-panel border border-emerald-500/30 bg-gradient-to-r from-emerald-500/20 to-transparent px-4 py-2 text-ui-sm font-medium text-zinc-100 transition hover:border-emerald-500/60 hover:text-emerald-300"
         >
           Open billing →
         </Link>
@@ -844,7 +844,7 @@ function OpsCell({
       className="border-t border-zinc-800 px-1 py-2.5 transition-colors hover:bg-white/[0.02]"
     >
       <span className="block text-ui-sm text-zinc-500">{label}</span>
-      <span className="metric-number mt-1 block text-metric-lg font-medium leading-none text-zinc-100">
+      <span className="metric-number mt-1 block bg-gradient-to-br from-zinc-100 to-zinc-400 bg-clip-text text-metric-lg font-medium leading-none text-transparent">
         {value}
       </span>
       <span className={`mt-1.5 block text-ui-xs ${toneClass}`}>{hint}</span>

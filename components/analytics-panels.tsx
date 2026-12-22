@@ -670,7 +670,7 @@ export interface ChartLegendEntry {
  * The distribution of data use is a count per band, and the bands have an
  * order: under the quarter of the cap is fine, over the cap is a phone
  * call. The colour says which band is which, so the reader finds the
- * important band without reading the labels.
+ * important band without reading a label.
  *
  * The same chart draws money: billed against collected is two columns for
  * each month, and the gap between them is the whole point of the panel.
@@ -683,6 +683,7 @@ export function GroupedColumns({
 }: {
   columns: GroupedColumn[];
   legend?: ChartLegendEntry[];
+  height?: number;
   formatValue?: (v: number) => string;
 }) {
   if (columns.length === 0) {
