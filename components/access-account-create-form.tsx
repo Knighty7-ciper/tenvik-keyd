@@ -137,7 +137,8 @@ export function AccessAccountCreateForm({
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           placeholder="acc0001"
-          hint="What the subscriber types to connect. Set by you."
+          required
+          hint="Set by you. At least three letters or digits. Required."
         />
 
         <div className="flex items-start gap-2">
@@ -157,7 +158,7 @@ export function AccessAccountCreateForm({
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
             onClick={() => setShowPassword((visible) => !visible)}
-            className="mt-7 rounded-panel border border-zinc-800 px-3 py-2 text-[11px] text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+            className="mt-7 rounded-panel border border-zinc-800 px-3 py-2 text-[11px] text-[11px] text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
           >
             {showPassword ? "Hide" : "Show"}
           </button>
@@ -194,7 +195,7 @@ export function AccessAccountCreateForm({
 
       <div className="flex flex-wrap items-center gap-3 border-t border-zinc-800/60 pt-3">
         <Button type="submit" disabled={busy || !subscriptionId}>
-          {busy ? "Creating…" : "Create the account"}
+          {busy ? "Creating…” : "Create the account"}
         </Button>
         <span className="text-[11px] text-zinc-500">
           {subscriptionId
@@ -249,7 +250,7 @@ export function AccessAccountCreateForm({
             </span>
           </div>
           {created.detail ? (
-            <p className="mt-1.5 text-[11px] text-amber-200/80">{created.detail}</p>
+            <p className="mt-1.5 text-[11px] text-amber-100 text-[11px] text-amber-200/80">{created.detail}</p>
           ) : null}
           {created.routers.length > 0 ? (
             <p className="mt-1 text-[11px] text-amber-200/70">

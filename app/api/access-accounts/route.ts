@@ -47,9 +47,9 @@ export async function POST(request: Request) {
     );
   }
 
-  // The password may be left blank, in which case the platform makes one.
-  // A password that was typed is checked, and a weak one is refused rather
-  // than quietly replaced: an operator who types a password and gets a
+  // The username and the password are set by the operator. The platform
+  // does not make either one. A weak password is refused rather than
+  // quietly replaced: an operator who types a password and gets a
   // different one hands the subscriber the wrong one.
   const usernameChecked = validateAccessUsername(username);
   if (!usernameChecked.ok) {
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
 
   const outcome = await createAccessAccount({
     tenantId: auth.session.tenantId,
-    actor: { session: auth.session, audit: auditContext(auth.session, request) },
+    actor: { session: auth.session, request },
     subscriptionId,
     username: usernameChecked.username,
     password,
