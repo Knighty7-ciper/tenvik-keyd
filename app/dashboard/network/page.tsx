@@ -7,8 +7,7 @@ import { PageHeader } from "@/components/ui";
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
 
-
-import { DeviceDiscoveryCard } from "@/components/device-discovery";
+import { DeviceDiscovery } from "@/components/device-discovery";
 
 import { CheckCircleIcon } from "@/components/icons";
 
@@ -17,11 +16,11 @@ export const dynamic = "force-dynamic";
 /**
  * The network.
  *
- * A place, three steps, and what has happened: site, router, connector.
- * The page shows where the operator is in that path and gives one control
- * that moves them forward. Everything else — the router console, the
- * connector card, the read-only checks — sits under it and stays quiet
- * until it is needed.
+ * A place, two steps, and the equipment: site, router. The page shows
+ * where the operator is in that path and gives one control that moves
+ * them forward. Everything below is a row on the page, not a box —
+ * a collector, a found device, an adopted router all read as lines in
+ * one list.
  */
 export default async function NetworkPage() {
   const session = await requireStaff("/dashboard/network");
@@ -49,13 +48,6 @@ export default async function NetworkPage() {
   }
 
   const [devices, sites] = loaded.value;
-
-  const tenant = await withTenant(session.tenantId, (tx) =>
-    tx.tenant.findUnique({
-      where: { id: session.tenantId },
-      select: { radiusServerIp: true },
-    }),
-  );
 
   const steps = [
     {
@@ -88,7 +80,7 @@ export default async function NetworkPage() {
             : "Your routers, what Tenvik can write into them, and the checks that prove it."
         }
         action={
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <Link
               href="/dashboard/sites/manage"
               className="text-xs font-medium text-emerald-400 hover:text-emerald-300"
@@ -105,54 +97,39 @@ export default async function NetworkPage() {
         }
       />
 
-      {/* Where you are. Three ticks, no prose. */}
-      <section className="mb-4 border-t border-zinc-800">
-        <div className="grid sm:grid-cols-3">
+      {/* Where you are. One row, two ticks, no boxes. */}
+      <section className="mb-6 border-t border-zinc-800 pt-4">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
           {steps.map((step, index) => (
-            <div
-              key={step.label}
-              className={`flex items-start gap-3 border-zinc-800 px-4 py-3.5 ${
-                index > 0 ? "border-t sm:border-l sm:border-t-0" : ""
-              }`}
-            >
+            <div key={step.label} className="flex items-baseline gap-2">
               <span
-                className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[11px] font-medium ${
+                className={`grid h-5 w-5 shrink-0 translate-y-0.5 place-items-center rounded-full border text-[10px] font-medium ${
                   step.done
                     ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
                     : "border-zinc-700 text-zinc-500"
                 }`}
               >
-                {step.done ? <CheckCircleIcon className="h-4 w-4" /> : index + 1}
+                {step.done ? <CheckCircleIcon className="h-3.5 w-3.5" /> : index + 1}
               </span>
-              <span className="min-w-0">
-                <span className="block text-[13px] font-medium text-zinc-100">
-                  {step.label}
-                </span>
-                <span className="mt-0.5 block truncate text-[11.5px] text-zinc-500">
-                  {step.detail}
-                </span>
+              <span className="text-[13px] font-medium text-zinc-100">
+                {step.label}
               </span>
+              <span className="text-[12px] text-zinc-500">{step.detail}</span>
             </div>
           ))}
-        </div>
-        <div className="flex items-center gap-3 border-t border-zinc-800 px-4 py-2">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-800">
-            <div
-              className="h-full rounded-full bg-emerald-500 transition-all"
-              style={{ width: `${(done / steps.length) * 100}%` }}
-            />
-          </div>
-          <span className="text-[11px] text-zinc-500">
-            {done} of {steps.length}
+          <span className="ml-auto text-[11.5px] text-zinc-500">
+            {done} of {steps.length} done
           </span>
+        </div>
+        <div className="mt-3 h-1 overflow-hidden rounded-full bg-zinc-800">
+          <div
+            className="h-full rounded-full bg-emerald-500 transition-all"
+            style={{ width: `${(done / steps.length) * 100}%` }}
+          />
         </div>
       </section>
 
-      <div className="mb-4">
-        <DeviceDiscoveryCard canManageNetwork={can(session.role, "manageNetwork")} />
-      </div>
-
-
+      <DeviceDiscovery canManageNetwork={can(session.role, "manageNetwork")} />
     </>
   );
 }
