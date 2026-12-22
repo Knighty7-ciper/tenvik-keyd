@@ -39,8 +39,8 @@ const Body = z.object({
   isStaff: z.boolean().optional(),
   startTrial: z.boolean().optional(),
   trialAutoConvert: z.boolean().optional(),
-  radiusUsername: z.string().trim().max(64).optional(),
-  radiusPassword: z.string().optional(),
+  radiusUsername: z.string().trim().min(3).max(64),
+  radiusPassword: z.string().min(8),
   siteId: z.string().uuid().optional(),
   connectionType: z
     .enum(["fiber", "wireless", "fixed_wireless", "hotspot"])

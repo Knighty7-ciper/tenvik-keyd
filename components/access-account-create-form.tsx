@@ -5,8 +5,8 @@
  *
  * Four things are needed and no more: the subscriber the account belongs
  * to, the username they dial in with, the password, and whether it is a
- * PPPoE secret or a hotspot user. The password may be left blank, in
- * which case the platform makes one and shows it once.
+ * PPPoE secret or a hotspot user. The username and the password are set
+ * by the operator; the platform does not make either one.
  *
  * The failures are the important part. A duplicate username, a password
  * that is too short and a subscriber who already has an account are three
@@ -126,7 +126,7 @@ export function AccessAccountCreateForm({
           ]}
           hint={
             chosen
-              ? `Plan ${chosen.planName} · the account would be ${chosen.username}`
+              ? `Plan ${chosen.planName}`
               : "Subscribers without an account go first."
           }
         />

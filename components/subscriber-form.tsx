@@ -7,21 +7,19 @@ import { Button, Input, SectionHeading, Select } from "@/components/ui";
 /**
  * Add a subscriber.
  *
- * The subscriber's PPPoE password is generated here and shown ONCE, after
- * the subscriber is created. It is stored encrypted and there is no
- * endpoint that hands it back, so this is the only moment the operator
- * gets to write it down or send it to the customer.
+ * The subscriber's PPPoE username and password are set by the operator
+ * and shown ONCE, after the subscriber is created. They are stored encrypted
+ * and there is no endpoint that hands them back, so this is the only moment
+ * the operator gets to write them down or send them to the customer.
  *
  * That is deliberate. A password the platform can show you at any time is
  * a password that is on every screen it appears on, in every screenshot,
  * in every shoulder-surf, in every support call.
  *
- * HOW FAST IT IS
- *
- * The fields that used to be compulsory are now optional and filled in by
- * the platform: the account number, and the PPPoE username. An operator
- * adding fifty subscribers at a counter should be typing a name and a
- * phone number, not a reference number.
+ * The account number is still made for the operator when left blank, since
+ * a duplicated account number sends one customer's bill to another. The
+ * PPPoE username and password are never made for them: every company has
+ * its own way of assigning them.
  *
  * The two fields that were missing are here now: the site the subscriber
  * is at, and how they are connected. Those two answers are what make
