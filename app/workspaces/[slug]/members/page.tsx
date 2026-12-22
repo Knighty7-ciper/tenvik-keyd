@@ -7,6 +7,7 @@ import { pendingInvitations } from "@/lib/invitations";
 import { can } from "@/lib/routes";
 import type { StaffRole } from "@/lib/routes";
 import { PageHeader } from "@/components/ui";
+import { SectionLabel } from "@/components/analytics-panels";
 import { InviteForm } from "./invite-form";
 import { MemberList } from "./member-list";
 
@@ -58,20 +59,14 @@ export default async function MembersPage({
       />
 
       {mayManage ? (
-        <section className="mb-6 rounded-panel border border-zinc-800 bg-zinc-900">
-          <div className="border-b border-zinc-800 px-5 py-4">
-            <h2 className="text-[15px] font-semibold text-zinc-50">
-              Invite somebody
-            </h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
-              An invitation is a link, and the link is the secret. It works
-              once, it expires, and anybody who is signed in may accept it —
-              so send it to the person you mean.
-            </p>
-          </div>
-          <div className="p-5">
-            <InviteForm slug={slug} />
-          </div>
+        <section className="mb-6">
+          <SectionLabel>Invite somebody</SectionLabel>
+          <p className="mb-3 text-[13px] leading-relaxed text-zinc-500">
+            An invitation is a link, and the link is the secret. It works
+            once, it expires, and anybody who is signed in may accept it —
+            so send it to the person you mean.
+          </p>
+          <InviteForm slug={slug} />
         </section>
       ) : null}
 
