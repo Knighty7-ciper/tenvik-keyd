@@ -36,7 +36,7 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-panel border border-hair bg-paper ${className}`}
+      className={`border-t border-hair pt-4 ${className}`}
     >
       {(title || action) && (
         <header className="flex items-start justify-between gap-4 border-b border-hair px-5 py-3.5">
@@ -75,7 +75,7 @@ export function Stat({
   }[tone];
 
   return (
-    <div className="rounded-panel border border-hair bg-paper px-4 py-3">
+    <div className="border-t border-hair pt-3">
       <div className="text-[11px] uppercase tracking-wide text-ink-muted">
         {label}
       </div>

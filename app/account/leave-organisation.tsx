@@ -63,7 +63,7 @@ export function LeaveOrganisation({
         {organisations.map((organisation) => (
           <li
             key={organisation.tenantId}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-zinc-800 px-4 py-3"
+            className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 py-3"
           >
             <div className="min-w-0">
               <div className="truncate text-[13px] text-zinc-200">

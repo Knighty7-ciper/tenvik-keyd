@@ -59,14 +59,14 @@ export function DeleteAccountForm({
   }
 
   return (
-    <section className="mt-6 rounded-panel border border-rose-900/60 bg-zinc-900">
-      <div className="border-b border-rose-900/50 px-5 py-4">
+    <section className="mt-6 border-t border-rose-900/60 pt-4">
+      <div className="pb-3">
         <h2 className="text-[15px] font-semibold text-zinc-50">Delete account</h2>
         <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">
           This removes your Tenvik identity, memberships and sessions. Your organisations and their business records remain.
         </p>
       </div>
-      <div className="p-5">
+      <div className="pt-3">
         {error ? (
           <p className="mb-3 rounded-panel border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[13px] text-amber-200">
             {error}

@@ -50,7 +50,7 @@ export default async function PortalVerifyPage({
         <form
           action="/api/portal/verify"
           method="post"
-          className="space-y-4 rounded-panel border border-hair bg-paper p-6"
+          className="space-y-4 border-t border-hair pt-4"
         >
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-ink-muted">

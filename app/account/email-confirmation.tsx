@@ -48,7 +48,7 @@ export function EmailChangeConfirmation({ token }: { token: string }) {
   }
 
   return (
-    <div className="max-w-xl rounded-panel border border-zinc-800 bg-zinc-900 p-5">
+    <div className="max-w-xl border-t border-zinc-800 pt-4">
       <p className="text-[13px] leading-relaxed text-zinc-400">
         Sign in to the Tenvik account that requested this change before confirming.
         This link verifies control of one mailbox only. The account email changes

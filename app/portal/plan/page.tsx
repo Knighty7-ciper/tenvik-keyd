@@ -171,7 +171,7 @@ export default async function PortalPlanPage({
             {availablePlans.map((option) => {
               const isCurrent = option.id === subscription.plan.id;
               return (
-                <div key={option.id} className="rounded-panel border border-hair bg-paper p-4">
+                <div key={option.id} className="border-t border-hair pt-3">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h2 className="font-medium text-ink">{option.name}</h2>

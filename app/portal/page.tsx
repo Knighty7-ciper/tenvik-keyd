@@ -84,7 +84,7 @@ export default async function PortalOverviewPage() {
                 </div>
                 <Badge value={subscription.status} />
               </div>
-              <div className="grid grid-cols-2 gap-3 rounded-xl bg-bone p-4">
+              <div className="grid grid-cols-2 gap-3 border-t border-hair pt-3">
                 <div>
                   <div className="text-[11px] text-ink-faint">Download</div>
                   <div className="mt-1 font-mono text-lg text-ink">{subscription.plan.downloadKbps >= 1000 ? `${subscription.plan.downloadKbps / 1000} Mbps` : `${subscription.plan.downloadKbps} Kbps`}</div>
@@ -160,7 +160,7 @@ export default async function PortalOverviewPage() {
               { href: "/portal/vouchers", title: "My vouchers", detail: "View redeemed Wi-Fi vouchers" },
               { href: "/portal/tickets", title: "Get support", detail: "Ask your provider for help" },
             ].map((item) => (
-              <Link key={item.href} href={item.href} className="rounded-xl border border-hair bg-paper p-4 transition hover:border-viridian/40 hover:bg-white">
+              <Link key={item.href} href={item.href} className="border-t border-hair pt-3 transition hover:text-viridian">
                 <div className="text-sm font-semibold text-ink">{item.title}</div>
                 <div className="mt-1 text-xs leading-relaxed text-ink-muted">{item.detail}</div>
                 <div className="mt-3 text-xs font-semibold text-viridian">Open ↗</div>

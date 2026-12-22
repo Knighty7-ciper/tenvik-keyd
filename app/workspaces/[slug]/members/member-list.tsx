@@ -140,7 +140,7 @@ export function MemberList({
         </p>
       ) : null}
 
-      <section className="overflow-hidden rounded-panel border border-zinc-800 bg-zinc-900">
+      <section className="overflow-hidden">
         <table className="w-full text-left text-[13px]">
           <thead className="border-b border-zinc-800 text-[11.5px] uppercase tracking-[0.08em] text-zinc-500">
             <tr>
@@ -229,8 +229,8 @@ export function MemberList({
       </section>
 
       {canManage && invitations.length > 0 ? (
-        <section className="overflow-hidden rounded-panel border border-zinc-800 bg-zinc-900">
-          <div className="border-b border-zinc-800 px-5 py-4">
+        <section className="overflow-hidden">
+          <div className="pb-3 pt-4">
             <h2 className="text-[15px] font-semibold text-zinc-50">
               Outstanding invitations
             </h2>
