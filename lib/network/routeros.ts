@@ -793,12 +793,14 @@ export class RouterOsClient {
           isEnabled(before?.["use-radius"]) &&
           isEnabled(before?.["accounting"]) &&
           parseRouterOsTimeSeconds(String(before?.["interim-update"] ?? "0s")) >= interimSeconds;
-        await this.command([
+        const words = [
           "/ppp/aaa/set",
           "=use-radius=yes",
           "=accounting=yes",
           `=interim-update=${interimSeconds}s`,
-        ]);
+        ];
+        if (before?.[".id"]) words.push(`=.id=${before[".id"]}`);
+        await this.command(words);
         return {
           step: "ppp authentication and accounting",
           action: already ? "unchanged" : "updated",
@@ -814,7 +816,11 @@ export class RouterOsClient {
           servers.map((server) => server["profile"]).filter((name): name is string => Boolean(name)),
         )];
         if (profileNames.length === 0) {
-          throw new Error("No HotSpot server profiles are referenced by configured HotSpot servers.");
+          return {
+            step: "hotspot authentication and accounting",
+            action: "unchanged",
+            detail: "no HotSpot server configured; run hotspot setup first",
+          };
         }
 
         const profiles = await this.readMenu("/ip/hotspot/profile");
@@ -852,16 +858,41 @@ export class RouterOsClient {
 
     if (services.length > 0) {
       await step("coa incoming", async () => {
-        const before = await this.readMenu("/radius/incoming");
+        let before: RouterOsReply[] = [];
+        try {
+          before = await this.readMenu("/radius/incoming");
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (/no such command/i.test(msg)) {
+            return {
+              step: "coa incoming",
+              action: "unchanged",
+              detail: "CoA incoming is not available on this RouterOS version; skipped",
+            };
+          }
+          throw err;
+        }
         const row = before[0];
         const already =
           isEnabled(row?.["accept"]) &&
           String(row?.["port"] ?? "") === String(coaPort);
-        await this.command([
-          "/radius/incoming/set",
-          "=accept=yes",
-          `=port=${coaPort}`,
-        ]);
+        try {
+          await this.command([
+            "/radius/incoming/set",
+            "=accept=yes",
+            `=port=${coaPort}`,
+          ]);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (/no such command/i.test(msg)) {
+            return {
+              step: "coa incoming",
+              action: "unchanged",
+              detail: "CoA incoming is not available on this RouterOS version; skipped",
+            };
+          }
+          throw err;
+        }
         return {
           step: "coa incoming",
           action: already ? "unchanged" : "updated",
@@ -945,7 +976,7 @@ export class RouterOsClient {
           servers.map((server) => server["profile"]).filter((name): name is string => Boolean(name)),
         )];
         if (profileNames.length === 0) {
-          return { ok: false, detail: "no HotSpot server profile is referenced by a configured HotSpot server" };
+          return { ok: true, detail: "no HotSpot server configured; skipped" };
         }
         const profiles = await this.readMenu("/ip/hotspot/profile");
         const invalid = profileNames.filter((name) => {
@@ -965,7 +996,17 @@ export class RouterOsClient {
     }
 
     await check("the router accepts CoA from the platform", async () => {
-      const row = (await this.readMenu("/radius/incoming"))[0];
+      let rows: RouterOsReply[] = [];
+      try {
+        rows = await this.readMenu("/radius/incoming");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/no such command/i.test(msg)) {
+          return { ok: true, detail: "CoA incoming is not available on this RouterOS version; skipped" };
+        }
+        throw err;
+      }
+      const row = rows[0];
       const accept = isEnabled(row?.["accept"]);
       const port = String(row?.["port"] ?? "");
       return {

@@ -6,11 +6,10 @@ import { withTenant } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
-import { connectorPresence } from "@/lib/network/connector/presence";
-import { NetworkConsole } from "@/components/network-console";
+
+
 import { DeviceDiscoveryCard } from "@/components/device-discovery";
-import { NetworkConnectors } from "@/components/network-connectors";
-import { RemoteRouterChecks } from "@/components/remote-router-checks";
+
 import { CheckCircleIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -35,13 +34,6 @@ export default async function NetworkPage() {
         orderBy: { name: "asc" },
       }),
     ),
-    withTenant(session.tenantId, (tx) =>
-      tx.networkConnector.findFirst({
-        where: { revokedAt: null },
-        orderBy: [{ lastSeenAt: "desc" }],
-        select: { name: true, lastSeenAt: true, status: true, revokedAt: true },
-      }),
-    ),
   ] as const);
 
   if (!loaded.ok) {
@@ -56,7 +48,7 @@ export default async function NetworkPage() {
     );
   }
 
-  const [devices, sites, connector] = loaded.value;
+  const [devices, sites] = loaded.value;
 
   const tenant = await withTenant(session.tenantId, (tx) =>
     tx.tenant.findUnique({
@@ -64,8 +56,6 @@ export default async function NetworkPage() {
       select: { radiusServerIp: true },
     }),
   );
-
-  const connectorOnline = connector !== null && connectorPresence(connector) === "online";
 
   const steps = [
     {
@@ -83,15 +73,6 @@ export default async function NetworkPage() {
           ? "Found and adopted"
           : `${devices.length} ${devices.length === 1 ? "router" : "routers"}`,
       done: devices.length > 0,
-    },
-    {
-      label: "A connector",
-      detail: connectorOnline
-        ? (connector?.name ?? "Online")
-        : devices.length === 0
-          ? "After the router"
-          : "Set up the Windows connector",
-      done: connectorOnline,
     },
   ];
 
@@ -171,45 +152,7 @@ export default async function NetworkPage() {
         <DeviceDiscoveryCard canManageNetwork={can(session.role, "manageNetwork")} />
       </div>
 
-      <NetworkConsole
-        devices={devices.map((d) => ({
-          ...d,
-          lastVerifiedAt: d.lastVerifiedAt
-            ? d.lastVerifiedAt.toISOString()
-            : null,
-        }))}
-        tenantRadiusServerIp={tenant?.radiusServerIp ?? null}
-      />
 
-      <div className="mt-4">
-        <NetworkConnectors
-          sites={sites}
-          routers={devices.map((device) => ({
-            id: device.id,
-            siteId: device.siteId,
-            name: device.name,
-            nasName: device.nasName,
-          }))}
-          canManage={can(session.role, "manageNetwork")}
-        />
-      </div>
-
-      <section className="mt-4 border-t border-zinc-800 pt-4">
-        <div className="mb-3">
-          <h2 className="text-[13px] font-medium text-zinc-100">Read-only checks</h2>
-          <p className="mt-0.5 text-[11.5px] text-zinc-500">
-            Run a read on a router through the connector. Nothing is changed.
-          </p>
-        </div>
-        <RemoteRouterChecks
-          routers={devices.map((device) => ({
-            id: device.id,
-            name: device.name,
-            nasName: device.nasName,
-          }))}
-          canManage={can(session.role, "manageNetwork")}
-        />
-      </section>
     </>
   );
 }

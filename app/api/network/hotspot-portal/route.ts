@@ -6,7 +6,7 @@ import { resolveRouter } from "@/lib/network/router-target";
 import { RouterOsClient, RouterOsError } from "@/lib/network/routeros";
 import { hotspotPortalProfilesReady } from "@/lib/hotspot/router-binding";
 import { walledGardenHosts } from "@/lib/network/walled-garden";
-import { wireHotspotPortalThroughConnector } from "@/lib/network/connector/wiring";
+
 import { portalHttpServer } from "@/lib/hotspot/portal";
 import { requestOriginOrNull } from "@/lib/request-origin";
 
@@ -73,45 +73,6 @@ export async function POST(req: Request) {
   });
 
   const router = resolved.router;
-
-  // Prefer the site connector when the router is bound to one.
-  const connectorOutcome = await wireHotspotPortalThroughConnector({
-    tenantId,
-    nasDeviceId: router.id,
-    portalUrl,
-    walledGardenHosts: hosts,
-  }).catch((err) => ({
-    status: "failed" as const,
-    detail: err instanceof Error ? err.message : String(err),
-  }));
-
-  if (connectorOutcome.status !== "unmanaged") {
-    const ok = connectorOutcome.status === "applied";
-    if (ok) {
-      await withTenant(tenantId, (tx) =>
-        tx.nasDevice.update({
-          where: { id: router.id },
-          data: { hotspotPortal: true },
-        }),
-      );
-    }
-    return json({
-      ok,
-      router: { id: router.id, name: router.name },
-      portalUrl,
-      changes: [],
-      readBack: null,
-      error:
-        connectorOutcome.status === "failed"
-          ? connectorOutcome.detail
-          : connectorOutcome.status === "pending"
-            ? connectorOutcome.detail
-            : null,
-      connector: true,
-      commands: [],
-      notes: [],
-    });
-  }
 
   const client = new RouterOsClient({
     host: router.host,

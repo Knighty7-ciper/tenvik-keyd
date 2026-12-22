@@ -13,10 +13,7 @@ import { trialEndDate, TRIAL_DAYS } from "@/lib/billing/trial";
 import { emitEventInTx } from "@/lib/webhooks";
 import { normaliseAccessUsername } from "@/lib/access-accounts";
 import { syncSubscriptionToRadius } from "@/lib/radius/sync";
-import {
-  localAccountWriteBlockers,
-  needsLocalAccountWrite,
-} from "@/lib/network/connector/access-account";
+
 import { resolveSubscriptionProvisioningTarget } from "@/lib/radius/target";
 import { enforceSubscriberAllowance } from "@/lib/platform/allowance";
 import { canCreateRecurringSubscription } from "@/lib/plans/availability";
@@ -141,30 +138,7 @@ export async function POST(req: Request) {
       nasDeviceId: input.nasDeviceId ?? null,
     });
 
-    if (needsLocalAccountWrite(policy.authority, policy.target.kind)) {
-      const routerId =
-        policy.target.kind === "router"
-          ? policy.target.routerId
-          : (input.nasDeviceId ?? null);
-      const blockers = await localAccountWriteBlockers(
-        session.tenantId,
-        routerId,
-        input.siteId ?? null,
-      );
-      if (blockers.length > 0) {
-        const blocker = blockers[0]!;
-        return json(
-          {
-            error:
-              `${blocker.connectorName} on ${blocker.routerName} runs version ` +
-              `${blocker.version ?? "unknown"}, and writing local accounts needs 1.3.0 or later. ` +
-              "Update the Tenvik desktop app on that site computer, then add the subscriber.",
-            blockers,
-          },
-          { status: 409 },
-        );
-      }
-    }
+
   }
 
   let accountNumber = input.accountNumber?.trim() ?? "";

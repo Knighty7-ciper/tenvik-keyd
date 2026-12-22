@@ -21,7 +21,6 @@
  */
 
 import { withTenant } from "@/lib/db";
-import { CONNECTOR_FRESHNESS_MS } from "@/lib/network/connector/presence";
 import { readMpesaSettings } from "@/lib/mpesa-settings";
 import { readSettings, saveSettings } from "@/lib/settings";
 
@@ -67,7 +66,6 @@ export interface SetupState {
 
 export async function readSetupState(tenantId: string): Promise<SetupState> {
   const now = new Date();
-  const onlineSince = new Date(now.getTime() - CONNECTOR_FRESHNESS_MS);
 
   const [tenant, counts, mpesa, section] = await Promise.all([
     withTenant(tenantId, (tx) =>
@@ -80,7 +78,6 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
       const [
         sites,
         routers,
-        onlineConnectors,
         provisioned,
         failed,
         plans,
@@ -91,17 +88,6 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
       ] = await Promise.all([
         tx.site.count({ where: { isActive: true } }),
         tx.nasDevice.count({ where: { isActive: true } }),
-        tx.networkConnector.findMany({
-          where: {
-            status: "online",
-            revokedAt: null,
-            tokenExpiresAt: { gt: now },
-            lastSeenAt: { gte: onlineSince },
-          },
-          select: { name: true, lastSeenAt: true },
-          orderBy: { lastSeenAt: "desc" },
-          take: 1,
-        }),
         tx.radiusProvision.count({ where: { state: "applied" } }),
         tx.radiusProvision.count({ where: { state: "failed" } }),
         tx.plan.count({ where: { isActive: true } }),
@@ -118,7 +104,7 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
       return {
         sites,
         routers,
-        connector: onlineConnectors[0] ?? null,
+        connector: null,
         provisioned,
         failed,
         plans,
@@ -147,7 +133,7 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
       mpesa.hasPasskey,
   );
 
-  const routerDone = counts.routers > 0 && counts.connector !== null;
+  const routerDone = counts.routers > 0;
   const pppoeDone =
     counts.pppoeSubscriptions > 0 || stored.pppoeSkipped === true;
   const hotspotDone =
@@ -158,11 +144,9 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
     organisationName: tenant?.name ?? null,
     sites: counts.sites,
     routers: counts.routers,
-    connectorOnline: counts.connector !== null,
-    connectorName: counts.connector?.name ?? null,
-    connectorLastSeenAt: counts.connector?.lastSeenAt
-      ? counts.connector.lastSeenAt.toISOString()
-      : null,
+    connectorOnline: false,
+    connectorName: null,
+    connectorLastSeenAt: null,
     provisioned: counts.provisioned,
     failed: counts.failed,
     plans: counts.plans,
@@ -179,10 +163,8 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
       key: "router",
       title: "Connect your router",
       detail: routerDone
-        ? `${counts.connector?.name ?? "Connector"} is online`
-        : counts.routers > 0
-          ? "Router registered, no connector reporting"
-          : "No router yet",
+        ? "Router registered"
+        : "No router yet",
       href: "/dashboard/network",
       done: routerDone,
     },
