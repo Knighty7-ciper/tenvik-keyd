@@ -47,7 +47,7 @@ export default async function PlansPage() {
         </div>
 
         {plans.length === 0 ? (
-          <div className="rounded-panel border border-dashed border-zinc-800 bg-zinc-900/40">
+          <div className="border-t border-zinc-800">
             <EmptyState
               message="No packages yet."
               action={
@@ -77,7 +77,7 @@ export default async function PlansPage() {
               return (
                 <article
                   key={p.id}
-                  className="relative flex min-w-0 flex-col overflow-hidden rounded-panel border border-zinc-800 bg-zinc-900"
+                  className="relative flex min-w-0 flex-col border-t border-zinc-800"
                 >
                   <span
                     aria-hidden
@@ -160,7 +160,7 @@ export default async function PlansPage() {
                           ⌄
                         </span>
                       </summary>
-                      <div className="mt-3 rounded-panel border border-zinc-800 bg-zinc-950 p-3">
+                      <div className="mt-3 border-t border-zinc-800 pt-3">
                         <PlanRowActions
                           plan={{
                             id: p.id,

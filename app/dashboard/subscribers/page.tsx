@@ -410,7 +410,7 @@ function SubscriberCard({ subscriber: s, accessAccount, canManage }: { subscribe
   const trialDays = s.trialEndsAt ? trialDaysRemaining(s.trialEndsAt) : null;
 
   return (
-    <li className="rounded-panel border border-zinc-800 bg-zinc-900 p-4">
+    <li className="border-t border-zinc-800 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <Link

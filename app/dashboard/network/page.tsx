@@ -125,7 +125,7 @@ export default async function NetworkPage() {
       />
 
       {/* Where you are. Three ticks, no prose. */}
-      <section className="mb-4 overflow-hidden rounded-panel border border-zinc-800 bg-zinc-900">
+      <section className="mb-4 border-t border-zinc-800">
         <div className="grid sm:grid-cols-3">
           {steps.map((step, index) => (
             <div
@@ -194,7 +194,7 @@ export default async function NetworkPage() {
         />
       </div>
 
-      <section className="mt-4 rounded-panel border border-zinc-800 bg-zinc-900 p-4">
+      <section className="mt-4 border-t border-zinc-800 pt-4">
         <div className="mb-3">
           <h2 className="text-[13px] font-medium text-zinc-100">Read-only checks</h2>
           <p className="mt-0.5 text-[11.5px] text-zinc-500">
