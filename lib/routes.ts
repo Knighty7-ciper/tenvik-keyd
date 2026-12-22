@@ -715,6 +715,33 @@ export const ROUTES: RouteDef[] = [
     access: "authenticated",
     roles: ["admin", "manager"],
   },
+  {
+    path: "/dashboard/announcements",
+    label: "Announcements",
+    group: "Communication",
+    access: "authenticated",
+    roles: ["admin", "manager"],
+    hidden: true,
+    description: "Broadcast messages to subscribers by site or plan",
+  },
+  {
+    path: "/dashboard/email-templates",
+    label: "Email Templates",
+    group: "Communication",
+    access: "authenticated",
+    roles: ["admin", "manager"],
+    hidden: true,
+    description: "Reusable email messages for invoices and notifications",
+  },
+  {
+    path: "/dashboard/sms-templates",
+    label: "SMS Templates",
+    group: "Communication",
+    access: "authenticated",
+    roles: ["admin", "manager"],
+    hidden: true,
+    description: "Reusable SMS messages for alerts and voucher delivery",
+  },
 
   // System Config
   {
