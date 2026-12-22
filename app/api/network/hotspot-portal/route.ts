@@ -114,7 +114,7 @@ export async function POST(req: Request) {
           ? err.message
           : String(err);
     failure = /timed out/i.test(base)
-      ? `${base} — the router did not answer from the cloud. If it is on a private LAN, point it at the portal through the Main site connector instead of a direct connection.`
+      ? `${base} — the router did not answer. Check that the router's API address is reachable from the platform, then try again.`
       : base;
   } finally {
     client.close();

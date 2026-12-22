@@ -9,7 +9,7 @@
  * platform has observed.
  *
  * The screen polls the one setup evaluator while an act is open, so the
- * moment the connector reports in, the act turns green without a refresh.
+ * moment a router is registered, the act turns green without a refresh.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -64,10 +64,7 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
             You are connected
           </h2>
           <dl className="mt-5 grid gap-3 border-t border-zinc-800 pt-5 sm:grid-cols-3">
-            <Fact
-              label="Connector"
-              value={state.evidence.connectorName ?? "Online"}
-            />
+            <Fact label="Sites" value={String(state.evidence.sites)} />
             <Fact label="Routers" value={String(state.evidence.routers)} />
             <Fact
               label="On the network"
@@ -158,24 +155,8 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
                   )}
                 </NumberedStep>
 
-                <NumberedStep done={state.evidence.connectorOnline} label="Set up the Windows connector">
-                  {state.evidence.connectorOnline ? (
-                    <span className="text-emerald-400">online</span>
-                  ) : (
-                    <PathLink href="/dashboard/network">Create a setup code</PathLink>
-                  )}
-                </NumberedStep>
+                
               </ol>
-
-              {state.evidence.routers > 0 && !state.evidence.connectorOnline ? (
-                <p className="flex items-center gap-2 text-[12.5px] text-zinc-500">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-70" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-amber-400" />
-                  </span>
-                  Waiting for a connector to report. This page updates itself.
-                </p>
-              ) : null}
 
               {state.evidence.provisioned > 0 ? (
                 <p className="text-[12.5px] text-zinc-500">

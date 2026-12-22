@@ -81,7 +81,6 @@ export async function GET() {
       hasRouterPassword: Boolean(d.routerPassword),
       hasRadiusSecret: Boolean(d.radiusSecret),
       routerUsername: d.routerUsername,
-      connector: null,
     })),
   });
 }

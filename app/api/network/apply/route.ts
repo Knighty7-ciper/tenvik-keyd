@@ -182,11 +182,10 @@ export async function POST(req: Request) {
     }
   } catch (err) {
     const base = err instanceof Error ? err.message : String(err);
-    // The router is reachable only through the Main site connector when it
-    // sits on a private LAN. A timeout here means the platform tried to
-    // open a socket to the router's address directly from the cloud.
+    // The platform talks to the router over the RouterOS API directly.
+    // A timeout here means the router's API address could not be reached.
     failure = /timed out/i.test(base)
-      ? `${base} — the router did not answer from the cloud. If it is on a private LAN, run the wiring through the Main site connector instead of a direct connection.`
+      ? `${base} — the router did not answer. Check that the router's API address is reachable from the platform, then try again.`
       : base;
   } finally {
     client.close();

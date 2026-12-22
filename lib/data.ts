@@ -348,7 +348,6 @@ export async function listNasDevices(session: StaffSession) {
     hasRouterPassword: Boolean(d.routerPassword),
     hasRadiusSecret: Boolean(d.radiusSecret),
     hotspotPortal: d.hotspotPortal,
-    connector: null,
   }));
 }
 

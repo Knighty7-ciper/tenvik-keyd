@@ -9,15 +9,10 @@
  * A step is done when the platform OBSERVED the thing, not when the
  * operator submitted a form:
  *
- *   router    a connector has reported in, and it is bound to a router
+ *   router    a router is registered and ready for the platform
  *   customer  a package exists and somebody is on it
  *   money     live M-Pesa credentials, or the operator said they will
  *             record payments by hand
- *
- * Recency is deliberately not a gate. A connector that has been quiet for
- * an hour is stale, not missing; it is shown as a fact ("last seen 46m
- * ago") instead of resetting the run and telling an operator who finished
- * yesterday that they have not started.
  */
 
 import { withTenant } from "@/lib/db";
@@ -32,9 +27,6 @@ export interface SetupEvidence {
   organisationName: string | null;
   sites: number;
   routers: number;
-  connectorOnline: boolean;
-  connectorName: string | null;
-  connectorLastSeenAt: string | null;
   provisioned: number;
   failed: number;
   plans: number;
@@ -65,8 +57,6 @@ export interface SetupState {
 }
 
 export async function readSetupState(tenantId: string): Promise<SetupState> {
-  const now = new Date();
-
   const [tenant, counts, mpesa, section] = await Promise.all([
     withTenant(tenantId, (tx) =>
       tx.tenant.findUnique({
@@ -104,7 +94,6 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
       return {
         sites,
         routers,
-        connector: null,
         provisioned,
         failed,
         plans,
@@ -144,9 +133,6 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
     organisationName: tenant?.name ?? null,
     sites: counts.sites,
     routers: counts.routers,
-    connectorOnline: false,
-    connectorName: null,
-    connectorLastSeenAt: null,
     provisioned: counts.provisioned,
     failed: counts.failed,
     plans: counts.plans,
