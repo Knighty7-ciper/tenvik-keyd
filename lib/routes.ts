@@ -481,6 +481,7 @@ export const ROUTES: RouteDef[] = [
     group: "Plans",
     access: "authenticated",
     roles: ["admin", "manager"],
+    hidden: true,
     description: "Create a new service plan",
   },
   {
@@ -489,6 +490,7 @@ export const ROUTES: RouteDef[] = [
     group: "Plans",
     access: "authenticated",
     roles: ["admin", "manager"],
+    hidden: true,
     description: "Manage plan pricing across channels",
   },
   {
