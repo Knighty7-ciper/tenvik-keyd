@@ -4,6 +4,7 @@ import { requireIdentity } from "@/lib/auth";
 import { membershipForSlug, organisationForMember } from "@/lib/organisations";
 import { recentActivity } from "@/lib/audit";
 import { PageHeader } from "@/components/ui";
+import { SectionLabel } from "@/components/analytics-panels";
 import { EnterConsole } from "./enter-console";
 import { WorkspaceNameForm } from "./workspace-name-form";
 import { can, type StaffRole } from "@/lib/routes";
@@ -66,15 +67,14 @@ export default async function WorkspacePage({
         }
       />
 
-      <section className="mb-6 rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
-        <h2 className="text-[14px] font-medium text-zinc-100">Workspace details</h2>
-        <p className="mt-1 mb-4 text-[12.5px] text-zinc-500">This name appears across the console for everyone who belongs to this workspace.</p>
-        <WorkspaceNameForm slug={slug} initialName={summary.name} canEdit={can(membership.role as StaffRole, "manageSettings")} />
-      </section>
+      <SectionLabel>Workspace details</SectionLabel>
+      <p className="mb-3 text-[12.5px] text-zinc-500">This name appears across the console for everyone who belongs to this workspace.</p>
+      <WorkspaceNameForm slug={slug} initialName={summary.name} canEdit={can(membership.role as StaffRole, "manageSettings")} />
 
+      <SectionLabel>Tenvik subscription</SectionLabel>
       <Link
         href={`/workspaces/${slug}/subscription`}
-        className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/50 px-5 py-4 transition hover:border-emerald-500/40"
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-3 transition hover:text-emerald-400"
       >
         <span>
           <span className="block text-[14px] font-medium text-zinc-100">Tenvik subscription</span>
@@ -84,16 +84,18 @@ export default async function WorkspacePage({
       </Link>
 
       {summary.tenantStatus === "archived" ? (
-        <div className="mb-6 rounded-panel border border-amber-500/30 bg-amber-500/10 px-4 py-3.5">
-          <p className="text-[13.5px] leading-relaxed text-zinc-200">
-            This workspace is archived. Its subscribers, invoices and
-            ledger are all still there — nothing was destroyed — but no
-            work is being done in it.
-          </p>
-        </div>
+        <SectionLabel>Archived</SectionLabel>
+      ) : null}
+      {summary.tenantStatus === "archived" ? (
+        <p className="text-[13.5px] leading-relaxed text-zinc-200">
+          This workspace is archived. Its subscribers, invoices and
+          ledger are all still there — nothing was destroyed — but no
+          work is being done in it.
+        </p>
       ) : null}
 
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-zinc-800 bg-zinc-800 lg:grid-cols-4">
+      <SectionLabel>Overview</SectionLabel>
+      <dl className="grid grid-cols-2 gap-px overflow-hidden border-t border-zinc-800 bg-zinc-800 lg:grid-cols-4">
         <div className="bg-zinc-900 px-5 py-4">
           <dt className="text-[12px] text-zinc-500">Members</dt>
           <dd className="mt-1 text-[24px] font-semibold text-zinc-50">
@@ -128,9 +130,9 @@ export default async function WorkspacePage({
       </dl>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <section className="rounded-panel border border-zinc-800 bg-zinc-900">
-          <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
-            <h2 className="text-[15px] font-semibold text-zinc-50">Members</h2>
+        <section>
+          <SectionLabel>Members</SectionLabel>
+          <div className="flex items-center justify-between">
             <Link
               href={`/workspaces/${summary.slug}/members`}
               className="text-[12.5px] text-emerald-400 hover:underline"
@@ -138,48 +140,40 @@ export default async function WorkspacePage({
               Invite users
             </Link>
           </div>
-          <div className="px-5 py-4">
-            <p className="text-[13px] leading-relaxed text-zinc-500">
-              {summary.members === 0
-                ? "Nobody is in this workspace yet."
-                : `${summary.members} ${summary.members === 1 ? "person has" : "people have"} access to it. Access comes from a membership and nothing else.`}
-            </p>
-          </div>
+          <p className="mt-2 text-[13px] leading-relaxed text-zinc-500">
+            {summary.members === 0
+              ? "Nobody is in this workspace yet."
+              : `${summary.members} ${summary.members === 1 ? "person has" : "people have"} access to it. Access comes from a membership and nothing else.`}
+          </p>
         </section>
 
-        <section className="rounded-panel border border-zinc-800 bg-zinc-900">
-          <div className="border-b border-zinc-800 px-5 py-4">
-            <h2 className="text-[15px] font-semibold text-zinc-50">
-              Recent activity
-            </h2>
-          </div>
-          <div className="px-5 py-4">
-            {activity.length === 0 ? (
-              <p className="text-[13px] leading-relaxed text-zinc-500">
-                Nothing has happened here yet.
-              </p>
-            ) : (
-              <ul className="space-y-2.5">
-                {activity.map((entry) => (
-                  <li
-                    key={entry.id}
-                    className="flex items-baseline justify-between gap-3 text-[13px]"
-                  >
-                    <span className="truncate text-zinc-300">
-                      {entry.action.replace(/[._]/g, " ")}
-                    </span>
-                    <span className="shrink-0 text-[11.5px] text-zinc-600">
-                      {new Date(entry.createdAt).toLocaleDateString("en-GB", {
-                        day: "numeric",
-                        month: "short",
-                        timeZone: "UTC",
-                      })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+        <section>
+          <SectionLabel>Recent activity</SectionLabel>
+          {activity.length === 0 ? (
+            <p className="text-[13px] leading-relaxed text-zinc-500">
+              Nothing has happened here yet.
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {activity.map((entry) => (
+                <li
+                  key={entry.id}
+                  className="flex items-baseline justify-between gap-3 text-[13px]"
+                >
+                  <span className="truncate text-zinc-300">
+                    {entry.action.replace(/[._]/g, " ")}
+                  </span>
+                  <span className="shrink-0 text-[11.5px] text-zinc-600">
+                    {new Date(entry.createdAt).toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      timeZone: "UTC",
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </>
