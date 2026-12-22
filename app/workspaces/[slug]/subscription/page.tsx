@@ -89,7 +89,7 @@ export default async function WorkspaceSubscriptionPage({
           ← {membership.tenantName}
         </Link>
       </p>
-      <h1 className="mt-2 text-[28px] font-semibold tracking-tight text-site-ink">
+      <h1 className="mt-2 bg-gradient-to-r from-site-accent to-site-ink bg-clip-text text-[28px] font-semibold tracking-[-0.015em] text-transparent">
         Tenvik subscription
       </h1>
       <p className="mt-2 text-[13px] leading-6 text-site-muted">
@@ -97,31 +97,36 @@ export default async function WorkspaceSubscriptionPage({
       </p>
 
       {!subscription || !plan ? (
-        <section className="mt-7 rounded-2xl border border-site-hair bg-site-panel p-5">
-          <h2 className="text-[15px] font-semibold text-site-ink">No Tenvik plan assigned</h2>
-          <p className="mt-2 text-[13px] leading-6 text-site-muted">Choose a published plan from the pricing page before continuing.</p>
-          <Link href="/pricing" className="mt-4 inline-flex rounded-xl bg-site-accent px-4 py-2.5 text-[12px] font-semibold text-site-ground">View Tenvik plans</Link>
-        </section>
+        <>
+          <h2 className="mb-3 mt-6 border-t border-site-hair pt-4 text-base font-semibold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-site-accent to-site-ink first:mt-0 first:border-0 first:pt-0">
+            No Tenvik plan assigned
+          </h2>
+          <p className="text-[13px] leading-6 text-site-muted">Choose a published plan from the pricing page before continuing.</p>
+          <Link href="/pricing" className="mt-4 inline-flex rounded-xl bg-site-accent px-4 py-2.5 text-[12px] font-semibold text-site-ground">
+            View Tenvik plans
+          </Link>
+        </>
       ) : (
         <>
-          <section className="mt-7 rounded-2xl border border-site-hair bg-site-panel p-5 md:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-site-faint">Current plan</p>
-                <h2 className="mt-2 text-[22px] font-semibold text-site-ink">{plan.name}</h2>
-                <p className="mt-1 text-[12px] text-site-muted">Up to {plan.includedSubscribers.toLocaleString("en-KE")} subscribers</p>
-              </div>
-              <div className="text-right">
-                <p className="text-[20px] font-semibold tabular-nums text-site-ink">{money(plan.basePriceMinor, plan.currency)}</p>
-                <p className="mt-1 text-[11px] text-site-faint">per month</p>
-              </div>
+          <h2 className="mb-3 mt-6 border-t border-site-hair pt-4 text-base font-semibold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-site-accent to-site-ink first:mt-0 first:border-0 first:pt-0">
+            Current plan
+          </h2>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-site-faint">Current plan</p>
+              <h3 className="mt-2 text-[22px] font-semibold text-site-ink">{plan.name}</h3>
+              <p className="mt-1 text-[12px] text-site-muted">Up to {plan.includedSubscribers.toLocaleString("en-KE")} subscribers</p>
             </div>
-            <dl className="mt-5 grid gap-4 border-t border-site-hair pt-4 sm:grid-cols-3">
-              <div><dt className="text-[11px] text-site-faint">Subscription status</dt><dd className="mt-1 text-[13px] font-medium capitalize text-site-ink">{subscription.status.replace(/_/g, " ")}</dd></div>
-              <div><dt className="text-[11px] text-site-faint">Trial ends</dt><dd className="mt-1 text-[13px] font-medium text-site-ink">{date(details.trial?.endsAt ?? null)}</dd></div>
-              <div><dt className="text-[11px] text-site-faint">Paid period ends</dt><dd className="mt-1 text-[13px] font-medium text-site-ink">{date(subscription.currentPeriodEnd)}</dd></div>
-            </dl>
-          </section>
+            <div className="text-right">
+              <p className="text-[20px] font-semibold tabular-nums text-site-ink">{money(plan.basePriceMinor, plan.currency)}</p>
+              <p className="mt-1 text-[11px] text-site-faint">per month</p>
+            </div>
+          </div>
+          <dl className="mt-5 grid gap-4 border-t border-site-hair pt-4 sm:grid-cols-3">
+            <div><dt className="text-[11px] text-site-faint">Subscription status</dt><dd className="mt-1 text-[13px] font-medium capitalize text-site-ink">{subscription.status.replace(/_/g, " ")}</dd></div>
+            <div><dt className="text-[11px] text-site-faint">Trial ends</dt><dd className="mt-1 text-[13px] font-medium text-site-ink">{date(details.trial?.endsAt ?? null)}</dd></div>
+            <div><dt className="text-[11px] text-site-faint">Paid period ends</dt><dd className="mt-1 text-[13px] font-medium text-site-ink">{date(subscription.currentPeriodEnd)}</dd></div>
+          </dl>
 
           {subscription.status === "trialing" || subscription.status === "expired" || subscription.status === "past_due" ? (
             <div className="mt-5">
@@ -133,15 +138,19 @@ export default async function WorkspaceSubscriptionPage({
               />
             </div>
           ) : subscription.status === "active" ? (
-            <section className="mt-5 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] p-5">
-              <h2 className="text-[15px] font-semibold text-site-ink">Subscription active</h2>
-              <p className="mt-2 text-[13px] leading-6 text-site-muted">Your Tenvik platform subscription is active through {date(subscription.currentPeriodEnd)}.</p>
-            </section>
+            <>
+              <h2 className="mb-3 mt-6 border-t border-site-hair pt-4 text-base font-semibold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-site-accent to-site-ink first:mt-0 first:border-0 first:pt-0">
+                Subscription active
+              </h2>
+              <p className="text-[13px] leading-6 text-site-muted">Your Tenvik platform subscription is active through {date(subscription.currentPeriodEnd)}.</p>
+            </>
           ) : (
-            <section className="mt-5 rounded-2xl border border-site-hair bg-site-panel p-5">
-              <h2 className="text-[15px] font-semibold capitalize text-site-ink">{subscription.status.replace(/_/g, " ")}</h2>
-              <p className="mt-2 text-[13px] leading-6 text-site-muted">Online payment for this subscription state is not available yet. Contact Tenvik support if you need help.</p>
-            </section>
+            <>
+              <h2 className="mb-3 mt-6 border-t border-site-hair pt-4 text-base font-semibold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-site-accent to-site-ink first:mt-0 first:border-0 first:pt-0">
+                {subscription.status.replace(/_/g, " ")}
+              </h2>
+              <p className="text-[13px] leading-6 text-site-muted">Online payment for this subscription state is not available yet. Contact Tenvik support if you need help.</p>
+            </>
           )}
         </>
       )}
