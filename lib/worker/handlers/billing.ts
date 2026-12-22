@@ -44,6 +44,7 @@ import {
   renewSubscription,
 } from "@/lib/billing/renewal";
 import { expireTrials } from "@/lib/billing/trial-expiry";
+import { queueNotification } from "@/lib/notifications/queue";
 import {
   projectPlanToAttributes,
   radiusGroupFor,
@@ -895,6 +896,10 @@ export async function handleReleaseService(ctx: JobContext): Promise<JobResult> 
       routerId: metadataRouterId ?? subscription.radiusProvision?.nasDeviceId ?? null,
       detail: "",
       wasActive: subscription.status === "active" && !subscription.isTrial,
+      customerId: subscription.customerId,
+      amountMinor: intent.amountMinor,
+      settledAt: intent.settledAt,
+      wasSuspended: !!subscription.suspendReason,
     };
   });
 
@@ -906,22 +911,24 @@ export async function handleReleaseService(ctx: JobContext): Promise<JobResult> 
   // renewal advances currentPeriodEnd, issues an invoice and credits any
   // unused days. It runs outside the transaction so the renewal's own
   // transaction is not nested.
+  let renewal: Awaited<ReturnType<typeof renewSubscription>> | null = null;
   if (outcome.wasActive) {
     try {
-      const renewal = await renewSubscription(ctx.tenantId, outcome.subscriptionId, {
+      renewal = await renewSubscription(ctx.tenantId, outcome.subscriptionId, {
         reason: "customer",
         allowEarly: true,
       });
       // The payment was already allocated to older invoices (or held as
       // credit) by handleApplyPayment. Spend that credit against the
       // freshly issued renewal invoice so it is not left unpaid.
-      if (renewal.ok && renewal.invoiceId && renewal.customerId) {
+      if (renewal && renewal.ok && renewal.invoiceId && renewal.customerId) {
+        const r = renewal;
         await withTenant(ctx.tenantId, async (tx) => {
           await applyCreditToInvoices(tx, {
             tenantId: ctx.tenantId,
-            customerId: renewal.customerId!,
-            invoiceId: renewal.invoiceId!,
-            amountOwedMinor: renewal.totalMinor ?? 0n,
+            customerId: r.customerId!,
+            invoiceId: r.invoiceId!,
+            amountOwedMinor: r.totalMinor ?? 0n,
           });
         });
       }
@@ -946,6 +953,65 @@ export async function handleReleaseService(ctx: JobContext): Promise<JobResult> 
       ok: false,
       detail: "Subscription " + outcome.subscriptionId + " was paid and activated, but access could not be provisioned: " + synced.reason,
     };
+  }
+
+  // Queue customer notifications for the payment. The dispatcher sends
+  // them asynchronously, so a notification failure never blocks service.
+  try {
+    const customer = await withTenant(ctx.tenantId, (tx) =>
+      tx.customer.findFirst({
+        where: { id: outcome.customerId, tenantId: ctx.tenantId },
+        select: { id: true, fullName: true, accountNumber: true, phone: true },
+      }),
+    );
+
+    if (customer?.phone) {
+      // Receipt for the payment.
+      const invoiceNumber =
+        renewal && renewal.ok && renewal.invoiceNumber
+          ? renewal.invoiceNumber
+          : null;
+
+      if (invoiceNumber) {
+        await queueNotification({
+          tenantId: ctx.tenantId,
+          kind: "receipt",
+          channel: "sms",
+          recipient: customer.phone,
+          context: {
+            kind: "receipt",
+            customerName: customer.fullName,
+            accessNumber: customer.accountNumber,
+            amountMinor: outcome.amountMinor,
+            invoiceNumber,
+            paidOn: outcome.settledAt ?? new Date(),
+          },
+        });
+      }
+
+      // Reactivation notice if the subscription was suspended before.
+      if (outcome.wasSuspended) {
+        await queueNotification({
+          tenantId: ctx.tenantId,
+          kind: "reactivation",
+          channel: "sms",
+          recipient: customer.phone,
+          context: {
+            kind: "reactivation",
+            customerName: customer.fullName,
+            accessNumber: customer.accountNumber,
+            amountMinor: outcome.amountMinor,
+            invoiceNumber: invoiceNumber ?? "",
+            paidOn: outcome.settledAt ?? new Date(),
+          },
+        });
+      }
+    }
+  } catch (err) {
+    console.error(
+      `[release_service] notification queueing failed for ${outcome.subscriptionId}:`,
+      err,
+    );
   }
 
   return {
@@ -1053,6 +1119,9 @@ export async function handleSuspendSubscription(
       routerId: subscription.radiusProvision?.nasDeviceId ?? null,
       radiusUsername: subscription.radiusUsername,
       phone: subscription.customer.phone,
+      customerId: subscription.customerId,
+      customerName: subscription.customer.fullName,
+      accountNumber: subscription.customer.accountNumber,
       devices: nasTargetsFrom(devices, ctx.tenantId),
     };
   });
@@ -1156,6 +1225,54 @@ export async function handleSuspendSubscription(
         `subscriber could NOT be removed from FreeRADIUS: ${radiusSuspend.reason}. ` +
         `They may still be able to log in.`,
     };
+  }
+
+  // Queue a suspension notification to the customer.
+  if (subject.phone) {
+    try {
+      // Look up the unpaid invoice for context.
+      const invoice = await withTenant(ctx.tenantId, (tx) =>
+        tx.invoice.findFirst({
+          where: {
+            tenantId: ctx.tenantId,
+            customerId: subject.customerId,
+            status: { in: ["open", "overdue"] },
+          },
+          orderBy: { dueAt: "asc" },
+          select: { number: true, totalMinor: true, amountPaidMinor: true, dueAt: true },
+        }),
+      );
+
+      if (invoice) {
+        const amountOwed = invoice.totalMinor - invoice.amountPaidMinor;
+        await queueNotification({
+          tenantId: ctx.tenantId,
+          kind: "suspension",
+          channel: "sms",
+          recipient: subject.phone,
+          context: {
+            kind: "suspension",
+            customerName: subject.customerName,
+            accessNumber: subject.accountNumber,
+            amountMinor: amountOwed,
+            invoiceNumber: invoice.number,
+            dueOn: invoice.dueAt,
+            daysOverdue: Math.max(
+              0,
+              Math.floor(
+                (Date.now() - invoice.dueAt.getTime()) / (24 * 60 * 60 * 1000),
+              ),
+            ),
+            suspendedOn: new Date(),
+          },
+        });
+      }
+    } catch (err) {
+      console.error(
+        `[suspend] notification queueing failed for ${subject.id}:`,
+        err,
+      );
+    }
   }
 
   return {
