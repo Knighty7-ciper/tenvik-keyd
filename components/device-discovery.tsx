@@ -350,7 +350,9 @@ export function DeviceDiscovery({
           scope,
           ...(scope === "seed" ? { seedDeviceId } : {}),
           ...(scope === "site" ? { siteId } : {}),
-          ...(scope === "subnet" ? { siteId, range } : {}),
+          ...(scope === "subnet"
+            ? { range, ...(siteId ? { siteId } : {}) }
+            : {}),
         }),
       });
 
@@ -584,7 +586,7 @@ export function DeviceDiscovery({
       {/* Step one — find them. */}
       <Card
         title="Find the equipment on your network"
-        description="Discover from a router you already manage, or scan a private range through the collector at its site. Then pick the device you want to adopt."
+        description="Discover from a router you already manage, or sweep a private range for MikroTiks. Then pick the device you want to adopt."
       >
         {loading ? (
           <p className="py-3 text-[13px] text-zinc-500">
@@ -636,12 +638,16 @@ export function DeviceDiscovery({
               {(scope === "site" || scope === "subnet") && sites.length > 0 && (
                 <div className="min-w-[200px] flex-1">
                   <Select
-                    label="Site"
+                    label={scope === "subnet" ? "Site (optional)" : "Site"}
                     name="siteId"
                     value={siteId}
                     onChange={(event) => setSiteId(event.target.value)}
                     options={[
-                      { value: "", label: "Choose a site…" },
+                      {
+                        value: "",
+                        label:
+                          scope === "subnet" ? "No site yet" : "Choose a site…",
+                      },
                       ...sites.map((s) => ({ value: s.id, label: s.name })),
                     ]}
                   />
@@ -662,19 +668,17 @@ export function DeviceDiscovery({
                     />
                   </label>
                   <p className="mt-1.5 text-[12px] leading-5 text-zinc-500">
-                    Enter a private IPv4 range at the selected site (maximum
-                    /24). A freshly reset MikroTik answers on 192.168.88.0/24.
+                    Enter a private IPv4 range (maximum /24). A freshly reset
+                    MikroTik answers on 192.168.88.0/24.
                   </p>
                   <p
                     className={`mt-2 text-[12px] leading-5 ${
-                      selectedSiteOnline ? "text-emerald-400" : "text-amber-400"
+                      selectedSiteOnline ? "text-emerald-400" : "text-zinc-400"
                     }`}
                   >
                     {selectedSiteOnline
-                      ? "A collector is online at this site."
-                      : sites.length === 0
-                        ? "There is no site yet, so there is nowhere to run the scan. Create a site under “Register a router by hand” below, then come back."
-                        : "No collector is currently online at this site. Enrol and start one below before scanning."}
+                      ? "A collector is online at this site. The scan runs there."
+                      : "No collector at this site. The platform sweeps the range directly from the server — that works when the server can reach that network."}
                   </p>
                 </div>
               )}
@@ -683,8 +687,8 @@ export function DeviceDiscovery({
                 disabled={
                   running ||
                   (scope === "seed" && !seedDeviceId) ||
-                  ((scope === "site" || scope === "subnet") && !siteId) ||
-                  (scope === "subnet" && (!range.trim() || !selectedSiteOnline))
+                  (scope === "site" && !siteId) ||
+                  (scope === "subnet" && !range.trim())
                 }
               >
                 {running ? "Looking…" : "Find the equipment"}
@@ -692,8 +696,8 @@ export function DeviceDiscovery({
             </div>
 
             <p className="text-[12px] leading-5 text-zinc-500">
-              A private range is scanned by the collector at that site, never
-              from the cloud.
+              A range is swept by the collector when one is online at the site;
+              otherwise the platform sweeps it directly.
             </p>
           </div>
         )}

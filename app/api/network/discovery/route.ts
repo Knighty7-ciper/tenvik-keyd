@@ -205,12 +205,6 @@ export async function POST(request: Request) {
   }
 
   if (scope === "subnet") {
-    if (!siteId) {
-      return json(
-        { error: "choose the site where the local collector will run this scan" },
-        { status: 400 },
-      );
-    }
     if (!range) {
       return json({ error: "enter the private network range to scan" }, { status: 400 });
     }
@@ -225,48 +219,53 @@ export async function POST(request: Request) {
 
     const now = new Date();
     const onlineSince = new Date(now.getTime() - 120_000);
-    const [site, collector] = await Promise.all([
-      withTenant(tenantId, (tx) =>
-        tx.site.findFirst({
-          where: { id: siteId, tenantId, isActive: true },
-          select: { id: true, name: true },
-        }),
-      ),
-      withTenant(tenantId, (tx) =>
-        tx.siteCollector.findFirst({
-          where: {
+
+    // The site is optional: a range the platform can reach can be swept
+    // before anybody has created a site for it.
+    let site: { id: string; name: string } | null = null;
+    let collector: { id: string; name: string; lastSeenAt: Date | null } | null =
+      null;
+
+    if (siteId) {
+      [site, collector] = await Promise.all([
+        withTenant(tenantId, (tx) =>
+          tx.site.findFirst({
+            where: { id: siteId, tenantId, isActive: true },
+            select: { id: true, name: true },
+          }),
+        ),
+        withTenant(tenantId, (tx) =>
+          tx.siteCollector.findFirst({
+            where: {
+              tenantId,
+              siteId,
+              status: "online",
+              lastSeenAt: { gte: onlineSince },
+            },
+            orderBy: { lastSeenAt: "desc" },
+            select: { id: true, name: true, lastSeenAt: true },
+          }),
+        ),
+      ]);
+
+      if (!site) {
+        return json({ error: "that site is not active in this workspace" }, { status: 404 });
+      }
+    }
+
+    // A collector at the site sweeps its own local network. That is the
+    // path that works when the network is private and the platform cannot
+    // reach it.
+    if (site && collector) {
+      const job = await withTenant(tenantId, (tx) =>
+        tx.discoveryJob.create({
+          data: {
             tenantId,
-            siteId,
-            status: "online",
-            lastSeenAt: { gte: onlineSince },
-          },
-          orderBy: { lastSeenAt: "desc" },
-          select: { id: true, name: true, lastSeenAt: true },
-        }),
-      ),
-    ]);
-
-    if (!site) {
-      return json({ error: "that site is not active in this workspace" }, { status: 404 });
-    }
-    if (!collector) {
-      return json(
-        {
-          error: `No site collector is online at ${site.name}. Enrol a collector for this site and run it on a computer connected to that local network. Tenvik's cloud server cannot scan the site's private subnet itself.`,
-        },
-        { status: 409 },
-      );
-    }
-
-    const job = await withTenant(tenantId, (tx) =>
-      tx.discoveryJob.create({
-        data: {
-          tenantId,
-          siteId,
-          scope: "collector",
-          target: expanded.range,
-          status: "pending",
-          trigger: "manual",
+            siteId: site.id,
+            scope: "collector",
+            target: expanded.range,
+            status: "pending",
+            trigger: "manual",
           diagnostics: {
             execution: "site_collector",
             collectorId: collector.id,
@@ -302,92 +301,22 @@ export async function POST(request: Request) {
       },
       { status: 202 },
     );
-  }
-
-  // A private subnet is reachable from the site LAN, not from a Vercel
-  // serverless function. Queue it for a recently seen collector at the
-  // selected site; never attempt the sweep from the cloud runtime.
-  if (scope === "subnet") {
-    if (!siteId) {
-      return json(
-        { error: "choose the site where this private network is located" },
-        { status: 400 },
-      );
     }
 
-    const expanded = expandRange(range);
-    if (!expanded) {
-      return json(
-        { error: "enter a valid private range containing no more than 254 hosts" },
-        { status: 400 },
-      );
-    }
+    // No collector: sweep the range directly from this server. It reaches
+    // whatever this server can reach — a LAN beside the platform, a VPN, or
+    // a routed network — and lists every MikroTik that answers.
+    const result = await runDiscovery({
+      tenantId,
+      scope: "subnet",
+      ...(site ? { siteId: site.id } : {}),
+      range: expanded.range,
+      ...(snmpCommunity ? { snmpCommunity } : {}),
+      trigger: "manual",
+      audit: auditContext(auth.session, request),
+    });
 
-    const now = Date.now();
-    const collector = await withTenant(tenantId, (tx) =>
-      tx.siteCollector.findFirst({
-        where: {
-          tenantId,
-          siteId,
-          status: "online",
-          lastSeenAt: { gte: new Date(now - 2 * 60 * 1000) },
-        },
-        orderBy: { lastSeenAt: "desc" },
-        select: { id: true, name: true, lastSeenAt: true },
-      }),
-    );
-
-    if (!collector) {
-      return json(
-        {
-          error:
-            "no online discovery collector is connected to this site. Enrol and start a collector on the site's local network, then try again.",
-          code: "site_collector_unavailable",
-        },
-        { status: 409 },
-      );
-    }
-
-    const job = await withTenant(tenantId, (tx) =>
-      tx.discoveryJob.create({
-        data: {
-          tenantId,
-          siteId,
-          scope: "collector",
-          target: expanded.range,
-          status: "pending",
-          trigger: "manual",
-        },
-        select: { id: true, createdAt: true },
-      }),
-    );
-
-    await audit(
-      auditContext(auth.session, request),
-      "router.discovery_queued",
-      "discovery_job",
-      job.id,
-      {
-        after: {
-          scope: "collector",
-          target: expanded.range,
-          siteId,
-          collectorId: collector.id,
-        },
-      },
-    );
-
-    return json(
-      {
-        jobId: job.id,
-        status: "pending",
-        scope: "collector",
-        target: expanded.range,
-        collector: { id: collector.id, name: collector.name },
-        message: "Discovery queued for the site's local collector.",
-      },
-      { status: 202 },
-    );
+    return json(result, { status: 200 });
   }
 
   const result = await runDiscovery({

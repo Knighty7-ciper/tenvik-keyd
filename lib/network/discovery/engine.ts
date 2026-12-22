@@ -47,6 +47,7 @@ import {
   collectLldpNeighbors,
   collectRouterInterfaces,
   collectRouterNeighbors,
+  collectSubnetSweep,
   type CollectorOutcome,
 } from "./collectors";
 import {
@@ -588,6 +589,13 @@ export async function persistDiscoveredDevices(
   return { ids, newDevices, updatedDevices };
 }
 
+/** What a run was aimed at, as recorded on the job row. */
+function targetOf(request: DiscoveryRequest): string | null {
+  if (request.scope === "seed") return request.seedDeviceId ?? null;
+  if (request.scope === "subnet") return request.range ?? null;
+  return request.siteId ?? null;
+}
+
 /**
  * Run a discovery and write down what it found.
  *
@@ -597,12 +605,6 @@ export async function persistDiscoveredDevices(
 export async function runDiscovery(
   request: DiscoveryRequest,
 ): Promise<DiscoveryRunResult> {
-  if (request.scope === "subnet") {
-    throw new Error(
-      "private subnet discovery must be queued to a site collector; the cloud runtime cannot scan an operator LAN",
-    );
-  }
-
   const startedAt = Date.now();
   const { tenantId } = request;
 
@@ -614,10 +616,7 @@ export async function runDiscovery(
         tenantId,
         siteId: request.siteId ?? null,
         scope: request.scope,
-        target:
-          request.scope === "seed"
-            ? (request.seedDeviceId ?? null)
-            : (request.siteId ?? null),
+        target: targetOf(request),
         status: "running",
         trigger: request.trigger ?? "manual",
         startedAt: new Date(),
@@ -635,12 +634,24 @@ export async function runDiscovery(
   let inferredSiteId: string | null = request.siteId ?? null;
 
   try {
-    {
+    if (request.scope === "subnet") {
+      // Sweep the range directly from the platform. This needs no site
+      // collector: it reaches whatever the server itself can route to.
+      if (!request.range) {
+        throw new Error("which private network range should the discovery sweep?");
+      }
+      const sweep = await collectSubnetSweep({ range: request.range });
+      outcomes.push(sweep);
+
+      // A sweep of a range has no seed router to anchor it, so its devices
+      // are attached to the site the operator chose, or left unattached.
+      inferredSiteId = request.siteId ?? null;
+    } else {
       const seeds = await seedRoutersFor(tenantId, request);
       if (seeds.length === 0) {
         throw new Error(
           request.scope === "site"
-            ? "that site has no registered routers to discover from — register one first, or run a private subnet scan through its site collector"
+            ? "that site has no registered routers to discover from — register one first, or sweep the range where it sits"
             : "which router should the discovery start from?",
         );
       }
@@ -655,8 +666,7 @@ export async function runDiscovery(
       }
 
       // The site the devices belong to is the site of the router they
-      // were found through. A sweep of a range has no such anchor, so its
-      // devices are left unattached until somebody says where they are.
+      // were found through.
       inferredSiteId =
         request.siteId ?? seeds.find((seed) => seed.siteId)?.siteId ?? null;
     }
@@ -690,10 +700,7 @@ export async function runDiscovery(
         {
           after: {
             scope: request.scope,
-            target:
-              request.scope === "seed"
-                ? request.seedDeviceId
-                : request.siteId,
+            target: targetOf(request),
             trigger: request.trigger ?? "manual",
             found: merged.length,
             newDevices,
@@ -779,10 +786,7 @@ export async function runDiscovery(
       jobId: job.id,
       status,
       scope: request.scope,
-      target:
-        request.scope === "seed"
-          ? (request.seedDeviceId ?? null)
-          : (request.siteId ?? null),
+      target: targetOf(request),
       found: merged.length,
       newDevices,
       updatedDevices,
