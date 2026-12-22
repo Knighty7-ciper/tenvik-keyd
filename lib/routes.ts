@@ -500,6 +500,33 @@ export const ROUTES: RouteDef[] = [
     hidden: true,
     description: "Redirects to Users; service periods are managed on each user",
   },
+  {
+    path: "/dashboard/user-import",
+    label: "Import Users",
+    group: "Users",
+    access: "authenticated",
+    roles: ["admin", "manager"],
+    hidden: true,
+    description: "Bulk import subscribers from a spreadsheet",
+  },
+  {
+    path: "/dashboard/user-groups",
+    label: "User Groups",
+    group: "Users",
+    access: "authenticated",
+    roles: ["admin", "manager"],
+    hidden: true,
+    description: "Organise subscribers into groups for targeting",
+  },
+  {
+    path: "/dashboard/user-activity",
+    label: "User Activity",
+    group: "Users",
+    access: "authenticated",
+    roles: ["admin", "manager", "accountant"],
+    hidden: true,
+    description: "Log of actions taken on subscriber accounts",
+  },
 
   // Billing
   {
