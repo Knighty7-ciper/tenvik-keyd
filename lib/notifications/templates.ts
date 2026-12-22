@@ -70,8 +70,8 @@ export interface ReceiptContext extends CustomerMessageContext {
   kind: "receipt";
   /** The amount paid, in minor units (cents). */
   amountMinor: bigint;
-  /** The invoice the payment settles. */
-  invoiceNumber: string;
+  /** The invoice the payment settles, when one exists. */
+  invoiceNumber?: string;
   /** When the payment was received. */
   paidOn: Date;
 }
@@ -126,8 +126,8 @@ export interface ReactivationContext extends CustomerMessageContext {
   kind: "reactivation";
   /** The amount paid, in minor units (cents). */
   amountMinor: bigint;
-  /** The invoice the payment settles. */
-  invoiceNumber: string;
+  /** The invoice the payment settles, when one exists. */
+  invoiceNumber?: string;
   /** When the payment was received. */
   paidOn: Date;
 }
@@ -153,8 +153,12 @@ export type TemplateContext =
 export function renderReceipt(context: ReceiptContext): string {
   const amount = money(context.amountMinor, context.currency);
 
+  const invoiceLine = context.invoiceNumber
+    ? ` for invoice ${context.invoiceNumber}`
+    : "";
+
   return [
-    `Hi ${context.customerName}, we have received your payment of ${amount} for invoice ${context.invoiceNumber}.`,
+    `Hi ${context.customerName}, we have received your payment of ${amount}${invoiceLine}.`,
     `Access number: ${context.accessNumber}`,
     `Paid on: ${formatDate(context.paidOn)}`,
   ].join("\n");
@@ -240,8 +244,12 @@ export function renderSuspension(context: SuspensionContext): string {
 export function renderReactivation(context: ReactivationContext): string {
   const amount = money(context.amountMinor, context.currency);
 
+  const invoiceLine = context.invoiceNumber
+    ? ` for invoice ${context.invoiceNumber}`
+    : "";
+
   return [
-    `Hi ${context.customerName}, we have received your payment of ${amount} for invoice ${context.invoiceNumber}. Your access on ${context.accessNumber} has been restored.`,
+    `Hi ${context.customerName}, we have received your payment of ${amount}${invoiceLine}. Your access on ${context.accessNumber} has been restored.`,
     `Payment received on ${formatDate(context.paidOn)}`,
   ].join("\n");
 }

@@ -966,28 +966,51 @@ export async function handleReleaseService(ctx: JobContext): Promise<JobResult> 
     );
 
     if (customer?.phone) {
-      // Receipt for the payment.
-      const invoiceNumber =
+      // Receipt for the payment. Prefer the renewal invoice when a
+      // renewal happened; otherwise look up the invoice the payment
+      // settled (trial conversion, expired subscription, etc.).
+      let invoiceNumber =
         renewal && renewal.ok && renewal.invoiceNumber
           ? renewal.invoiceNumber
           : null;
 
-      if (invoiceNumber) {
-        await queueNotification({
-          tenantId: ctx.tenantId,
-          kind: "receipt",
-          channel: "sms",
-          recipient: customer.phone,
-          context: {
-            kind: "receipt",
-            customerName: customer.fullName,
-            accessNumber: customer.accountNumber,
-            amountMinor: outcome.amountMinor,
-            invoiceNumber,
-            paidOn: outcome.settledAt ?? new Date(),
-          },
-        });
+      if (!invoiceNumber) {
+        const allocation = await withTenant(ctx.tenantId, (tx) =>
+          tx.paymentAllocation.findFirst({
+            where: {
+              tenantId: ctx.tenantId,
+              paymentIntentId: intentId,
+              invoiceId: { not: null },
+            },
+            select: { invoiceId: true },
+            orderBy: { createdAt: "asc" },
+          }),
+        );
+        if (allocation?.invoiceId) {
+          const invoice = await withTenant(ctx.tenantId, (tx) =>
+            tx.invoice.findFirst({
+              where: { id: allocation.invoiceId!, tenantId: ctx.tenantId },
+              select: { number: true },
+            }),
+          );
+          invoiceNumber = invoice?.number ?? null;
+        }
       }
+
+      await queueNotification({
+        tenantId: ctx.tenantId,
+        kind: "receipt",
+        channel: "sms",
+        recipient: customer.phone,
+        context: {
+          kind: "receipt",
+          customerName: customer.fullName,
+          accessNumber: customer.accountNumber,
+          amountMinor: outcome.amountMinor,
+          invoiceNumber: invoiceNumber ?? undefined,
+          paidOn: outcome.settledAt ?? new Date(),
+        },
+      });
 
       // Reactivation notice if the subscription was suspended before.
       if (outcome.wasSuspended) {
@@ -1001,7 +1024,7 @@ export async function handleReleaseService(ctx: JobContext): Promise<JobResult> 
             customerName: customer.fullName,
             accessNumber: customer.accountNumber,
             amountMinor: outcome.amountMinor,
-            invoiceNumber: invoiceNumber ?? "",
+            invoiceNumber: invoiceNumber ?? undefined,
             paidOn: outcome.settledAt ?? new Date(),
           },
         });
