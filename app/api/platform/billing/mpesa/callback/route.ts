@@ -113,8 +113,8 @@ export async function POST(request: Request) {
       if (payment.planVersionId !== payment.subscription.planVersionId) {
         throw new Error("Payment plan version no longer matches the workspace subscription.");
       }
-      if (payment.subscription.status !== "trialing") {
-        throw new Error("Payment was received but the workspace subscription is no longer trialing.");
+      if (!["trialing", "expired", "past_due"].includes(payment.subscription.status)) {
+        throw new Error("Payment was received but the workspace subscription is no longer payable.");
       }
 
       const now = new Date();
@@ -126,7 +126,7 @@ export async function POST(request: Request) {
           id: payment.platformSubscriptionId,
           tenantId: payment.tenantId,
           planVersionId: payment.planVersionId,
-          status: "trialing",
+          status: { in: ["trialing", "expired", "past_due"] },
         },
         data: {
           status: "active",

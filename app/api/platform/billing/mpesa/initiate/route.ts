@@ -101,11 +101,11 @@ export async function POST(request: Request) {
 
   const checkout = await withTenant(tenantId, async (tx) => {
     const subscription = await tx.platformSubscription.findFirst({
-      where: { tenantId: tenantId, status: "trialing" },
+      where: { tenantId: tenantId, status: { in: ["trialing", "expired", "past_due"] } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       include: { planVersion: true },
     });
-    if (!subscription) return { error: "No trialing Tenvik subscription is available for payment." } as const;
+    if (!subscription) return { error: "No Tenvik subscription is available for payment." } as const;
 
     const existing = await tx.platformPayment.findUnique({
       where: {

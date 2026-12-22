@@ -123,7 +123,7 @@ export default async function WorkspaceSubscriptionPage({
             </dl>
           </section>
 
-          {subscription.status === "trialing" ? (
+          {subscription.status === "trialing" || subscription.status === "expired" || subscription.status === "past_due" ? (
             <div className="mt-5">
               <PlatformMpesaCheckout
                 slug={slug}
