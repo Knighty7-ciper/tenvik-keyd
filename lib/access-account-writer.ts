@@ -27,7 +27,6 @@ import { withTenant } from "@/lib/db";
 import { encryptCredential, readCredential } from "@/lib/credentials";
 import { generateRadiusPassword } from "@/lib/radius/password";
 import { resolveRouter } from "@/lib/network/router-target";
-import { reconcileAccessAccountThroughConnector } from "@/lib/network/connector/access-account";
 import { profileNameFor } from "@/lib/network/mikrotik-profiles";
 import { supportsPackageAccess } from "@/lib/plans/availability";
 import { RouterOsClient } from "@/lib/network/routeros";
@@ -210,26 +209,6 @@ async function applyToRouters(params: {
   const routerIds = params.routerIds;
 
   for (const routerId of routerIds) {
-    // A connector-bound router is reached only through its connector, the
-    // same rule that governs every other local write.
-    if (params.mode === "remove") {
-      const viaConnector = await reconcileAccessAccountThroughConnector({
-        tenantId: params.tenantId,
-        subscriptionId: params.subscriptionId,
-        nasDeviceId: routerId,
-        accessType: params.accessType === "hotspot" ? "hotspot" : "pppoe",
-        account: { username: params.username, state: "absent" },
-      });
-      if (viaConnector.status !== "unmanaged") {
-        notes.push(
-          viaConnector.status === "applied"
-            ? `${routerId}: the account was removed from it`
-            : `${routerId}: ${viaConnector.detail}`,
-        );
-        continue;
-      }
-    }
-
     const resolved = await resolveRouter(params.tenantId, routerId);
     if (!resolved.ok) {
       notes.push(`${routerId}: ${resolved.error}`);
