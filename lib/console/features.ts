@@ -29,11 +29,14 @@
 export type FeatureStatus = "live" | "partial" | "planned";
 
 export type FeatureCategory =
-  | "Network"
-  | "Subscribers"
-  | "Billing"
-  | "Support"
-  | "System";
+  | "Dashboard"
+  | "Users"
+  | "Plans"
+  | "Router Settings"
+  | "Communication"
+  | "Payments"
+  | "Reports"
+  | "System Config";
 
 export interface Feature {
   /** Stable, so the roadmap and the code can refer to it. */
@@ -72,7 +75,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "radius",
     name: "RADIUS authentication",
-    category: "Network",
+    category: "Router Settings",
     status: "partial",
     summary:
       "Subscriber names, the secrets they dial in with, and the attributes that come back on an Access-Accept.",
@@ -87,7 +90,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "radius-in-router",
     name: "Local RouterOS authentication",
-    category: "Network",
+    category: "Router Settings",
     status: "live",
     summary:
       "A MikroTik that authenticates PPPoE or HotSpot subscribers from its local account tables.",
@@ -100,7 +103,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "radius-accounting",
     name: "RADIUS accounting",
-    category: "Network",
+    category: "Router Settings",
     status: "partial",
     summary:
       "Bytes and seconds off the wire, so a subscriber can be billed for what they actually used.",
@@ -115,7 +118,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "radius-failover",
     name: "RADIUS failover",
-    category: "Network",
+    category: "Router Settings",
     status: "planned",
     summary:
       "Two servers, one secret per NAS, and a way to change a live session's policy without dropping it.",
@@ -129,7 +132,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "ipv4",
     name: "IPv4 addressing and IPAM",
-    category: "Network",
+    category: "Router Settings",
     status: "partial",
     summary:
       "Pools, allocation, overlap checking, and the address a subscriber is handed.",
@@ -142,7 +145,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "ipv6",
     name: "IPv6 addressing",
-    category: "Network",
+    category: "Router Settings",
     status: "planned",
     summary:
       "A delegated prefix per site, a /64 per subscriber, and the accounting that stops a v6 customer being a free ride.",
@@ -154,7 +157,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "mikrotik-api",
     name: "MikroTik API",
-    category: "Network",
+    category: "Router Settings",
     status: "partial",
     summary:
       "Reading and writing the router: register it, wire it to RADIUS, push an address, pull a counter.",
@@ -167,7 +170,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "cpe",
     name: "CPE management",
-    category: "Network",
+    category: "Router Settings",
     status: "planned",
     summary:
       "The router in the customer's house — its firmware, its Wi-Fi, its LAN, and its state when it stops answering.",
@@ -180,7 +183,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "fup",
     name: "Fair Use Policy",
-    category: "Network",
+    category: "Router Settings",
     status: "partial",
     summary:
       "The cap on a plan, the throttle when it is passed, and the decision written down.",
@@ -195,7 +198,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "netflow",
     name: "NetFlow accounting",
-    category: "Network",
+    category: "Router Settings",
     status: "planned",
     summary:
       "Flow records from the router, so the platform can say who used which megabyte — not only what the subscriber's own session claims.",
@@ -209,7 +212,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "ip-hosts",
     name: "IP host categories",
-    category: "Network",
+    category: "Router Settings",
     status: "planned",
     summary:
       "Named groups of addresses — the staff range, the CCTV range, the customer servers — and the policy that applies to each.",
@@ -221,7 +224,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "hardware",
     name: "Hardware estate",
-    category: "Network",
+    category: "Router Settings",
     status: "partial",
     summary:
       "What is in the racks and on the poles: routers, OLTs, switches, CPE, antennas and power.",
@@ -234,7 +237,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "nas-types",
     name: "NAS types",
-    category: "Network",
+    category: "Router Settings",
     status: "partial",
     summary:
       "The kind of router on the other end of the RADIUS conversation, and the attributes it needs.",
@@ -247,7 +250,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "network-sites",
     name: "Network sites",
-    category: "Network",
+    category: "Router Settings",
     status: "live",
     summary:
       "The estate: every location, its routers, its subscribers and its revenue, in one place.",
@@ -258,7 +261,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "psk",
     name: "Pre-shared keys",
-    category: "Network",
+    category: "Router Settings",
     status: "planned",
     summary:
       "A separate key per site, per tenant and per customer link — for the point-to-point links that do not go through RADIUS at all.",
@@ -270,7 +273,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "traffic-class",
     name: "Traffic classes",
-    category: "Network",
+    category: "Router Settings",
     status: "planned",
     summary:
       "Voice, video, bulk and management as named classes, with a promise attached to each.",
@@ -282,7 +285,7 @@ export const NETWORK_FEATURES: Feature[] = [
   {
     id: "coverage",
     name: "Coverage maps",
-    category: "Network",
+    category: "Router Settings",
     status: "planned",
     summary:
       "Where the signal actually reaches — the towers, their radius, and the households inside it.",
@@ -299,7 +302,7 @@ export const FEATURES: Feature[] = [
   {
     id: "subscribers",
     name: "Subscriber record",
-    category: "Subscribers",
+    category: "Users",
     status: "live",
     summary: "The customer, their plan, their site, their access account and their money.",
     href: "/dashboard/subscribers",
@@ -307,7 +310,7 @@ export const FEATURES: Feature[] = [
   {
     id: "plans",
     name: "Plans and pricing",
-    category: "Subscribers",
+    category: "Plans",
     status: "live",
     summary: "The package, its price, its speed, its cap and the RADIUS group it maps to.",
     href: "/dashboard/plans",
@@ -315,7 +318,7 @@ export const FEATURES: Feature[] = [
   {
     id: "subscriptions",
     name: "Users and service periods",
-    category: "Subscribers",
+    category: "Users",
     status: "live",
     summary: "Customer access, active service periods, trials and expiries.",
     href: "/dashboard/subscribers",
@@ -323,7 +326,7 @@ export const FEATURES: Feature[] = [
   {
     id: "invoices",
     name: "Invoicing",
-    category: "Billing",
+    category: "Payments",
     status: "live",
     summary: "Invoices raised from the ledger, with the balance carried forward.",
     href: "/dashboard/invoices",
@@ -331,7 +334,7 @@ export const FEATURES: Feature[] = [
   {
     id: "payments",
     name: "M-Pesa collection",
-    category: "Billing",
+    category: "Payments",
     status: "live",
     summary: "STK push, the callback, and the reconciliation against the bank.",
     href: "/dashboard/payments",
@@ -339,7 +342,7 @@ export const FEATURES: Feature[] = [
   {
     id: "arrears",
     name: "Arrears and dunning",
-    category: "Billing",
+    category: "Payments",
     status: "live",
     summary: "What is owed, how old it is, and what was done about it.",
     href: "/dashboard/arrears",
@@ -347,7 +350,7 @@ export const FEATURES: Feature[] = [
   {
     id: "plan-economics",
     name: "Plan economics",
-    category: "Billing",
+    category: "Payments",
     status: "live",
     summary: "What each plan brings in and what it is not collecting.",
     href: "/dashboard/profitability",
@@ -355,14 +358,14 @@ export const FEATURES: Feature[] = [
   {
     id: "ledger",
     name: "Double-entry ledger",
-    category: "Billing",
+    category: "Payments",
     status: "live",
     summary: "Every shilling, on both sides, with the trial balance proved.",
   },
   {
     id: "tickets",
     name: "Tickets",
-    category: "Support",
+    category: "Communication",
     status: "live",
     summary: "A support request, its state, and the subscriber it belongs to.",
     href: "/dashboard/tickets",
@@ -370,7 +373,7 @@ export const FEATURES: Feature[] = [
   {
     id: "vouchers",
     name: "Prepaid vouchers",
-    category: "Support",
+    category: "Communication",
     status: "live",
     summary: "PPPoE and HotSpot access codes made, sold, redeemed and expired, with sheets to print.",
     href: "/dashboard/vouchers",
@@ -378,7 +381,7 @@ export const FEATURES: Feature[] = [
   {
     id: "customer-portal",
     name: "Customer portal",
-    category: "Support",
+    category: "Communication",
     status: "live",
     summary: "The customer's own page: balance, plan, usage, top-up and a way to ask for help.",
     href: "/portal/login",
@@ -386,7 +389,7 @@ export const FEATURES: Feature[] = [
   {
     id: "hotspot-portal",
     name: "Hotspot portal",
-    category: "Support",
+    category: "Communication",
     status: "live",
     summary: "The page a customer sees on the wifi before they have an account.",
     href: "/dashboard/hotspot",
@@ -394,7 +397,7 @@ export const FEATURES: Feature[] = [
   {
     id: "staff",
     name: "Staff and roles",
-    category: "System",
+    category: "System Config",
     status: "live",
     summary: "Who can sign in, what they can do, and which organisation they are in.",
     href: "/dashboard/settings",
@@ -402,14 +405,14 @@ export const FEATURES: Feature[] = [
   {
     id: "audit",
     name: "Audit trail",
-    category: "System",
+    category: "System Config",
     status: "live",
     summary: "Every change, who made it, and when. Including every sign-in attempt.",
   },
   {
     id: "api-keys",
     name: "API keys and webhooks",
-    category: "System",
+    category: "System Config",
     status: "live",
     summary: "Scoped keys for the published API, and signed webhook deliveries.",
     href: "/dashboard/integrations",
@@ -417,7 +420,7 @@ export const FEATURES: Feature[] = [
   {
     id: "field-ops",
     name: "Field work orders",
-    category: "System",
+    category: "System Config",
     status: "live",
     summary:
       "An installation or repair assigned to a technician, worked on a phone, and closed against the subscriber record.",
@@ -426,7 +429,7 @@ export const FEATURES: Feature[] = [
   {
     id: "inventory",
     name: "Stock and movements",
-    category: "System",
+    category: "System Config",
     status: "live",
     summary:
       "What equipment exists, what has been issued, and what has come back.",
@@ -435,7 +438,7 @@ export const FEATURES: Feature[] = [
   {
     id: "crm-timeline",
     name: "Customer history",
-    category: "Subscribers",
+    category: "Users",
     status: "live",
     summary:
       "One customer's contacts, service changes, tickets, payments, network events and notes, in the order they happened.",
@@ -444,7 +447,7 @@ export const FEATURES: Feature[] = [
   {
     id: "reports",
     name: "Reporting and exports",
-    category: "Billing",
+    category: "Reports",
     status: "live",
     summary:
       "Cohorts, retention, plan economics, network use, a forecast, and the same figures as a spreadsheet.",
