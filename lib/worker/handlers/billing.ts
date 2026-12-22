@@ -982,19 +982,11 @@ export async function handleReleaseService(ctx: JobContext): Promise<JobResult> 
               paymentIntentId: intentId,
               invoiceId: { not: null },
             },
-            select: { invoiceId: true },
+            include: { invoice: { select: { number: true } } },
             orderBy: { createdAt: "asc" },
           }),
         );
-        if (allocation?.invoiceId) {
-          const invoice = await withTenant(ctx.tenantId, (tx) =>
-            tx.invoice.findFirst({
-              where: { id: allocation.invoiceId!, tenantId: ctx.tenantId },
-              select: { number: true },
-            }),
-          );
-          invoiceNumber = invoice?.number ?? null;
-        }
+        invoiceNumber = allocation?.invoice?.number ?? null;
       }
 
       await queueNotification({
@@ -1786,6 +1778,31 @@ async function handleCheckTrialExpiry(ctx: JobContext): Promise<JobResult> {
  * that has a phone number. The invoice and amount due are pulled from the
  * customer's open or overdue invoice, when one exists.
  */
+/**
+ * Returns true when a notification of the given kind was already queued
+ * for the given recipient within the last 24 hours. Used to prevent
+ * repeated messages on hourly runs.
+ */
+async function hasRecentNotification(
+  tenantId: string,
+  kind: string,
+  recipient: string,
+  since: Date,
+): Promise<boolean> {
+  const recent = await withTenant(tenantId, (tx) =>
+    tx.notification.findFirst({
+      where: {
+        tenantId,
+        kind,
+        recipient,
+        createdAt: { gt: since },
+      },
+      select: { id: true },
+    }),
+  );
+  return recent !== null;
+}
+
 async function handleQueueExpiryWarnings(ctx: JobContext): Promise<JobResult> {
   const now = new Date();
   const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
@@ -1822,18 +1839,14 @@ async function handleQueueExpiryWarnings(ctx: JobContext): Promise<JobResult> {
 
     // Dedup: skip if a notification of this kind was already queued for
     // this customer within the last 24 hours.
-    const recentExpiry = await withTenant(ctx.tenantId, (tx) =>
-      tx.notification.findFirst({
-        where: {
-          tenantId: ctx.tenantId,
-          kind: "expiry_warning",
-          recipient: sub.customer.phone as string,
-          createdAt: { gt: twentyFourHoursAgo },
-        },
-        select: { id: true },
-      }),
-    );
-    if (recentExpiry) {
+    if (
+      await hasRecentNotification(
+        ctx.tenantId,
+        "expiry_warning",
+        sub.customer.phone as string,
+        twentyFourHoursAgo,
+      )
+    ) {
       skipped += 1;
       continue;
     }
@@ -1968,18 +1981,14 @@ async function handleQueueDunning(ctx: JobContext): Promise<JobResult> {
 
     // Dedup: skip if a dunning notification was already queued for this
     // customer within the last 24 hours.
-    const recentDunning = await withTenant(ctx.tenantId, (tx) =>
-      tx.notification.findFirst({
-        where: {
-          tenantId: ctx.tenantId,
-          kind: "dunning",
-          recipient: inv.customer.phone as string,
-          createdAt: { gt: twentyFourHoursAgoDunning },
-        },
-        select: { id: true },
-      }),
-    );
-    if (recentDunning) {
+    if (
+      await hasRecentNotification(
+        ctx.tenantId,
+        "dunning",
+        inv.customer.phone as string,
+        twentyFourHoursAgoDunning,
+      )
+    ) {
       skipped += 1;
       continue;
     }
