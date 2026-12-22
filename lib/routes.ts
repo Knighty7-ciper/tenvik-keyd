@@ -555,6 +555,33 @@ export const ROUTES: RouteDef[] = [
     hidden: true,
     description: "Redirects to Plan economics in the Billing workspace",
   },
+  {
+    path: "/dashboard/payment-methods",
+    label: "Payment Methods",
+    group: "Payments",
+    access: "authenticated",
+    roles: ["admin", "manager"],
+    hidden: true,
+    description: "Configure M-Pesa, bank and cash collection channels",
+  },
+  {
+    path: "/dashboard/refunds",
+    label: "Refunds",
+    group: "Payments",
+    access: "authenticated",
+    roles: ["admin", "manager", "accountant"],
+    hidden: true,
+    description: "Process and track refunds issued to subscribers",
+  },
+  {
+    path: "/dashboard/reconciliation",
+    label: "Reconciliation",
+    group: "Payments",
+    access: "authenticated",
+    roles: ["admin", "manager", "accountant"],
+    hidden: true,
+    description: "Match collected payments against bank statements",
+  },
   // Network
   {
     path: "/dashboard/network-operations",
