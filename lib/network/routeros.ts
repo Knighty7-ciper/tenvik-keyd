@@ -633,6 +633,10 @@ export class RouterOsClient {
           ?.slice("=failure=".length) ??
         "the router refused the login";
 
+      // A refused login is a !trap followed by its !done. Consume the rest
+      // of the reply so the socket is not left one sentence behind if the
+      // caller tries again on the same connection.
+      await this.drainToDone();
       throw new RouterOsError(
         "RouterOS login failed: invalid credentials",
         reason,
@@ -672,11 +676,36 @@ export class RouterOsClient {
     ]);
 
     const failure = reply.find((w) => w.startsWith("=failure="));
-    if (failure) {
+    if (failure || reply[0] === "!trap" || reply[0] === "!fatal") {
+      const reason =
+        reply
+          .find((w) => w.startsWith("=message="))
+          ?.slice("=message=".length) ??
+        failure?.slice("=failure=".length) ??
+        "the router refused the login";
+      if (reply[0] !== "!fatal") await this.drainToDone();
       throw new RouterOsError(
         "RouterOS login failed: invalid credentials",
-        failure.slice("=failure=".length),
+        reason,
       );
+    }
+  }
+
+  /**
+   * Read the rest of a failed reply up to its !done.
+   *
+   * RouterOS does not end a command at !trap. An unknown `!trap` sentence is
+   * followed by more sentences — an unknown menu path answers with two !trap
+   * sentences — and then a !done. The !done is the terminator the next
+   * command relies on, so it must be consumed even though the error is
+   * already known. Used after a login trap; command() drains inline so it
+   * can report the first message.
+   */
+  private async drainToDone(): Promise<void> {
+    for (let i = 0; i < MAX_REPLY_SENTENCES; i++) {
+      const reply = await this.readSentence().catch(() => null);
+      const tag = reply?.[0];
+      if (!tag || tag === "!done" || tag === "!fatal") return;
     }
   }
 
@@ -1371,6 +1400,8 @@ export class RouterOsClient {
   private async readCommand(words: string[]): Promise<RouterOsReply[]> {
     const results: RouterOsReply[] = [];
     let current: RouterOsReply = {};
+    let trapMessage: string | null = null;
+    let finished = false;
 
     this.write(words);
 
@@ -1389,20 +1420,44 @@ export class RouterOsClient {
         continue;
       }
 
+      if (tag === "!trap") {
+        // RouterOS does NOT end the reply at !trap. More sentences follow —
+        // an unknown menu path answers with TWO !trap sentences — and then
+        // the final !done. Throwing on the first !trap left the rest in the
+        // socket, so every later command read the previous command's
+        // leftovers. On RouterOS 6.47.9 that showed up as an empty read-back
+        // of a RADIUS client that had just been created, and as the trap of
+        // one command reported as the failure of the next one ("no such
+        // command prefix" on a PPP secret that exists). Read to the !done,
+        // remember the first message, and throw once the reply is consumed.
+        const message =
+          reply.find((w) => w.startsWith("=message="))?.slice("=message=".length) ??
+          "unknown error";
+        if (trapMessage === null) trapMessage = message;
+        continue;
+      }
+
+      if (tag === "!fatal") {
+        // The router closes the connection after !fatal, so there is no
+        // trailing !done to wait for on this socket.
+        const message =
+          reply.find((w) => w.startsWith("=message="))?.slice("=message=".length) ??
+          reply[1] ??
+          "unknown error";
+        throw new RouterOsError(`RouterOS command failed: ${message}`);
+      }
+
       if (tag === "!done") {
         for (const w of reply.slice(1)) {
           const parsed = parseAttribute(w);
           if (parsed) current[parsed.key] = parsed.value;
         }
+        finished = true;
+        if (trapMessage !== null) {
+          throw new RouterOsError(`RouterOS command failed: ${trapMessage}`);
+        }
         if (Object.keys(current).length > 0) results.push(current);
         break;
-      }
-
-      if (tag === "!trap" || tag === "!fatal") {
-        const message =
-          reply.find((w) => w.startsWith("=message="))?.slice("=message=".length) ??
-          "unknown error";
-        throw new RouterOsError(`RouterOS command failed: ${message}`);
       }
     }
 
@@ -1411,7 +1466,7 @@ export class RouterOsClient {
     // answer would be a silent lie: the caller would believe it had the
     // whole list. A busy edge router returns more than fifty DHCP leases
     // and more than fifty firewall rules without noticing.
-    if (results.length >= MAX_REPLY_SENTENCES) {
+    if (!finished) {
       throw new RouterOsError(
         `RouterOS sent more than ${MAX_REPLY_SENTENCES} replies for "${words[0]}" and never ended the reply`,
       );
