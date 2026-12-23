@@ -54,6 +54,9 @@ export async function GET() {
         isActive: true,
         wiringStatus: true,
         lastVerifiedAt: true,
+        healthStatus: true,
+        healthCheckedAt: true,
+        osVersion: true,
         radiusServerIp: true,
         routerUsername: true,
         routerPassword: true,
@@ -81,6 +84,9 @@ export async function GET() {
       hasRouterPassword: Boolean(d.routerPassword),
       hasRadiusSecret: Boolean(d.radiusSecret),
       routerUsername: d.routerUsername,
+      healthStatus: d.healthStatus,
+      healthCheckedAt: d.healthCheckedAt,
+      osVersion: d.osVersion,
     })),
   });
 }
