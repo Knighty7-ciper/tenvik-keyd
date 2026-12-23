@@ -3,9 +3,8 @@ import { listNasDevices, listPlans } from "@/lib/data";
 import { withTenant } from "@/lib/db";
 import { hotspotBranding, portalUrlOrNull } from "@/lib/hotspot/portal";
 import { requestOriginOrNull } from "@/lib/request-origin";
-import { readMpesaSettings } from "@/lib/mpesa-settings";
 import { priceForSalesChannel } from "@/lib/plans/pricing";
-import { Card, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { HotspotSettings } from "@/components/hotspot-settings";
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
@@ -38,7 +37,6 @@ export default async function HotspotPortalPage() {
         select: { slug: true, name: true },
       }),
     ),
-    readMpesaSettings(session.tenantId),
   ] as const);
 
   const header = (
@@ -56,15 +54,7 @@ export default async function HotspotPortalPage() {
     );
   }
 
-  const [devices, plans, branding, tenant, mpesa] = loaded.value;
-
-  const canBuyOnline = Boolean(
-    mpesa.environment === "production" &&
-      mpesa.paybill.trim() &&
-      mpesa.consumerKey.trim() &&
-      mpesa.hasConsumerSecret &&
-      mpesa.hasPasskey,
-  );
+  const [devices, plans, branding, tenant] = loaded.value;
 
   // The address the operator is using now, so the copy button and the
   // router setup agree. APP_URL remains the fallback for a request with no
@@ -128,19 +118,6 @@ export default async function HotspotPortalPage() {
         }))}
       />
 
-      <div className="mt-4">
-        <Card title="What the customer sees">
-          <ul className="space-y-1.5 text-sm text-zinc-400">
-            <li>Voucher code from the counter → access.</li>
-            <li>
-              {canBuyOnline
-                ? "Package → M-Pesa prompt → access."
-                : "Package → voucher from the provider."}
-            </li>
-            <li>Phone-number recovery: available — scan a number for an existing package.</li>
-          </ul>
-        </Card>
-      </div>
 
     </>
   );
