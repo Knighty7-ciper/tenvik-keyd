@@ -102,6 +102,8 @@ export async function GET(request: Request) {
         freeDiskKb: last?.freeDiskKb ?? null,
         uptimeSeconds: last?.uptimeSeconds ?? null,
         version: last?.version ?? null,
+        rxBytes: last?.rxBytes ?? null,
+        txBytes: last?.txBytes ?? null,
         error: last?.error ?? null,
         checkedAt: last?.checkedAt ?? null,
         // How long the router has been answering. This is the number that

@@ -8,6 +8,7 @@ import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
 
 import { DeviceDiscovery } from "@/components/device-discovery";
+import { RouterHealthCard } from "@/components/router-health-card";
 
 import { CheckCircleIcon } from "@/components/icons";
 
@@ -128,6 +129,8 @@ export default async function NetworkPage() {
           />
         </div>
       </section>
+
+      <RouterHealthCard />
 
       <DeviceDiscovery canManageNetwork={can(session.role, "manageNetwork")} />
     </>

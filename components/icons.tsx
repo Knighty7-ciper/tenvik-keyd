@@ -140,3 +140,23 @@ export function WarningIcon({ className }: IconProps) {
     </Svg>
   );
 }
+
+/** An upward arrow: traffic sent up. */
+export function ArrowUpIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M12 19V5" />
+      <path d="m6 11 6-6 6 6" />
+    </Svg>
+  );
+}
+
+/** A downward arrow: traffic received down. */
+export function ArrowDownIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M12 5v14" />
+      <path d="m18 13-6 6-6-6" />
+    </Svg>
+  );
+}
