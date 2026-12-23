@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { json } from "@/lib/http";
 import { apiPermission } from "@/lib/auth";
 import { audit, auditContext } from "@/lib/audit";

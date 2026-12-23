@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { json } from "@/lib/http";
 import { apiPermission } from "@/lib/auth";
 import { limit, BUDGETS } from "@/lib/rate-limit";
-import { audit, auditContext } from "@/lib/audit";
+import { auditContext } from "@/lib/audit";
 import { withTenant } from "@/lib/db";
 import { expandRange } from "@/lib/network/discover";
 import {

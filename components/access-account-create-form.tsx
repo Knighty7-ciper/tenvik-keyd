@@ -35,7 +35,6 @@ export interface AccessAccountCreateFormProps {
 export function AccessAccountCreateForm({
   subscribers,
   routers,
-  fixedAccessType,
 }: AccessAccountCreateFormProps) {
   const router = useRouter();
   const [subscriptionId, setSubscriptionId] = useState("");

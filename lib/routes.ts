@@ -478,6 +478,16 @@ export const ROUTES: RouteDef[] = [
     description: "Create a new service plan",
   },
   {
+    path: "/dashboard/plans/[id]",
+    label: "Edit Plan",
+    group: "Plans",
+    access: "authenticated",
+    roles: ["admin", "manager"],
+    hidden: true,
+    dynamic: true,
+    description: "Edit one service package",
+  },
+  {
     path: "/dashboard/plans/pricing",
     label: "Plan Pricing",
     group: "Plans",

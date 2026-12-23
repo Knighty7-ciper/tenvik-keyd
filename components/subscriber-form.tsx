@@ -147,6 +147,7 @@ export function SubscriberForm({
         password: string;
         durationMs: number;
         routerNote: string | null;
+        networkFailed: boolean;
       }
   >({ kind: "idle" });
 
@@ -185,16 +186,20 @@ export function SubscriberForm({
         return;
       }
 
+      const networkFailed = payload.router != null && !payload.router.ok;
+      const routerError = (payload.router?.error ?? "unknown error").replace(/\.+$/, "");
+
       setState({
         kind: "created",
         username: payload.radiusUsername ?? "",
         password: payload.radiusPassword ?? "",
         durationMs: payload.durationMs ?? 0,
+        networkFailed,
         routerNote:
           payload.router == null
             ? null
             : !payload.router.ok
-              ? `The subscriber was created, but network provisioning failed: ${payload.router.error ?? "unknown error"}. The provisioning job will retry.`
+              ? `The subscriber was created, but network provisioning failed: ${routerError}. The provisioning job will retry.`
               : payload.authAuthority === "freeradius"
                 ? "The account was provisioned in central FreeRADIUS for the assigned NAS."
                 : payload.authAuthority === "router_local"
@@ -214,10 +219,16 @@ export function SubscriberForm({
     return (
       <div className="rounded-panel border border-emerald-500/30 bg-emerald-500/10 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium text-emerald-400">
-            The subscriber is on service.
+          <p
+            className={`text-sm font-medium ${
+              state.networkFailed ? "text-amber-400" : "text-emerald-400"
+            }`}
+          >
+            {state.networkFailed
+              ? "The subscriber was saved, but is not on the network yet."
+              : "The subscriber is on service."}
           </p>
-          <span className="font-mono text-[11px] text-emerald-400/80">
+          <span className="font-mono text-[11px] text-zinc-500">
             {state.durationMs}ms
           </span>
         </div>
@@ -284,12 +295,12 @@ export function SubscriberForm({
             placeholder="ACC-0009"
             className="font-mono"
           />
-          <Input label="First name" name="firstName" placeholder="Grace" />
-          <Input label="Last name" name="lastName" placeholder="Wanjiru" />
           <Input
-            label="Phone (E.164)"
+            label="Phone number"
             name="phone"
-            placeholder="254712345009"
+            type="tel"
+            placeholder="0712 345 678"
+            hint="Any format: 0712 345 678, 254712345678 or +254712345678."
           />
           <Input
             label="Email"

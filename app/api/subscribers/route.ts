@@ -16,6 +16,7 @@ import { syncSubscriptionToRadius } from "@/lib/radius/sync";
 
 import { resolveSubscriptionProvisioningTarget } from "@/lib/radius/target";
 import { enforceSubscriberAllowance } from "@/lib/platform/allowance";
+import { normalisePhone } from "@/lib/phone";
 import { canCreateRecurringSubscription } from "@/lib/plans/availability";
 
 const Body = z.object({
@@ -23,11 +24,20 @@ const Body = z.object({
   firstName: z.string().trim().max(120).optional(),
   lastName: z.string().trim().max(120).optional(),
   accountNumber: z.string().optional(),
-  phone: z
-    .string()
-    .regex(/^254\d{9}$/, "Phone must be E.164, e.g. 254712345009")
-    .optional()
-    .or(z.literal("")),
+  phone: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim()
+        ? normalisePhone(value)
+        : value,
+    z
+      .string()
+      .regex(
+        /^254\d{9}$/,
+        "Enter a phone number like 0712 345 678, 254712345678 or +254712345678",
+      )
+      .optional()
+      .or(z.literal("")),
+  ),
   email: z.string().email().optional().or(z.literal("")),
   planId: z.string().uuid(),
   location: z.string().optional(),
@@ -130,7 +140,7 @@ export async function POST(req: Request) {
   );
 
   if (planPolicy) {
-    const policy = await resolveSubscriptionProvisioningTarget(session.tenantId, {
+    await resolveSubscriptionProvisioningTarget(session.tenantId, {
       accessType: (input.accessType ?? "pppoe") === "hotspot" ? "hotspot" : "pppoe",
       authAuthority: input.authAuthority,
       onlineTimeLimitSeconds: planPolicy.onlineTimeLimitSeconds,
@@ -218,13 +228,17 @@ export async function POST(req: Request) {
       return { error: "That PPPoE username is already in use." };
     }
 
+    const parts = input.fullName.trim().split(/\s+/).filter(Boolean);
+    const derivedFirst = parts[0] ?? null;
+    const derivedLast = parts.length > 1 ? parts.slice(1).join(" ") : null;
+
     const customer = await tx.customer.create({
       data: {
         tenantId: session.tenantId,
         accountNumber,
         fullName: input.fullName,
-        firstName: input.firstName ?? null,
-        lastName: input.lastName ?? null,
+        firstName: input.firstName ?? derivedFirst,
+        lastName: input.lastName ?? derivedLast,
         phone: input.phone || null,
         email: input.email || null,
         location: input.location || null,

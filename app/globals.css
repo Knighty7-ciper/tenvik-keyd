@@ -61,10 +61,14 @@
    * The four steps that carry text were computed against the white card
    * surface, not eyeballed:
    *
-   *   zinc-600  #6F737A   4.76:1  faint — eyebrows, labels, axis labels
-   *   zinc-500  #5F636A   6.04:1  muted — secondary body text
-   *   zinc-400  #454A52   8.92:1  secondary — body text
-   *   zinc-100  #16191C  15.63:1  headings
+   *   zinc-600  #4E535C   7.7:1   faint — eyebrows, labels, axis labels
+   *   zinc-500  #3E434C   9.9:1   muted — secondary body text
+   *   zinc-400  #2D323A  12.9:1   secondary — body text
+   *   zinc-100  #0E1014  19.0:1   headings
+   *
+   * The light theme's text steps are deliberately dark. Mid-grey text on a
+   * white card looks faint in a bright office and tires the eyes across a
+   * working day, so even the quietest label clears AAA.
    *
    * The step numbers keep their meaning in both themes:
    *
@@ -77,13 +81,13 @@
   --c-zinc-900: 255 255 255;
   --c-zinc-800: 230 230 225;
   --c-zinc-700: 211 211 206;
-  --c-zinc-600: 111 115 122;
-  --c-zinc-500: 95 99 106;
-  --c-zinc-400: 69 74 82;
-  --c-zinc-300: 47 52 59;
-  --c-zinc-200: 33 36 41;
-  --c-zinc-100: 22 25 28;
-  --c-zinc-50: 12 14 16;
+  --c-zinc-600: 78 83 92;
+  --c-zinc-500: 62 67 76;
+  --c-zinc-400: 45 50 58;
+  --c-zinc-300: 31 35 42;
+  --c-zinc-200: 22 25 31;
+  --c-zinc-100: 14 16 20;
+  --c-zinc-50: 8 9 12;
 
   /* The brand green.
    *
@@ -667,8 +671,8 @@ body {
 
   /* THE MARQUEE.
 
-     A single line of mono text, scrolling. The mask fades both ends, so
-     the strip reads as continuing past the edge of the page rather than
+     A single line of mono text, scrolling. The mask fades both ends, so the
+     strip reads as continuing past the edge of the page rather than
      starting and stopping at it. */
   .site-marquee {
     -webkit-mask-image: linear-gradient(

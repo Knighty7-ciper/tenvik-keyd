@@ -1,10 +1,13 @@
+import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
-import { PageHeader } from "@/components/ui";
+import { DEFAULT_PLAN_DEFAULTS } from "@/lib/settings";
+import { Card, PageHeader } from "@/components/ui";
+import { PlanCreateForm } from "@/components/plan-forms";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "New plan — Tenvik",
+  title: "New package — Tenvik",
 };
 
 export default async function NewPlanPage() {
@@ -12,14 +15,27 @@ export default async function NewPlanPage() {
 
   return (
     <>
+      <div className="mb-3">
+        <Link
+          href="/dashboard/plans"
+          className="text-[12.5px] font-medium text-zinc-500 transition-colors hover:text-zinc-100"
+        >
+          ← Back to packages
+        </Link>
+      </div>
       <PageHeader
-        title="New plan"
-        description="Create a new service plan with pricing, speed and data allowance."
+        title="New package"
+        description="Define the offer and the service. Tenvik handles network identity and ISP policy."
       />
-      <p className="text-[13px] leading-relaxed text-zinc-500">
-        Define the plan name, speed, data cap and pricing. The plan becomes
-        available for sale once saved. Status: planned.
-      </p>
+      <div className="max-w-3xl">
+        <Card>
+          <div className="pt-2">
+            <PlanCreateForm
+              defaultValidityDays={DEFAULT_PLAN_DEFAULTS.defaultValidityDays}
+            />
+          </div>
+        </Card>
+      </div>
     </>
   );
 }

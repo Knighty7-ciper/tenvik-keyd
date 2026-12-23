@@ -26,6 +26,16 @@ export function normalisePhone(phone: string): string {
   return digits;
 }
 
+/**
+ * Normalise a number in any Kenyan format — 0712…, 254712…, +254 712…,
+ * with or without spaces or dashes — to 254XXXXXXXXX. Returns null when the
+ * result is not a valid Kenyan mobile number.
+ */
+export function normaliseKenyanPhone(phone: string): string | null {
+  const normalised = normalisePhone(phone);
+  return /^254\d{9}$/.test(normalised) ? normalised : null;
+}
+
 /** Whether two phone numbers are the same handset. */
 export function samePhone(a: string, b: string): boolean {
   return normalisePhone(a) === normalisePhone(b);

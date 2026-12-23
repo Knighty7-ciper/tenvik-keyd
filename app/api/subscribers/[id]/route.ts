@@ -21,6 +21,7 @@ import {
   SUSPEND_REASON,
 } from "@/lib/subscriptions/lifecycle";
 import { validateAccessPassword, validateAccessUsername } from "@/lib/access-accounts";
+import { normalisePhone } from "@/lib/phone";
 
 export const dynamic = "force-dynamic";
 
@@ -66,12 +67,21 @@ const EditBody = z.object({
   firstName: z.string().trim().max(120).optional(),
   lastName: z.string().trim().max(120).optional(),
   fullName: z.string().trim().min(1).max(240).optional(),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^254\d{9}$/, "Phone must be E.164, e.g. 254712345009")
-    .optional()
-    .or(z.literal("")),
+  phone: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim()
+        ? normalisePhone(value)
+        : value,
+    z
+      .string()
+      .trim()
+      .regex(
+        /^254\d{9}$/,
+        "Enter a phone number like 0712 345 678, 254712345678 or +254712345678",
+      )
+      .optional()
+      .or(z.literal("")),
+  ),
   email: z.string().trim().email().optional().or(z.literal("")),
   location: z.string().trim().max(240).optional(),
   latitude: z.coerce.number().min(-90).max(90).optional(),
@@ -558,9 +568,18 @@ async function editSubscription(
     }
 
     const customerData: Record<string, unknown> = {};
+    if (input.fullName !== undefined) {
+      customerData.fullName = input.fullName;
+      // The form asks for one name. Keep the split columns in step so
+      // search by first or last name still finds the customer.
+      const parts = input.fullName.trim().split(/\s+/).filter(Boolean);
+      if (input.firstName === undefined) customerData.firstName = parts[0] ?? null;
+      if (input.lastName === undefined) {
+        customerData.lastName = parts.length > 1 ? parts.slice(1).join(" ") : null;
+      }
+    }
     if (input.firstName !== undefined) customerData.firstName = input.firstName || null;
     if (input.lastName !== undefined) customerData.lastName = input.lastName || null;
-    if (input.fullName !== undefined) customerData.fullName = input.fullName;
     if (input.phone !== undefined) customerData.phone = input.phone || null;
     if (input.email !== undefined) customerData.email = input.email || null;
     if (input.location !== undefined) customerData.location = input.location || null;

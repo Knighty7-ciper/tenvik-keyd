@@ -326,12 +326,13 @@ export function VoucherStore({
             placeholder="Walk-in customer"
           />
           <Input
-            label="Phone"
+            label="Phone number"
             name="phone"
+            type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            placeholder="254712345009"
-            hint="E.164, used for the receipt and the expiry notice"
+            placeholder="0712 345 678"
+            hint="Any format: 07..., 254... or +254.... Used for the receipt and expiry notice."
           />
           {routers.length > 0 && (
             <Select

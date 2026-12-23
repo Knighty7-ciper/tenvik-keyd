@@ -132,23 +132,12 @@ export function SubscriberEditForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
-          label="First name"
-          name="firstName"
-          defaultValue={customer.firstName ?? ""}
-        />
-        <Input
-          label="Last name"
-          name="lastName"
-          defaultValue={customer.lastName ?? ""}
-        />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Input
-          label="Phone (E.164)"
+          label="Phone number"
           name="phone"
+          type="tel"
           defaultValue={customer.phone ?? ""}
-          placeholder="254712345009"
+          placeholder="0712 345 678"
+          hint="Any format: 0712 345 678, 254712345678 or +254712345678."
         />
         <Input
           label="Email"

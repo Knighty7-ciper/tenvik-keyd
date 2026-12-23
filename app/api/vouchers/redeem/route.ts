@@ -18,6 +18,7 @@ import {
 import { resolveRouter } from "@/lib/network/router-target";
 import { enforceSubscriberAllowance } from "@/lib/platform/allowance";
 import { RouterOsClient } from "@/lib/network/routeros";
+import { normalisePhone } from "@/lib/phone";
 
 /**
  * Redeem a voucher.
@@ -40,7 +41,12 @@ import { RouterOsClient } from "@/lib/network/routeros";
 const Body = z.object({
   code: z.string().min(1),
   fullName: z.string().min(1),
-  phone: z.string().regex(/^254\d{9}$/, "Phone must be E.164, e.g. 254712345009"),
+  phone: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() ? normalisePhone(value) : value),
+    z
+      .string()
+      .regex(/^254\d{9}$/, "Enter a phone number like 0712 345 678, 254712345678 or +254712345678"),
+  ),
   nasDeviceId: z.string().uuid().optional(),
   radiusPassword: z.string().optional(),
 });
