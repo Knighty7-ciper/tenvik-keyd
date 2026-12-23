@@ -51,6 +51,7 @@ export async function GET() {
         vendor: true,
         ipAddress: true,
         coaPort: true,
+        apiPort: true,
         isActive: true,
         wiringStatus: true,
         lastVerifiedAt: true,
@@ -77,6 +78,7 @@ export async function GET() {
       vendor: d.vendor,
       ipAddress: d.ipAddress,
       coaPort: d.coaPort,
+      apiPort: d.apiPort,
       isActive: d.isActive,
       wiringStatus: d.wiringStatus,
       lastVerifiedAt: d.lastVerifiedAt,
@@ -107,6 +109,7 @@ export async function POST(req: Request) {
   const radiusSecret = form.get("radiusSecret");
   const radiusServerIp = hostField(form.get("radiusServerIp"));
   const coaPort = Number.parseInt(String(form.get("coaPort") ?? "3799"), 10);
+  const apiPort = Number.parseInt(String(form.get("apiPort") ?? "8728"), 10);
 
   if (typeof name !== "string" || name.trim().length === 0) {
     return json({ error: "the router needs a name" }, { status: 400 });
@@ -127,6 +130,9 @@ export async function POST(req: Request) {
   }
   if (!Number.isInteger(coaPort) || coaPort < 1 || coaPort > 65535) {
     return json({ error: "the CoA port is not a port number" }, { status: 400 });
+  }
+  if (!Number.isInteger(apiPort) || apiPort < 1 || apiPort > 65535) {
+    return json({ error: "the API port is not a port number" }, { status: 400 });
   }
 
   const tenantId = session.tenantId;
@@ -163,6 +169,7 @@ export async function POST(req: Request) {
           radiusSecret: encryptedRadiusSecret,
           radiusServerIp,
           coaPort,
+          apiPort,
           wiringStatus: "unknown",
         },
       }),
@@ -220,6 +227,11 @@ export async function PUT(req: Request) {
   const radiusSecret = form.get("radiusSecret");
   const routerUsername = hostField(form.get("routerUsername"));
   const radiusServerIp = hostField(form.get("radiusServerIp"));
+  const apiPortRaw = form.get("apiPort");
+  const apiPort =
+    apiPortRaw === null
+      ? null
+      : Number.parseInt(String(apiPortRaw), 10);
 
   const tenantId = session.tenantId;
 
@@ -234,6 +246,9 @@ export async function PUT(req: Request) {
       data: {
         ...(routerUsername !== null ? { routerUsername } : {}),
         ...(radiusServerIp !== null ? { radiusServerIp } : {}),
+        ...(apiPort !== null && Number.isInteger(apiPort) && apiPort >= 1 && apiPort <= 65535
+          ? { apiPort }
+          : {}),
         ...(typeof routerPassword === "string" && routerPassword.length > 0
           ? {
               routerPassword: encryptSecret(routerPassword, {

@@ -856,6 +856,7 @@ model NasDevice {
   snmpCommunity String? @map("snmp_community")
 
   coaPort    Int       @default(3799) @map("coa_port")
+  apiPort    Int       @default(8728) @map("api_port")
   ipAddress  String?   @map("ip_address")
   isActive   Boolean   @default(true) @map("is_active")
   lastSeenAt DateTime? @map("last_seen_at")

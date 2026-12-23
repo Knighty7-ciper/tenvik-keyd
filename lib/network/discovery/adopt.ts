@@ -484,6 +484,7 @@ export async function adoptDevice(
     const data = {
       name: routerName,
       ipAddress: facts.ipAddress ?? host,
+      apiPort,
       routerUsername: username,
       routerPassword: encryptedPassword,
       macAddress: facts.macAddress ?? device.macAddress,

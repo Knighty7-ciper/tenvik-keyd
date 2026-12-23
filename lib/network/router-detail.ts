@@ -66,6 +66,7 @@ export interface RouterRecord {
   vendor: string;
   ipAddress: string | null;
   coaPort: number;
+  apiPort: number;
   isActive: boolean;
   wiringStatus: string;
   lastVerifiedAt: Date | null;
@@ -218,6 +219,7 @@ export async function routerRecord(
         vendor: true,
         ipAddress: true,
         coaPort: true,
+        apiPort: true,
         isActive: true,
         wiringStatus: true,
         lastVerifiedAt: true,
@@ -282,6 +284,7 @@ export async function readRouterLive(
         name: true,
         nasName: true,
         ipAddress: true,
+        apiPort: true,
         routerUsername: true,
         routerPassword: true,
       },
@@ -330,6 +333,7 @@ export async function readRouterLive(
   const credentials = row.routerUsername ? "router" : "environment";
   const client = new RouterOsClient({
     host: row.ipAddress ?? row.nasName,
+    port: row.apiPort,
     username,
     password: storedPassword,
     timeoutMs: LIVE_TIMEOUT_MS,

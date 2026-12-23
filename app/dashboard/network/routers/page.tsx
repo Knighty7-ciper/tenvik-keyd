@@ -12,7 +12,7 @@ type RouterRow = {
   nasName: string | null;
   ipAddress: string | null;
   routerUsername: string | null;
-  coaPort: number;
+  apiPort: number;
   healthStatus: string | null;
   osVersion: string | null;
   vendor: string | null;
@@ -96,7 +96,7 @@ export default function ManageRoutersPage() {
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Host</th>
               <th className="px-4 py-3">Username</th>
-              <th className="px-4 py-3">Port</th>
+              <th className="px-4 py-3">API port</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">RouterOS</th>
               <th className="px-4 py-3 text-right">Actions</th>
@@ -123,7 +123,7 @@ export default function ManageRoutersPage() {
                     {row.ipAddress ?? row.nasName ?? "—"}
                   </td>
                   <td className="px-4 py-3 text-zinc-300">{row.routerUsername ?? "—"}</td>
-                  <td className="px-4 py-3 text-zinc-300">{row.coaPort}</td>
+                  <td className="px-4 py-3 text-zinc-300">{row.apiPort}</td>
                   <td className="px-4 py-3">
                     <span
                       className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusBadge(

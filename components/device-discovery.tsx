@@ -1134,6 +1134,12 @@ function ManualRegistration({
           defaultValue="3799"
           type="number"
         />
+        <Input
+          label="API port"
+          name="apiPort"
+          defaultValue="8728"
+          type="number"
+        />
       </div>
 
       <p className="text-xs leading-5 text-zinc-500">
