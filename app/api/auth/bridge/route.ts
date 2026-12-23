@@ -190,10 +190,12 @@ export async function GET(req: Request) {
       phone: identity?.phone ?? null,
       ...(plan ?? {}),
     });
-    if (!workspace) {
+    if (!workspace || "error" in workspace) {
       return signInFailure(
         req,
-        "We could not set up your workspace. Try again in a moment.",
+        workspace && "error" in workspace
+          ? workspace.error
+          : "We could not set up your workspace. Try again in a moment.",
         next,
       );
     }

@@ -50,11 +50,13 @@ export async function GET(request: Request) {
       fullName: identity.fullName,
       phone: identity.phone,
     });
-    if (!workspace) {
+    if (!workspace || "error" in workspace) {
       const url = new URL("/login", request.url);
       url.searchParams.set(
         "error",
-        "We could not set up your workspace. Try again in a moment.",
+        workspace && "error" in workspace
+          ? workspace.error
+          : "We could not set up your workspace. Try again in a moment.",
       );
       return NextResponse.redirect(url);
     }

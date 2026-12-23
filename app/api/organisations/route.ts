@@ -124,7 +124,9 @@ export async function POST(request: Request) {
             ? 400
             : result.kind === "conflict"
               ? 409
-              : 503,
+              : result.kind === "configuration"
+                ? 503
+                : 503,
       },
     );
   }

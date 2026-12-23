@@ -222,7 +222,7 @@ export type CreateOrganisationResult =
   | { ok: true; tenantId: string; slug: string }
   | {
       ok: false;
-      kind: "validation" | "conflict" | "database";
+      kind: "validation" | "conflict" | "database" | "configuration";
       error: string;
     };
 
@@ -342,7 +342,14 @@ export async function createOrganisation(params: {
               select: { id: true, code: true, version: true },
             });
       if (!selectedPlan) {
-        throw new Error("The selected published Tenvik plan is unavailable.");
+        if (params.planCode && params.planVersion) {
+          throw new Error(
+            "PLAN_UNAVAILABLE: The selected published Tenvik plan is unavailable.",
+          );
+        }
+        throw new Error(
+          "NO_PUBLISHED_PLAN: No Tenvik plan is published yet. Ask Tenvik support to publish a plan before signing up.",
+        );
       }
 
       await tx.platformSubscription.create({
@@ -413,6 +420,24 @@ export async function createOrganisation(params: {
       };
     }
 
+    if (message.includes("NO_PUBLISHED_PLAN")) {
+      return {
+        ok: false,
+        kind: "configuration",
+        error:
+          "No Tenvik plan is published yet. Contact Tenvik support before signing up.",
+      };
+    }
+
+    if (message.includes("PLAN_UNAVAILABLE")) {
+      return {
+        ok: false,
+        kind: "configuration",
+        error:
+          "The selected Tenvik plan is no longer available. Go back to the pricing page and choose again.",
+      };
+    }
+
     console.error("[organisations] could not create the organisation", error);
     return {
       ok: false,
@@ -437,7 +462,7 @@ export async function ensurePersonalWorkspace(params: {
   phone?: string | null;
   planCode?: "starter" | "growth";
   planVersion?: number;
-}): Promise<{ tenantId: string; slug: string } | null> {
+}): Promise<{ tenantId: string; slug: string } | { error: string } | null> {
   const membership = await getPrisma().tenantMembership.findFirst({
     where: {
       identityId: params.identityId,
@@ -471,6 +496,9 @@ export async function ensurePersonalWorkspace(params: {
     console.error(
       `[organisations] could not set up a personal workspace: ${created.error}`,
     );
+    if (created.kind === "configuration") {
+      return { error: created.error };
+    }
     return null;
   }
 

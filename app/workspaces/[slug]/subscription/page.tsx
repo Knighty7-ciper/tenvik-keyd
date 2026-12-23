@@ -38,7 +38,11 @@ export default async function WorkspaceSubscriptionPage({
   const { slug } = await params;
   const membership = await membershipForSlug(session.identityId, slug);
   if (!membership) notFound();
-  if (!can(membership.role as StaffRole, "viewBilling")) notFound();
+  // Every role can open this page — it is where the platform sends staff
+  // when the trial ends and the console locks. Only roles that may manage
+  // billing see the M-Pesa checkout; the others get a notice telling them
+  // who to ask.
+  const canPay = can(membership.role as StaffRole, "manageBilling");
 
   const [details, identity] = await Promise.all([
     withTenant(membership.tenantId, async (tx) => {
@@ -169,12 +173,20 @@ export default async function WorkspaceSubscriptionPage({
                 The platform is locked until the subscription is paid. Pay with
                 M-Pesa below and access reopens as soon as the payment settles.
               </p>
-              <PlatformMpesaCheckout
-                slug={slug}
-                initialPhone={identity?.phone ?? ""}
-                amountLabel={money(plan.basePriceMinor, plan.currency)}
-                initialPayment={latestPayment}
-              />
+              {canPay ? (
+                <PlatformMpesaCheckout
+                  slug={slug}
+                  initialPhone={identity?.phone ?? ""}
+                  amountLabel={money(plan.basePriceMinor, plan.currency)}
+                  initialPayment={latestPayment}
+                />
+              ) : (
+                <p className="rounded-xl border border-site-hair bg-site-ground/70 p-4 text-[13px] leading-6 text-site-muted">
+                  Your account cannot take this payment. Ask an admin or manager
+                  in this workspace to open this page and complete the M-Pesa
+                  payment. Access reopens for everyone once it settles.
+                </p>
+              )}
             </div>
           ) : state === "active" ? (
             <>
