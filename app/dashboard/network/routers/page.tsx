@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { RefreshIcon } from "@/components/icons";
+import { ActionMenu } from "@/components/action-menu";
 
 type RouterRow = {
   id: string;
@@ -149,6 +150,21 @@ export default function ManageRoutersPage() {
                       >
                         Manage
                       </Link>
+                      <ActionMenu
+                        items={[
+                          {
+                            label: "Open on network page",
+                            onClick: () => window.open("/dashboard/network", "_blank"),
+                          },
+                          {
+                            label: "Copy host",
+                            onClick: () =>
+                              navigator.clipboard.writeText(
+                                row.ipAddress ?? row.nasName ?? "",
+                              ),
+                          },
+                        ]}
+                      />
                     </div>
                   </td>
                 </tr>
