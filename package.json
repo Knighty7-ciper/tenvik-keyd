@@ -56,7 +56,7 @@
     "verify:radius": "tsx scripts/verify-radius-live.ts",
     "discover:mndp": "node scripts/mndp-listen.mjs",
     "gate": "bash scripts/deployment-gate.sh",
-    "db:setup": "npm run db:encrypt-secrets && npm run db:push && npm run db:migrate && npm run db:verify && npm run db:check",
+    "db:setup": "npm run db:encrypt-secrets && npm run db:migrate && npm run db:verify && npm run db:check",
     "db:studio": "prisma studio",
     "lint": "eslint . --ext .ts,.tsx,.js,.mjs --max-warnings=0",
     "lint:fix": "eslint . --ext .ts,.tsx,.js,.mjs --fix",

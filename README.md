@@ -96,8 +96,7 @@ corepack pnpm install --frozen-lockfile
 # 2. Environment. Start from the template and fill in what you need.
 cp .env.example .env
 
-# 3. Database: push the schema, apply migrations, verify tenant isolation
-corepack pnpm db:push
+# 3. Database: apply migrations (bootstraps an empty database), verify tenant isolation
 corepack pnpm db:migrate
 corepack pnpm db:verify
 
