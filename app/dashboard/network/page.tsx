@@ -8,7 +8,6 @@ import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
 
 import { DeviceDiscovery } from "@/components/device-discovery";
-import { DisableWirelessButton } from "@/components/disable-wireless-button";
 
 import { CheckCircleIcon } from "@/components/icons";
 
@@ -82,12 +81,6 @@ export default async function NetworkPage() {
         }
         action={
           <div className="flex items-center gap-3">
-            {devices.length > 0 ? (
-              <DisableWirelessButton
-                nasDeviceId={devices[0].id}
-                routerName={devices[0].name ?? devices[0].nasName ?? "router"}
-              />
-            ) : null}
             <Link
               href="/dashboard/sites/manage"
               className="text-xs font-medium text-emerald-400 hover:text-emerald-300"
