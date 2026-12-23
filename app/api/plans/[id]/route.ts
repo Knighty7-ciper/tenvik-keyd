@@ -348,6 +348,7 @@ async function pushToRouters(
 
     const client = new RouterOsClient({
       host: resolved.router.host,
+      port: resolved.router.apiPort,
       username: resolved.router.username,
       password: resolved.router.password,
       timeoutMs: 10_000,

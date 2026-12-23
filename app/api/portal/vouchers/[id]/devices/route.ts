@@ -124,6 +124,7 @@ export async function POST(
 
     const client = new RouterOsClient({
       host: resolved.router.host,
+      port: resolved.router.apiPort,
       username: resolved.router.username,
       password: resolved.router.password,
       timeoutMs: 8000,
@@ -324,6 +325,7 @@ export async function DELETE(
 
     const client = new RouterOsClient({
       host: resolved.router.host,
+      port: resolved.router.apiPort,
       username: resolved.router.username,
       password: resolved.router.password,
       timeoutMs: 8000,

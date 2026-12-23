@@ -291,7 +291,7 @@ async function collectFromRouter(options: {
   const router = resolved.router;
   const client = new RouterOsClient({
     host: router.host,
-    port: 8728,
+    port: router.apiPort,
     username: router.username,
     password: router.password,
     timeoutMs: 8000,

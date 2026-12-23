@@ -51,6 +51,7 @@ export async function POST(req: Request) {
         nasName: true,
         ipAddress: true,
         coaPort: true,
+        apiPort: true,
         radiusSecret: true,
         routerUsername: true,
         routerPassword: true,

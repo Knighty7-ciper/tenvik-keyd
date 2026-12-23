@@ -88,6 +88,7 @@ export async function POST(req: Request) {
 
   const client = new RouterOsClient({
     host: router.host,
+    port: router.apiPort,
     username: router.username,
     password: router.password,
     timeoutMs: 15000,

@@ -50,6 +50,7 @@ async function routersFor(tenantId: string) {
         id: true,
         name: true,
         nasName: true,
+        apiPort: true,
         routerUsername: true,
         routerPassword: true,
       },
@@ -78,6 +79,7 @@ async function routersFor(tenantId: string) {
       id: device.id,
       name: device.name,
       nasName: device.nasName,
+      apiPort: device.apiPort,
       username,
       password,
     };
@@ -241,6 +243,7 @@ export async function POST(request: Request) {
 
     const client = new RouterOsClient({
       host: router.nasName,
+      port: router.apiPort,
       username: router.username,
       password: router.password,
       timeoutMs: 8000,
@@ -396,6 +399,7 @@ export async function DELETE(request: Request) {
 
     const client = new RouterOsClient({
       host: router.nasName,
+      port: router.apiPort,
       username: router.username,
       password: router.password,
       timeoutMs: 8000,

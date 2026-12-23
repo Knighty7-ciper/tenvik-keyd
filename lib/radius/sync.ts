@@ -137,6 +137,7 @@ async function removeLocalRouterAccount(
 
   const client = new RouterOsClient({
     host: resolved.router.host,
+    port: resolved.router.apiPort,
     username: resolved.router.username,
     password: resolved.router.password,
     timeoutMs: 10_000,
@@ -511,6 +512,7 @@ async function syncSubscriptionToRouter(
 
   const client = new RouterOsClient({
     host: target.host,
+    port: target.port,
     username: target.username,
     password: target.password,
     timeoutMs: 10_000,
@@ -691,6 +693,7 @@ export async function suspendSubscriptionInRadius(
 
       const client = new RouterOsClient({
         host: resolved.router.host,
+        port: resolved.router.apiPort,
         username: resolved.router.username,
         password: resolved.router.password,
         timeoutMs: 10_000,

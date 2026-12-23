@@ -42,6 +42,7 @@ export async function GET(req: Request) {
         nasName: true,
         ipAddress: true,
         coaPort: true,
+        apiPort: true,
         vendor: true,
         radiusServerIp: true,
         routerUsername: true,

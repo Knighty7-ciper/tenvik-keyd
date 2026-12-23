@@ -51,6 +51,7 @@ export async function POST(req: Request) {
         routerPassword: true,
         ipAddress: true,
         coaPort: true,
+        apiPort: true,
         vendor: true,
         radiusServerIp: true,
       },
@@ -117,6 +118,7 @@ export async function POST(req: Request) {
   const host = row.ipAddress ?? row.nasName;
   const client = new RouterOsClient({
     host,
+    port: row.apiPort,
     username,
     password,
     timeoutMs: 10000,

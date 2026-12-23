@@ -46,6 +46,8 @@ export type ProvisioningTarget =
       routerName: string;
       /** The address the platform reaches it on. */
       host: string;
+      /** The RouterOS API port. */
+      port: number;
       /** The RouterOS login. */
       username: string;
       /** The RouterOS password, decrypted. */
@@ -102,6 +104,7 @@ export async function resolveProvisioningTarget(
       routerId: resolved.router.id,
       routerName: resolved.router.name,
       host: resolved.router.host,
+      port: resolved.router.apiPort,
       username: resolved.router.username,
       password: resolved.router.password,
     };
@@ -140,6 +143,7 @@ export async function resolveProvisioningTarget(
     routerId: resolved.router.id,
     routerName: resolved.router.name,
     host: resolved.router.host,
+    port: resolved.router.apiPort,
     username: resolved.router.username,
     password: resolved.router.password,
   };

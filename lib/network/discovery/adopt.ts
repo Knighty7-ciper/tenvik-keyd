@@ -558,6 +558,7 @@ export async function adoptDevice(
           routerPassword: encryptedPassword,
           ipAddress: saved.ipAddress,
           coaPort: 3799,
+          apiPort,
           vendor: "mikrotik",
         },
       ],

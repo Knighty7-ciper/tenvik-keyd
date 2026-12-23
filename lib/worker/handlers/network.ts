@@ -155,6 +155,7 @@ async function probeTenantRouters(tenantId: string): Promise<{
         id: true,
         name: true,
         nasName: true,
+        apiPort: true,
         routerUsername: true,
         routerPassword: true,
         siteId: true,
@@ -238,6 +239,7 @@ async function probeTenantRouters(tenantId: string): Promise<{
 
     const client = new RouterOsClient({
       host: device.nasName,
+      port: device.apiPort,
       username,
       password,
       timeoutMs: 8000,

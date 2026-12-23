@@ -202,6 +202,7 @@ export async function POST(req: Request) {
       }),
       radiusServerIp: serverIp,
       coaPort,
+      apiPort: port,
       vendor: "mikrotik",
       wiringStatus: "unknown",
     };

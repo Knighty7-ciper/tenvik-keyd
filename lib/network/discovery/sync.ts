@@ -90,6 +90,7 @@ async function syncRouter(
     name: string;
     nasName: string;
     ipAddress: string | null;
+    apiPort: number;
     routerUsername: string | null;
     routerPassword: string | null;
     siteId: string | null;
@@ -140,6 +141,7 @@ async function syncRouter(
 
   const client = new RouterOsClient({
     host: device.ipAddress ?? device.nasName,
+    port: device.apiPort,
     username,
     password,
     timeoutMs: 8000,
@@ -254,6 +256,7 @@ export async function syncTenantRouters(tenantId: string): Promise<SyncReport> {
         name: true,
         nasName: true,
         ipAddress: true,
+        apiPort: true,
         routerUsername: true,
         routerPassword: true,
         siteId: true,

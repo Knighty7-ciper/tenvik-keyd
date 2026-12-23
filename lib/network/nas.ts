@@ -17,6 +17,7 @@ export interface NasTarget {
   /** The RADIUS shared secret, decrypted. Empty when none is configured. */
   secret: string;
   coaPort: number;
+  apiPort: number;
   vendor: string;
   /** Per-router RouterOS login. Falls back to the environment. */
   routerUsername: string | null;
@@ -38,6 +39,7 @@ export interface NasDeviceRow {
   routerPassword: string | null;
   ipAddress: string | null;
   coaPort: number;
+  apiPort: number;
   vendor: string;
 }
 
@@ -87,6 +89,7 @@ export function nasTargetsFrom(
       secret,
       secretError,
       coaPort: d.coaPort,
+      apiPort: d.apiPort,
       vendor: d.vendor,
       routerUsername: d.routerUsername,
       routerPassword,

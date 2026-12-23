@@ -277,6 +277,7 @@ export async function withdrawAccess(params: {
     if (routerUsername && routerPassword) {
       const client = new RouterOsClient({
         host: device.ipAddress ?? device.nasName,
+        port: device.apiPort,
         username: routerUsername,
         password: routerPassword,
         timeoutMs: params.timeoutMs ?? 8000,
@@ -1124,6 +1125,7 @@ export async function handleSuspendSubscription(
         routerPassword: true,
         ipAddress: true,
         coaPort: true,
+        apiPort: true,
         vendor: true,
       },
     });
@@ -1632,6 +1634,7 @@ async function expireTrial(
         routerPassword: true,
         ipAddress: true,
         coaPort: true,
+        apiPort: true,
         vendor: true,
       },
     });

@@ -58,6 +58,7 @@ export async function GET(request: Request) {
         id: true,
         name: true,
         nasName: true,
+        apiPort: true,
         routerUsername: true,
         routerPassword: true,
       },
@@ -97,6 +98,7 @@ export async function GET(request: Request) {
 
   const client = new RouterOsClient({
     host: device.nasName,
+    port: device.apiPort,
     username,
     password,
     timeoutMs: 8000,
@@ -177,6 +179,7 @@ export async function POST(request: Request) {
         id: true,
         name: true,
         nasName: true,
+        apiPort: true,
         routerUsername: true,
         routerPassword: true,
       },
@@ -217,6 +220,7 @@ export async function POST(request: Request) {
   const desired = walledGardenHosts({ appUrl: process.env.APP_URL });
   const client = new RouterOsClient({
     host: device.nasName,
+    port: device.apiPort,
     username,
     password,
     timeoutMs: 8000,

@@ -254,6 +254,7 @@ export async function POST(req: Request) {
     } else {
       const client = new RouterOsClient({
         host: resolved.router.host,
+        port: resolved.router.apiPort,
         username: resolved.router.username,
         password: resolved.router.password,
         timeoutMs: 10000,

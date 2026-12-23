@@ -31,6 +31,7 @@ export async function GET(req: Request) {
   const router = resolved.router;
   const client = new RouterOsClient({
     host: router.host,
+    port: router.apiPort,
     username: router.username,
     password: router.password,
     timeoutMs: 10000,

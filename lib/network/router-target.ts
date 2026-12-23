@@ -24,6 +24,7 @@ export interface ResolvedRouter {
   /** The address the platform reaches the router on. */
   host: string;
   coaPort: number;
+  apiPort: number;
   /** The RADIUS server this router should use, if one is known. */
   radiusServerIp: string | null;
   /** The RouterOS login. */
@@ -71,6 +72,7 @@ export async function resolveRouter(
         routerPassword: true,
         ipAddress: true,
         coaPort: true,
+        apiPort: true,
         vendor: true,
         radiusServerIp: true,
       },
@@ -127,6 +129,7 @@ export async function resolveRouter(
       nasName: row.nasName,
       host: row.ipAddress ?? row.nasName,
       coaPort: row.coaPort,
+      apiPort: row.apiPort,
       radiusServerIp: row.radiusServerIp ?? tenant?.radiusServerIp ?? null,
       username,
       password,
