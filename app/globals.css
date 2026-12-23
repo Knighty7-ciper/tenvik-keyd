@@ -243,6 +243,19 @@ body {
   height: 100%;
 }
 
+/* Slightly larger base type, so the console reads at arm's length.
+   Spacing scales with it because Tailwind spacing is in rem. */
+html {
+  font-size: 17px;
+}
+
+/* Headings carry weight, so a page has a visible shape. */
+h1,
+h2,
+h3 {
+  font-weight: 700;
+}
+
 /* The ground is the site's own near-black. The console, the organisation
    shell and the customer portal each set their own opaque surface on
    their own layout, so this only shows on the public site — and it means
