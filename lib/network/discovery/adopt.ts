@@ -604,9 +604,7 @@ export async function adoptDevice(
       where: { id: device.id },
       data: {
         status: "adopted",
-        statusReason: existing
-          ? `adopted — updated the router already managed by ${existing.matchedBy}`
-          : "adopted",
+        statusReason: existing ? "updated" : "adopted",
         adoptedNasDeviceId: saved.id,
         adoptedAt: new Date(),
         credentialPassword: null,
@@ -682,8 +680,8 @@ export async function adoptDevice(
     matchedBy: existing?.matchedBy ?? null,
     error: null,
     detail: existing
-      ? `updated the router already managed by ${existing.matchedBy}`
-      : `registered ${facts.model ?? "the router"} at ${host}`,
+      ? "updated existing router"
+      : `registered ${facts.model ?? "router"} at ${host}`,
     timings,
   };
 }
