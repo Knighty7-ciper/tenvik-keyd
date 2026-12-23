@@ -363,7 +363,7 @@ export async function requireStaff(
   if (!session) {
     const identity = await getSession();
     if (identity && !identity.tenantId) {
-      redirect("/workspaces");
+      redirect("/api/auth/ensure-workspace");
     }
     const target = redirectTo
       ? `/login?next=${encodeURIComponent(redirectTo)}`

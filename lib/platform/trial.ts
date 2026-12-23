@@ -21,6 +21,11 @@ export interface PlatformTrialRecord {
 
 export type PlatformTrialState = "trialing" | "expired" | "converted";
 
+/** Whole days left in the trial, rounded up. Never below zero. */
+export function trialDaysLeft(endsAt: Date, now: Date = new Date()): number {
+  return Math.max(0, Math.ceil((endsAt.getTime() - now.getTime()) / DAY_MS));
+}
+
 /** Build the fixed 14-day trial window for a newly created organisation. */
 export function platformTrialWindow(
   start: Date = new Date(),

@@ -5,6 +5,8 @@ import { membershipForSlug } from "@/lib/organisations";
 import { getPrisma, withTenant } from "@/lib/db";
 import { can, type StaffRole } from "@/lib/routes";
 import { PlatformMpesaCheckout } from "./mpesa-checkout";
+import { derivePlatformSubscriptionState } from "@/lib/platform/subscription";
+import { trialDaysLeft } from "@/lib/platform/trial";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +75,14 @@ export default async function WorkspaceSubscriptionPage({
 
   const subscription = details.subscription;
   const plan = subscription?.planVersion;
+  const state = subscription
+    ? derivePlatformSubscriptionState({
+        status: subscription.status,
+        trialEndsAt: details.trial?.endsAt ?? null,
+        trialConvertedAt: details.trial?.convertedAt ?? null,
+        currentPeriodEnd: subscription.currentPeriodEnd,
+      })
+    : "unassigned";
   const latestPayment = details.latestPayment
     ? {
         ...details.latestPayment,
@@ -128,8 +138,37 @@ export default async function WorkspaceSubscriptionPage({
             <div><dt className="text-[11px] text-site-faint">Paid period ends</dt><dd className="mt-1 text-[13px] font-medium text-site-ink">{date(subscription.currentPeriodEnd)}</dd></div>
           </dl>
 
-          {subscription.status === "trialing" || subscription.status === "expired" || subscription.status === "past_due" ? (
+          {state === "trialing" ? (
+            (() => {
+              const endsAt =
+                details.trial?.endsAt ?? subscription.currentPeriodEnd;
+              const daysLeft = endsAt ? trialDaysLeft(endsAt) : 0;
+              return (
+                <>
+                  <h2 className="mb-3 mt-6 border-t border-site-hair pt-4 text-base font-semibold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-site-accent to-site-ink first:mt-0 first:border-0 first:pt-0">
+                    {plan.name} premium trial
+                  </h2>
+                  <p className="text-[13px] leading-6 text-site-muted">
+                    Your 14-day premium trial is active.{" "}
+                    {daysLeft > 0
+                      ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`
+                      : "It ends today"}
+                    {endsAt ? ` · ends ${date(endsAt)}.` : "."} When the trial
+                    ends, payment opens here and you pay to keep using the
+                    platform.
+                  </p>
+                </>
+              );
+            })()
+          ) : state === "expired" || state === "past_due" ? (
             <div className="mt-5">
+              <h2 className="mb-3 mt-6 border-t border-site-hair pt-4 text-base font-semibold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-site-accent to-site-ink first:mt-0 first:border-0 first:pt-0">
+                Your trial has ended — pay to continue
+              </h2>
+              <p className="mb-4 text-[13px] leading-6 text-site-muted">
+                The platform is locked until the subscription is paid. Pay with
+                M-Pesa below and access reopens as soon as the payment settles.
+              </p>
               <PlatformMpesaCheckout
                 slug={slug}
                 initialPhone={identity?.phone ?? ""}
@@ -137,7 +176,7 @@ export default async function WorkspaceSubscriptionPage({
                 initialPayment={latestPayment}
               />
             </div>
-          ) : subscription.status === "active" ? (
+          ) : state === "active" ? (
             <>
               <h2 className="mb-3 mt-6 border-t border-site-hair pt-4 text-base font-semibold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-site-accent to-site-ink first:mt-0 first:border-0 first:pt-0">
                 Subscription active
@@ -147,7 +186,7 @@ export default async function WorkspaceSubscriptionPage({
           ) : (
             <>
               <h2 className="mb-3 mt-6 border-t border-site-hair pt-4 text-base font-semibold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-site-accent to-site-ink first:mt-0 first:border-0 first:pt-0">
-                {subscription.status.replace(/_/g, " ")}
+                {state.replace(/_/g, " ")}
               </h2>
               <p className="text-[13px] leading-6 text-site-muted">Online payment for this subscription state is not available yet. Contact Tenvik support if you need help.</p>
             </>

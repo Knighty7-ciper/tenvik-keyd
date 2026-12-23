@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { SetupDock } from "@/components/console/setup-dock";
 import { getPrisma, withTenant } from "@/lib/db";
 import { resolvePlatformSubscription } from "@/lib/platform/subscription";
+import { trialDaysLeft } from "@/lib/platform/trial";
 
 /**
  * Every dashboard page renders inside this layout, so the auth check and the
@@ -18,6 +19,14 @@ export default async function DashboardLayout({
   // requireStaff() redirects when there is no valid session.
   const session = await requireStaff();
 
+  const tenant = await getPrisma().tenant.findUnique({
+    where: { id: session.tenantId },
+    select: { slug: true },
+  });
+  const billingHref = tenant?.slug
+    ? `/workspaces/${tenant.slug}/subscription`
+    : "/pricing";
+
   // A Tenvik platform subscription that has run out locks the console:
   // everything the operator can do lives behind a current subscription,
   // and the only way back in is to pay at the billing screen.
@@ -27,14 +36,22 @@ export default async function DashboardLayout({
     platform.state === "past_due" ||
     platform.state === "canceled"
   ) {
-    const tenant = await getPrisma().tenant.findUnique({
-      where: { id: session.tenantId },
-      select: { slug: true },
-    });
-    if (tenant?.slug) {
-      redirect(`/workspaces/${tenant.slug}/subscription`);
-    }
+    if (tenant?.slug) redirect(billingHref);
   }
+
+  // During the 14-day premium trial the platform is open, and the countdown
+  // is always visible. Payment opens when the trial ends.
+  const trialEndsAt =
+    platform.trialEndsAt ?? platform.subscription?.currentPeriodEnd ?? null;
+  const trial =
+    platform.state === "trialing" && trialEndsAt
+      ? {
+          planName: platform.planName,
+          daysLeft: trialDaysLeft(trialEndsAt),
+          endsAt: trialEndsAt.toISOString(),
+          billingHref,
+        }
+      : null;
 
   const unreadMessages = await withTenant(session.tenantId, (tx) =>
     tx.portalMessage.count({
@@ -52,6 +69,7 @@ export default async function DashboardLayout({
       tenantName={session.tenantName}
       fullName={session.fullName}
       unreadMessages={unreadMessages}
+      trial={trial}
     >
       {children}
       <SetupDock />

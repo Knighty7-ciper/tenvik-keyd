@@ -73,7 +73,12 @@ export async function resolvePlatformSubscription(
     ]);
 
     if (!subscription) {
-      return { state: "unassigned" as const, subscription: null };
+      return {
+        state: "unassigned" as const,
+        subscription: null,
+        trialEndsAt: trial?.endsAt ?? null,
+        planName: null,
+      };
     }
 
     return {
@@ -85,6 +90,8 @@ export async function resolvePlatformSubscription(
         now,
       }),
       subscription,
+      trialEndsAt: trial?.endsAt ?? null,
+      planName: subscription.planVersion?.name ?? null,
     };
   });
 }

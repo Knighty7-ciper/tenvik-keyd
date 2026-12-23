@@ -12,6 +12,8 @@ import {
 import { recordLoginAttempt } from "@/lib/audit";
 import { getPrisma } from "@/lib/db";
 import { landingFor } from "@/lib/landing";
+import { ensurePersonalWorkspace } from "@/lib/organisations";
+import { PLATFORM_TIERS } from "@/lib/platform/plans";
 import { seeOther } from "@/lib/http";
 import { clientAddress } from "@/lib/rate-limit";
 import { safeReturnTo } from "@/lib/return-to";
@@ -64,6 +66,31 @@ function signInFailure(req: Request, message: string, next: string | null) {
   url.searchParams.set("error", message);
   if (next) url.searchParams.set("next", next);
   return seeOther(url);
+}
+
+/**
+ * The plan picked on the pricing page, carried through signup.
+ *
+ * Only a real published tier is accepted: the value arrives in a query
+ * string, and the page that created the workspace still checks the plan
+ * against the database.
+ */
+function requestedTrialPlan(
+  next: string | null,
+): { planCode: "starter" | "growth"; planVersion: number } | null {
+  if (!next) return null;
+  try {
+    const url = new URL(next, "https://tenvik.invalid");
+    if (url.pathname !== "/workspaces") return null;
+    const code = url.searchParams.get("plan");
+    const version = Number(url.searchParams.get("version"));
+    const tier = PLATFORM_TIERS.find(
+      (item) => item.code === code && item.version === version,
+    );
+    return tier ? { planCode: tier.code, planVersion: tier.version } : null;
+  } catch {
+    return null;
+  }
 }
 
 function phoneOnboardingUrl(
@@ -145,30 +172,41 @@ export async function GET(req: Request) {
   const ctx = await requestContext();
 
   const organisations = await organisationsFor(identityId);
-  const chosen = chooseOrganisation(
+  let chosen: ReturnType<typeof chooseOrganisation> = chooseOrganisation(
     organisations,
     await requestedOrganisationSlug(),
   );
+  let nextTarget = next;
 
   if (!chosen) {
-    await recordLoginAttempt({ email, ip, userAgent, ok: true });
-
-    if (native) {
-      const code = await createNativeHandoff({
-        identityId,
-        challenge: native.challenge,
-        state: native.state,
-        platform: native.platform,
-        tenantId: null,
-        staffUserId: null,
-      });
-      return nativeHandoffRedirect(req, code, native.state);
+    // First sign-in: set up the workspace straight away, so the operator
+    // lands inside the platform on a 14-day premium trial. There is no
+    // workspace chooser and no account screen in the way.
+    const plan = requestedTrialPlan(next);
+    const workspace = await ensurePersonalWorkspace({
+      identityId,
+      email,
+      fullName: user.name ?? email,
+      phone: identity?.phone ?? null,
+      ...(plan ?? {}),
+    });
+    if (!workspace) {
+      return signInFailure(
+        req,
+        "We could not set up your workspace. Try again in a moment.",
+        next,
+      );
     }
-
-    const { token, expiresAt } = await createSession({ identityId, ...ctx });
-    const res = seeOther(new URL(next ?? "/workspaces", req.url));
-    res.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions(expiresAt));
-    return res;
+    chosen = {
+      tenantId: workspace.tenantId,
+      tenantName: workspace.slug,
+      tenantSlug: workspace.slug,
+      role: "admin",
+      status: "active",
+      lastUsedAt: null,
+      tenantStatus: "active",
+    };
+    if (nextTarget && nextTarget.startsWith("/workspaces")) nextTarget = null;
   }
 
   const staff = await staffFor(identityId, chosen.tenantId);
@@ -235,7 +273,7 @@ export async function GET(req: Request) {
   });
 
   const res = seeOther(
-    new URL(next ?? (await landingFor(chosen.tenantId)), req.url),
+    new URL(nextTarget ?? (await landingFor(chosen.tenantId)), req.url),
   );
   res.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions(expiresAt));
   return res;

@@ -220,13 +220,6 @@ export const ROUTES: RouteDef[] = [
     description: "Website account registration",
   },
   {
-    path: "/account",
-    label: "Account",
-    access: "public",
-    hidden: true,
-    description: "Website account profile",
-  },
-  {
     // The platform home.
     //
     // It is NOT in the console sidebar, and it is not in the console
@@ -239,10 +232,10 @@ export const ROUTES: RouteDef[] = [
     // and the switcher is no longer the only way to see your
     // organisations.
     path: "/workspaces",
-    label: "Your workspaces",
+    label: "Your workspace",
     access: "authenticated",
     hidden: true,
-    description: "Every workspace you belong to",
+    description: "Sends you straight into your workspace",
   },
   {
     path: "/workspaces/[slug]",
@@ -911,6 +904,7 @@ export const API_ROUTES: RouteDef[] = [
   { path: "/api/sites/bind", label: "Attach a router to a site", access: "authenticated" },
   { path: "/api/auth/organisations", label: "The operator's organisations", access: "authenticated" },
   { path: "/api/auth/switch-organisation", label: "Switch organisation", access: "authenticated" },
+  { path: "/api/auth/ensure-workspace", label: "Open or create your workspace", access: "authenticated" },
   /*
    * The platform area.
    *

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { EmailChangeConfirmation } from "../account/email-confirmation";
+import { EmailChangeConfirmation } from "./email-confirmation";
 
 export const dynamic = "force-dynamic";
 

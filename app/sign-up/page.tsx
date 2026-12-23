@@ -38,8 +38,9 @@ export default async function SignUpPage({
           Create your operator account.
         </h1>
         <p className="mb-8 text-[15px] leading-relaxed text-site-muted">
-          You will verify your email, then create your first workspace. A
-          phone number is asked for next, and you can skip it.
+          Verify your email and you go straight into your workspace with a
+          14-day premium trial. A phone number is asked for next, and you can
+          skip it.
         </p>
 
         {params.error ? (

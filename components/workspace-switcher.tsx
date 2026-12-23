@@ -24,6 +24,10 @@ export function WorkspaceSwitcher({ currentName, variant = "sidebar" }: { curren
   const [open, setOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [switching, setSwitching] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createName, setCreateName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const current = workspaces.find((workspace) => workspace.current) ?? workspaces[0];
   const currentSlug = current?.slug;
@@ -79,6 +83,47 @@ export function WorkspaceSwitcher({ currentName, variant = "sidebar" }: { curren
     }
   }
 
+  // A new workspace starts on the same 14-day premium trial as a new
+  // account, then switches straight into it instead of opening a chooser.
+  async function createWorkspace(event: React.FormEvent) {
+    event.preventDefault();
+    if (createName.trim().length < 2) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const response = await fetch("/api/organisations", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: createName.trim() }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        tenantId?: string;
+        message?: string;
+      };
+      if (!response.ok || !data.tenantId) {
+        setCreateError(data.message ?? "We could not create that workspace.");
+        setCreating(false);
+        return;
+      }
+      const switched = await fetch("/api/auth/switch-organisation", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ tenantId: data.tenantId }),
+      });
+      if (!switched.ok) {
+        setCreateError("Workspace created. Reload the page to open it.");
+        setCreating(false);
+        return;
+      }
+      window.location.reload();
+    } catch {
+      setCreateError("We could not reach the server. Please try again.");
+      setCreating(false);
+    }
+  }
+
   return (
     <div className="relative w-full" ref={container}>
       <button
@@ -102,7 +147,7 @@ export function WorkspaceSwitcher({ currentName, variant = "sidebar" }: { curren
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-semibold leading-4 text-[#1A1A1A] dark:text-zinc-100">{currentName}</p>
-                <p className="mt-0.5 text-[10px] leading-3 text-black dark:text-zinc-400">Workspace · Free Forever</p>
+                <p className="mt-0.5 text-[10px] leading-3 text-black dark:text-zinc-400">Workspace</p>
               </div>
               {workspaces.length > 1 ? <span className="shrink-0 text-[10px] font-medium text-black dark:text-zinc-400">{workspaces.length} workspaces</span> : null}
             </div>
@@ -121,9 +166,9 @@ export function WorkspaceSwitcher({ currentName, variant = "sidebar" }: { curren
             ) : null}
           </div>
 
-          <Link href="/pricing" onClick={() => setOpen(false)}
-            className="flex min-h-9 w-full items-center justify-center rounded-lg border-2 border-fuchsia-500 bg-white px-2.5 text-[11px] font-semibold text-black shadow-[0_0_0_1px_rgba(217,70,239,.12),0_3px_12px_rgba(217,70,239,.12)] transition hover:bg-zinc-100 hover:text-black dark:bg-zinc-950 dark:text-white dark:hover:bg-zinc-800 dark:hover:text-white">
-            Upgrade
+          <Link href={currentSlug ? `/workspaces/${currentSlug}/subscription` : "/pricing"} onClick={() => setOpen(false)}
+            className="flex min-h-9 w-full items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/[0.08] px-2.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/15">
+            Plan &amp; billing
           </Link>
 
           <div className="mt-1.5 grid grid-cols-2 gap-1.5">
@@ -151,10 +196,45 @@ export function WorkspaceSwitcher({ currentName, variant = "sidebar" }: { curren
           </div>
 
           <div className="mt-2 border-t border-zinc-200 pt-2 dark:border-zinc-800">
-            <Link href="/workspaces#create" onClick={() => setOpen(false)}
-              className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] px-2.5 text-[11px] font-semibold text-[#1A1A1A] transition hover:border-[#00A884]/50 hover:bg-[#EAF7F3] hover:text-black dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-zinc-100">
-              <span aria-hidden className="text-base font-normal leading-none">+</span> Create Workspace
-            </Link>
+            {createOpen ? (
+              <form onSubmit={createWorkspace} className="space-y-1.5">
+                <input
+                  value={createName}
+                  onChange={(event) => setCreateName(event.target.value)}
+                  placeholder="Workspace name"
+                  aria-label="New workspace name"
+                  autoFocus
+                  className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-[11px] text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                />
+                <div className="flex gap-1.5">
+                  <button
+                    type="submit"
+                    disabled={creating || createName.trim().length < 2}
+                    className="flex min-h-8 flex-1 items-center justify-center rounded-md bg-emerald-600 px-2 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                  >
+                    {creating ? "Creating…" : "Create & open"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreateOpen(false)}
+                    className="min-h-8 rounded-md border border-zinc-300 px-2 text-[11px] text-zinc-500 dark:border-zinc-700"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                {createError ? (
+                  <p className="px-0.5 text-[10px] text-rose-500">{createError}</p>
+                ) : null}
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] px-2.5 text-[11px] font-semibold text-[#1A1A1A] transition hover:border-[#00A884]/50 hover:bg-[#EAF7F3] hover:text-black dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-zinc-100"
+              >
+                <span aria-hidden className="text-base font-normal leading-none">+</span> Create Workspace
+              </button>
+            )}
           </div>
         </div>
 

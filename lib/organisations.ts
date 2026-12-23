@@ -259,8 +259,9 @@ export async function createOrganisation(params: {
   fullName: string;
   phone?: string | null;
   role?: string;
-  planCode: "starter" | "growth";
-  planVersion: number;
+  /** Omitted for a self-serve signup: the top published plan is used for the trial. */
+  planCode?: "starter" | "growth";
+  planVersion?: number;
 }): Promise<CreateOrganisationResult> {
   const name = params.name.trim();
   const email = normaliseEmail(params.email);
@@ -321,16 +322,25 @@ export async function createOrganisation(params: {
       });
 
       // The public pricing CTA selects the package for this 14-day trial.
+      // When nobody chose one (self-serve signup), the top published plan is
+      // used so the operator gets the full platform for the trial.
       // Resolve only an active, published version; never trust a client price
       // or entitlement document.
-      const selectedPlan = await tx.platformPlanVersion.findFirst({
-        where: {
-          code: params.planCode,
-          version: params.planVersion,
-          status: "active",
-        },
-        select: { id: true },
-      });
+      const selectedPlan =
+        params.planCode && params.planVersion
+          ? await tx.platformPlanVersion.findFirst({
+              where: {
+                code: params.planCode,
+                version: params.planVersion,
+                status: "active",
+              },
+              select: { id: true, code: true, version: true },
+            })
+          : await tx.platformPlanVersion.findFirst({
+              where: { status: "active" },
+              orderBy: [{ basePriceMinor: "desc" }, { version: "desc" }],
+              select: { id: true, code: true, version: true },
+            });
       if (!selectedPlan) {
         throw new Error("The selected published Tenvik plan is unavailable.");
       }
@@ -378,7 +388,15 @@ export async function createOrganisation(params: {
         "organisation.created",
         "tenant",
         tenant.id,
-        { after: { name, slug, role, platformPlanCode: params.planCode, platformPlanVersion: params.planVersion } },
+        {
+          after: {
+            name,
+            slug,
+            role,
+            platformPlanCode: selectedPlan.code,
+            platformPlanVersion: selectedPlan.version,
+          },
+        },
       );
 
       return { tenantId: tenant.id, slug };
@@ -402,6 +420,61 @@ export async function createOrganisation(params: {
       error: "We could not create that organisation. Please try again.",
     };
   }
+}
+
+/**
+ * Make sure a signed-in person has a workspace to work in.
+ *
+ * Self-serve signup goes straight into the platform, so there is no
+ * workspace chooser: the first active workspace the person belongs to is
+ * used, and when they have none one is created for them with the 14-day
+ * premium trial. Returns null only when the database refuses the create.
+ */
+export async function ensurePersonalWorkspace(params: {
+  identityId: string;
+  email: string;
+  fullName: string;
+  phone?: string | null;
+  planCode?: "starter" | "growth";
+  planVersion?: number;
+}): Promise<{ tenantId: string; slug: string } | null> {
+  const membership = await getPrisma().tenantMembership.findFirst({
+    where: {
+      identityId: params.identityId,
+      status: "active",
+      tenant: { status: "active" },
+    },
+    orderBy: [{ lastUsedAt: "desc" }, { tenant: { slug: "asc" } }],
+    select: { tenantId: true, tenant: { select: { slug: true } } },
+  });
+  if (membership) {
+    return { tenantId: membership.tenantId, slug: membership.tenant.slug };
+  }
+
+  const base = (params.fullName || params.email.split("@")[0] || "My").trim();
+  const first = base.split(/\s+/)[0] || "My";
+  const name = `${first}'s workspace`.slice(0, 120);
+
+  const created = await createOrganisation({
+    identityId: params.identityId,
+    name,
+    email: params.email,
+    fullName: params.fullName || base,
+    phone: params.phone ?? null,
+    role: "admin",
+    ...(params.planCode && params.planVersion
+      ? { planCode: params.planCode, planVersion: params.planVersion }
+      : {}),
+  });
+
+  if (!created.ok) {
+    console.error(
+      `[organisations] could not set up a personal workspace: ${created.error}`,
+    );
+    return null;
+  }
+
+  return { tenantId: created.tenantId, slug: created.slug };
 }
 
 /**

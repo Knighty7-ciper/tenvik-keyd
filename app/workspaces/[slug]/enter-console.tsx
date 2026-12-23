@@ -55,7 +55,7 @@ export function EnterConsole({
   return (
     <div>
       <Button onClick={enter} disabled={busy || archived}>
-        {archived ? "Workspace archived" : busy ? "Opening…" : "Enter the console"}
+        {archived ? "Workspace archived" : busy ? "Opening…" : "Open workspace"}
       </Button>
       {archived ? (
         <p className="mt-2 text-[12.5px] text-zinc-500">

@@ -29,18 +29,27 @@ import { NavIcon } from "@/components/console/nav-icon";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { WorkspaceSearch } from "@/components/console/workspace-search";
 
+export interface TrialBannerInfo {
+  planName: string | null;
+  daysLeft: number;
+  endsAt: string;
+  billingHref: string;
+}
+
 export function AppShell({
   children,
   role,
   tenantName,
   fullName,
   unreadMessages = 0,
+  trial = null,
 }: {
   children: React.ReactNode;
   role: StaffRole;
   tenantName: string;
   fullName: string;
   unreadMessages?: number;
+  trial?: TrialBannerInfo | null;
 }) {
   const groups = navFor(role);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -116,6 +125,35 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
+      {trial ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-1.5 text-[12px] text-emerald-300 sm:px-5 lg:px-6"
+        >
+          <span>
+            <span className="font-semibold">
+              {trial.planName ? `${trial.planName} premium trial` : "Premium trial"}
+            </span>{" "}
+            ·{" "}
+            {trial.daysLeft > 0
+              ? `${trial.daysLeft} day${trial.daysLeft === 1 ? "" : "s"} left`
+              : "ends today"}{" "}
+            · ends{" "}
+            {new Date(trial.endsAt).toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              timeZone: "UTC",
+            })}
+          </span>
+          <Link
+            href={trial.billingHref}
+            className="rounded-md border border-emerald-500/30 px-2 py-0.5 text-[11px] font-medium text-emerald-200 transition hover:bg-emerald-500/10"
+          >
+            Trial &amp; billing
+          </Link>
+        </div>
+      ) : null}
       <header className="sticky top-0 z-40 flex h-12 w-full items-center gap-3 bg-zinc-950 px-3 sm:px-5 lg:px-6">
         <div className="flex shrink-0 items-center gap-1.5">
           <div className="flex h-9 w-9 items-center lg:hidden">
