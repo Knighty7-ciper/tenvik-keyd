@@ -201,41 +201,41 @@ export default async function SettingsPage() {
         />
       </Card>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
-        <Card
-          title="Airtel Money credentials"
-          description="Take money from Airtel wallets as well"
-        >
-          <AirtelSettings
-            clientId={tenant?.airtelClientId ?? null}
-            hasClientSecret={Boolean(tenant?.airtelClientSecret)}
-            hasCallbackSecret={Boolean(tenant?.airtelCallbackSecret)}
-            clientSecretInTheClear={airtelClientSecretInTheClear}
-            callbackSecretInTheClear={airtelCallbackSecretInTheClear}
-          />
-        </Card>
+      <Card
+        className="mb-4"
+        title="Airtel Money credentials"
+        description="Take money from Airtel wallets as well"
+      >
+        <AirtelSettings
+          clientId={tenant?.airtelClientId ?? null}
+          hasClientSecret={Boolean(tenant?.airtelClientSecret)}
+          hasCallbackSecret={Boolean(tenant?.airtelCallbackSecret)}
+          clientSecretInTheClear={airtelClientSecretInTheClear}
+          callbackSecretInTheClear={airtelCallbackSecretInTheClear}
+        />
+      </Card>
 
-        <Card
-          title="RADIUS server"
-          description="The server your routers authenticate against"
-        >
-          <RadiusServerSettings
-            radiusServerIp={tenant?.radiusServerIp ?? null}
-          />
-          <p className="mt-3 text-xs text-zinc-500">
-            This address is pushed to every MikroTik the platform wires up. A
-            router pointing at the wrong server fails every login with no
-            obvious cause. Each router can override it — the shared secret
-            belongs to the router, not to the operator.
-          </p>
-        </Card>
-      </div>
+      <Card
+        className="mb-4"
+        title="RADIUS server"
+        description="The server your routers authenticate against"
+      >
+        <RadiusServerSettings
+          radiusServerIp={tenant?.radiusServerIp ?? null}
+        />
+        <p className="mt-3 text-xs text-zinc-500">
+          This address is pushed to every MikroTik the platform wires up. A
+          router pointing at the wrong server fails every login with no
+          obvious cause. Each router can override it — the shared secret
+          belongs to the router, not to the operator.
+        </p>
+      </Card>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
-        <Card
-          title="Platform readiness"
-          description="What is configured and what is still missing"
-        >
+      <Card
+        className="mb-4"
+        title="Platform readiness"
+        description="What is configured and what is still missing"
+      >
           <dl className="space-y-2 text-sm">
             <Row label="Routers registered" value={nasCount} />
             <Row label="Plans defined" value={planCount} />
@@ -262,8 +262,8 @@ export default async function SettingsPage() {
                     <Badge value={s.role} />
                   </td>
                   <td className="px-3 py-2">
-                    <Badge value={s.status === "active" ? "active" : "cancelled"}>
-                      {s.status}
+                    <Badge value={s.status === "active" ? "active" : "inactive"}>
+                      {s.status === "active" ? "Active" : "Inactive"}
                     </Badge>
                   </td>
                   <td className="px-3 py-2 font-mono text-zinc-500">
@@ -282,7 +282,6 @@ export default async function SettingsPage() {
             credentials.
           </p>
         </Card>
-      </div>
     </>
   );
 }

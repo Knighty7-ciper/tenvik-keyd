@@ -80,7 +80,7 @@ export default async function NetworkPage() {
             : "Your routers, what Tenvik can write into them, and the checks that prove it."
         }
         action={
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <Link
               href="/dashboard/sites/manage"
               className="text-xs font-medium text-emerald-400 hover:text-emerald-300"
@@ -101,7 +101,7 @@ export default async function NetworkPage() {
       <section className="mb-6 border-t border-zinc-800 pt-4">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
           {steps.map((step, index) => (
-            <div key={step.label} className="flex items-baseline gap-2">
+            <div key={step.label} className="flex items-baseline gap-3">
               <span
                 className={`grid h-5 w-5 shrink-0 translate-y-0.5 place-items-center rounded-full border text-[10px] font-medium ${
                   step.done

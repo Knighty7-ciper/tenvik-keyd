@@ -150,7 +150,7 @@ export function PlatformMpesaCheckout({
           {payment.failureReason ? <p className="mt-2 text-[11.5px] leading-5 text-rose-400">{payment.failureReason}</p> : null}
           {settled ? <p className="mt-2 text-[12px] leading-5 text-emerald-400">Payment confirmed. Your Tenvik subscription is now active.</p> : null}
           {waiting ? <p className="mt-2 text-[11.5px] leading-5 text-site-muted">Approve the prompt on your phone, then check the status. Do not start another payment while this one is pending or being reconciled.</p> : null}
-          {payment.status === "failed" ? <button type="button" onClick={() => setPayment(null)} className="mt-3 text-[11.5px] font-medium text-site-accent hover:underline">Try again</button> : null}
+          {payment.status === "failed" ? <button type="button" onClick={() => setPayment(null)} className="mt-3 rounded-panel border border-site-accent/40 px-2.5 py-1 text-[11.5px] font-medium text-site-accent transition-colors hover:border-site-accent/70 hover:bg-site-accent/10">Try again</button> : null}
         </div>
       ) : null}
 

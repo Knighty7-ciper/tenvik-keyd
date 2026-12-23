@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { json } from "@/lib/http";
 import { apiPermission } from "@/lib/auth";
 import { audit, auditContext } from "@/lib/audit";
-import { withTenant } from "@/lib/db";
+import { getPrisma } from "@/lib/db";
 import {
   readMpesaSettings,
   saveMpesaSettings,
@@ -43,12 +43,10 @@ export async function GET() {
 
   const [view, tenant] = await Promise.all([
     readMpesaSettings(session.tenantId),
-    withTenant(session.tenantId, (tx) =>
-      tx.tenant.findUnique({
-        where: { id: session.tenantId },
-        select: { mpesaConsumerSecret: true, mpesaPasskey: true },
-      }),
-    ),
+    getPrisma().tenant.findUnique({
+      where: { id: session.tenantId },
+      select: { mpesaConsumerSecret: true, mpesaPasskey: true },
+    }),
   ]);
 
   return json({

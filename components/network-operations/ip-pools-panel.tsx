@@ -108,7 +108,7 @@ export async function IpPoolsPanel({
                           />
                           <button
                             type="submit"
-                            className="text-zinc-100 underline-offset-2 hover:underline"
+                            className="rounded-panel border border-zinc-700 px-2.5 py-1 text-[12px] text-zinc-100 transition-colors hover:border-zinc-500 hover:bg-zinc-800/40"
                           >
                             {pool.name}
                           </button>

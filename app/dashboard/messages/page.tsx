@@ -149,7 +149,7 @@ export default async function MessagesPage({
         </div>
       ) : null}
 
-      <div className="grid gap-4">
+      <div className="grid gap-3">
         {threads.length === 0 ? (
           <Card>
             <p className="py-8 text-center text-sm text-ink-muted">
@@ -159,7 +159,7 @@ export default async function MessagesPage({
         ) : (
           threads.map((thread) => (
             <Card key={thread.customerId}>
-              <div className="flex items-center gap-2 mb-3">
+              <div className="flex items-center gap-3 mb-3">
                 <span className="text-sm font-medium text-ink">
                   {thread.customerName}
                 </span>
@@ -200,7 +200,7 @@ export default async function MessagesPage({
                 ))}
               </div>
 
-              <form action="/api/dashboard/messages" method="post" className="flex gap-2">
+              <form action="/api/dashboard/messages" method="post" className="flex gap-3">
                 <input type="hidden" name="customerId" value={thread.customerId} />
                 <textarea
                   name="body"
@@ -227,7 +227,7 @@ export default async function MessagesPage({
           <span>
             Page {page} of {totalPages} ({total} threads)
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-3">
             {page > 1 ? (
               <Link
                 href={`/dashboard/messages?page=${page - 1}`}

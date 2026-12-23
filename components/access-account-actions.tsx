@@ -196,7 +196,7 @@ export function AccessAccountActions({
                   setCopyState("failed");
                 }
               }}
-              className="text-[10.5px] text-amber-300 underline-offset-2 hover:underline"
+              className="rounded-panel border border-amber-500/40 px-2 py-0.5 text-[10.5px] text-amber-300 transition-colors hover:border-amber-500/70 hover:bg-amber-500/10"
             >
               {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy unavailable" : "Copy it"}
             </button>

@@ -450,7 +450,7 @@ export default async function UsagePage({
                 })} EAT.
               </p>
             )}
-            <div className="mt-5 grid gap-4 border-t border-zinc-800 pt-4 sm:grid-cols-3">
+            <div className="mt-5 grid gap-3 border-t border-zinc-800 pt-4 sm:grid-cols-3">
               {[
                 {
                   label: "Carried in the window",

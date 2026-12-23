@@ -165,7 +165,7 @@ export default async function SubscriberDetailPage({
           </Link>
         </div>
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="font-display text-[26px] font-semibold leading-[1.1] tracking-[-0.03em] text-zinc-50 sm:text-[32px]">
@@ -196,7 +196,7 @@ export default async function SubscriberDetailPage({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-3">
             <SubscriberActionsMenu
               subscriptionId={sub.id}
               status={sub.status}
@@ -237,7 +237,7 @@ export default async function SubscriberDetailPage({
       </header>
 
       {activeTab === "overview" ? (
-        <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="grid items-start gap-3 lg:grid-cols-3">
           <Card title="Account">
             <dl className="space-y-2 text-sm">
               <Row
@@ -272,7 +272,7 @@ export default async function SubscriberDetailPage({
               <Row
                 label="Package"
                 value={
-                  <span className="flex items-center justify-end gap-2">
+                  <span className="flex items-center justify-end gap-3">
                     {sub.plan.name}
                   </span>
                 }
@@ -354,7 +354,7 @@ export default async function SubscriberDetailPage({
       ) : null}
 
       {activeTab === "billing" ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           <Card title="Bills">
             {invoices.length === 0 ? (
               <p className="py-6 text-center text-sm text-zinc-500">
@@ -463,7 +463,7 @@ export default async function SubscriberDetailPage({
       ) : null}
 
       {activeTab === "network" ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           <Card
             title="RADIUS projection"
             description="What the network will be told"
@@ -502,7 +502,7 @@ export default async function SubscriberDetailPage({
               title={sub.accessType === "hotspot" ? "Hotspot login" : "PPPoE login"}
               description="Credential state, usage, provisioning and actions for this user's network login"
             >
-              <div className="mb-4 grid gap-2 text-xs text-zinc-400 sm:grid-cols-3">
+              <div className="mb-4 grid gap-3 text-xs text-zinc-400 sm:grid-cols-3">
                 <div><span className="text-zinc-600">Username</span><div className="mt-1 font-mono text-zinc-100">{accessAccount.username}</div></div>
                 <div><span className="text-zinc-600">Network state</span><div className="mt-1 text-zinc-100">{accessAccount.status}</div></div>
                 <div><span className="text-zinc-600">Traffic</span><div className="mt-1 text-zinc-100">{accessAccount.sessions} sessions · {formatBytes(accessAccount.bytesIn)} in / {formatBytes(accessAccount.bytesOut)} out</div></div>
@@ -538,7 +538,7 @@ export default async function SubscriberDetailPage({
       ) : null}
 
       {activeTab === "edit" ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           <Card title="Edit the details" description="Name, contact, site and username">
             <SubscriberEditForm
               subscriptionId={sub.id}

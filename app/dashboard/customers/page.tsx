@@ -72,10 +72,10 @@ export default async function CustomersPage({
     <>
       {header}
 
-      <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="grid gap-3 lg:grid-cols-[22rem_minmax(0,1fr)]">
         {/* THE PICKER. */}
         <Card title="Pick a customer" description={`${customers.length} shown`}>
-          <form method="get" className="flex gap-2">
+          <form method="get" className="flex gap-3">
             <input
               name="q"
               defaultValue={q ?? ""}
@@ -121,7 +121,7 @@ export default async function CustomersPage({
                           : "hover:bg-zinc-800/50"
                       }`}
                     >
-                      <div className="flex items-baseline justify-between gap-2">
+                      <div className="flex items-baseline justify-between gap-3">
                         <span className="truncate text-[13px] font-medium text-zinc-100">
                           {customer.fullName}
                         </span>
@@ -129,7 +129,7 @@ export default async function CustomersPage({
                           {customer.accountNumber}
                         </span>
                       </div>
-                      <div className="mt-0.5 flex items-center gap-2">
+                      <div className="mt-0.5 flex items-center gap-3">
                         <span className="truncate text-[12px] text-zinc-500">
                           {customer.phone ?? "no phone on file"}
                         </span>
@@ -152,9 +152,9 @@ export default async function CustomersPage({
 
         {/* THE TIMELINE. */}
         {facts ? (
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
             <Card>
-              <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <SectionHeading>{facts.customer.fullName}</SectionHeading>
                   <p className="mt-1 font-mono text-[12.5px] text-zinc-500">

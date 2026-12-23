@@ -32,7 +32,7 @@
 
 import { readSettings, saveSettings } from "@/lib/settings";
 import { encryptSecret, secretContext } from "@/lib/crypto";
-import { withTenant } from "@/lib/db";
+import { getPrisma } from "@/lib/db";
 import { isLegacyPlaintext, readCredential } from "@/lib/credentials";
 
 /** The settings section this module owns. */
@@ -73,18 +73,16 @@ export async function readMpesaSettings(
 ): Promise<MpesaSettingsView> {
   const [section, tenant] = await Promise.all([
     readSettings(tenantId, SECTION),
-    withTenant(tenantId, (tx) =>
-      tx.tenant.findUnique({
-        where: { id: tenantId },
-        select: {
-          mpesaEnvironment: true,
-          mpesaShortCode: true,
-          mpesaConsumerKey: true,
-          mpesaConsumerSecret: true,
-          mpesaPasskey: true,
-        },
-      }),
-    ),
+    getPrisma().tenant.findUnique({
+      where: { id: tenantId },
+      select: {
+        mpesaEnvironment: true,
+        mpesaShortCode: true,
+        mpesaConsumerKey: true,
+        mpesaConsumerSecret: true,
+        mpesaPasskey: true,
+      },
+    }),
   ]);
 
   const doc = section as unknown as Record<string, unknown>;
@@ -152,36 +150,35 @@ export async function saveMpesaSettings(
   const passkey = (values.passkey ?? "").trim();
   const initiatorPassword = (values.initiatorPassword ?? "").trim();
 
-  await withTenant(tenantId, async (tx) => {
-    const existing = await tx.tenant.findUnique({
-      where: { id: tenantId },
-      select: { mpesaConsumerSecret: true, mpesaPasskey: true },
-    });
-
-    const data: Record<string, unknown> = {
-      mpesaEnvironment: env,
-      mpesaShortCode: paybill.length > 0 ? paybill : null,
-      mpesaConsumerKey: consumerKey.length > 0 ? consumerKey : null,
-    };
-
-    if (consumerSecret.length > 0) {
-      data.mpesaConsumerSecret = encryptSecret(consumerSecret, {
-        context: secretContext(tenantId, "mpesa_consumer_secret"),
-      });
-    } else if (existing) {
-      data.mpesaConsumerSecret = existing.mpesaConsumerSecret;
-    }
-
-    if (passkey.length > 0) {
-      data.mpesaPasskey = encryptSecret(passkey, {
-        context: secretContext(tenantId, "mpesa_passkey"),
-      });
-    } else if (existing) {
-      data.mpesaPasskey = existing.mpesaPasskey;
-    }
-
-    await tx.tenant.update({ where: { id: tenantId }, data });
+  const prisma = getPrisma();
+  const existing = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { mpesaConsumerSecret: true, mpesaPasskey: true },
   });
+
+  const data: Record<string, unknown> = {
+    mpesaEnvironment: env,
+    mpesaShortCode: paybill.length > 0 ? paybill : null,
+    mpesaConsumerKey: consumerKey.length > 0 ? consumerKey : null,
+  };
+
+  if (consumerSecret.length > 0) {
+    data.mpesaConsumerSecret = encryptSecret(consumerSecret, {
+      context: secretContext(tenantId, "mpesa_consumer_secret"),
+    });
+  } else if (existing) {
+    data.mpesaConsumerSecret = existing.mpesaConsumerSecret;
+  }
+
+  if (passkey.length > 0) {
+    data.mpesaPasskey = encryptSecret(passkey, {
+      context: secretContext(tenantId, "mpesa_passkey"),
+    });
+  } else if (existing) {
+    data.mpesaPasskey = existing.mpesaPasskey;
+  }
+
+  await prisma.tenant.update({ where: { id: tenantId }, data });
 
   const doc: Record<string, unknown> = {
     environment: env,

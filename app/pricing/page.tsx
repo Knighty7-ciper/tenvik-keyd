@@ -52,42 +52,40 @@ export default function PricingPage() {
         title="Pick the plan that covers the book you have."
         lead="Prices are in Kenyan shillings, per month, and exclude VAT. Move up when your book outgrows the allowance."
       >
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
+        <div className="mt-10 divide-y divide-site-hair border-t border-site-hair">
           {PLATFORM_TIERS.map((tier) => (
             <Link
               key={tier.code}
               href={`/sign-up?plan=${tier.code}&version=${tier.version}`}
               aria-label={`Choose ${tier.name}: ${tier.includedSubscribers.toLocaleString("en-KE")} subscribers for ${formatMoney(tier.priceMinor)} per month. Start a 14-day trial.`}
-              className="group flex rounded-panel outline-none transition-transform duration-200 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-site-accent focus-visible:ring-offset-4 focus-visible:ring-offset-site-ground"
+              className="group block outline-none transition-colors hover:bg-site-panel/40 focus-visible:ring-2 focus-visible:ring-site-accent"
             >
-              <article className="flex w-full flex-col rounded-panel border border-site-hair bg-site-panel/40 p-6 transition-colors group-hover:border-site-accent/60 group-hover:bg-site-panel/70">
-                <h2 className="text-[15px] font-semibold text-site-ink">{tier.name}</h2>
-                <p className="mt-1 text-[13px] leading-6 text-site-muted">{tier.summary}</p>
-
-                <p className="mt-5 font-display text-[34px] font-semibold leading-none text-site-ink">
-                  {formatMoney(tier.priceMinor)}
-                </p>
-                <p className="mt-1 text-[12px] text-site-muted">per month, excluding VAT</p>
-
-                <p className="mt-5 border-t border-site-hair pt-4 font-mono text-[12px] text-site-muted">
-                  Up to {tier.includedSubscribers.toLocaleString("en-KE")} subscribers
-                </p>
-
-                <ul className="mt-4 space-y-2 text-[13px] leading-6 text-site-ink">
-                  {tier.includes.map((line) => (
-                    <li key={line} className="flex gap-2">
-                      <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <p className="mt-auto pt-5 text-[12px] leading-5 text-site-muted">
-                  {tier.onboarding}
-                </p>
-                <span className="mt-5 inline-flex w-full items-center justify-center rounded-full bg-site-accent px-5 py-3 text-[13px] font-semibold text-site-ground transition-colors group-hover:bg-[#5BEBB8]">
-                  Start 14-day {tier.name} trial <span aria-hidden="true" className="ml-2">→</span>
-                </span>
+              <article className="flex flex-col gap-3 py-6 md:flex-row md:items-start md:justify-between md:gap-8">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-[15px] font-semibold text-site-ink">{tier.name}</h2>
+                  <p className="mt-1 text-[13px] leading-6 text-site-muted">{tier.summary}</p>
+                  <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-site-muted">
+                    {tier.includes.map((line) => (
+                      <li key={line} className="flex gap-1.5">
+                        <span aria-hidden className="mt-[5px] h-1 w-1 shrink-0 rounded-full bg-emerald-500" />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 text-[12px] leading-5 text-site-muted">{tier.onboarding}</p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-2 md:w-44">
+                  <p className="font-display text-[28px] font-semibold leading-none text-site-ink">
+                    {formatMoney(tier.priceMinor)}
+                  </p>
+                  <p className="text-[11px] text-site-muted">per month, ex-VAT</p>
+                  <p className="font-mono text-[11px] text-site-muted">
+                    {tier.includedSubscribers.toLocaleString("en-KE")} subscribers
+                  </p>
+                  <span className="mt-2 inline-flex w-full items-center justify-center rounded-full bg-site-accent px-4 py-2 text-[12px] font-semibold text-site-ground transition-colors group-hover:bg-[#5BEBB8]">
+                    Start 14-day trial →
+                  </span>
+                </div>
               </article>
             </Link>
           ))}

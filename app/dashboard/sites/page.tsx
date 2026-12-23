@@ -113,7 +113,7 @@ export default async function SitesPage({
         </span>
       </div>
 
-      <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label="Routers online"
           value={`${estate.totals.routersOnline} / ${estate.totals.routers}`}
@@ -166,7 +166,7 @@ export default async function SitesPage({
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+      <div className="grid gap-3 lg:grid-cols-[1.35fr_1fr]">
         <Card title="Sites" description="Click a site to drill in">
           {estate.sites.length === 0 ? (
             <EmptyState message="No sites yet. Add one to group your routers and subscribers by location." />
@@ -271,7 +271,7 @@ export default async function SitesPage({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3">
                   {router.rxBps !== null ? (
                     <div className="text-right">
                       <div className="font-mono text-xs text-zinc-300">

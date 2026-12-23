@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { apiIdentity } from "@/lib/auth";
-import { withTenant } from "@/lib/db";
+import { getPrisma } from "@/lib/db";
 import { json } from "@/lib/http";
 import { limit, BUDGETS } from "@/lib/rate-limit";
 import { can, type StaffRole } from "@/lib/routes";
@@ -42,17 +42,14 @@ export async function PATCH(
   const limited = await limit(request, BUDGETS.general, { tenantId: membership.tenantId });
   if (limited) return limited;
 
-  const previous = await withTenant(membership.tenantId, (tx) =>
-    tx.tenant.findUnique({ where: { id: membership.tenantId }, select: { name: true } }),
-  );
+  const prisma = getPrisma();
+  const previous = await prisma.tenant.findUnique({ where: { id: membership.tenantId }, select: { name: true } });
   if (!previous) return json({ error: "not_found" }, { status: 404 });
 
-  await withTenant(membership.tenantId, (tx) =>
-    tx.tenant.update({
-      where: { id: membership.tenantId },
-      data: { name: parsed.data.name },
-    }),
-  );
+  await prisma.tenant.update({
+    where: { id: membership.tenantId },
+    data: { name: parsed.data.name },
+  });
 
   await audit(
     organisationContext({

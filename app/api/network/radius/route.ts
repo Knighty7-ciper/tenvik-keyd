@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { json } from "@/lib/http";
 import { apiPermission } from "@/lib/auth";
-import { withTenant } from "@/lib/db";
+import { getPrisma } from "@/lib/db";
 
 /**
  * Where this operator's FreeRADIUS server is.
@@ -22,12 +22,11 @@ export async function GET() {
   }
   const session = auth.session;
 
-  const tenant = await withTenant(session.tenantId, (tx) =>
-    tx.tenant.findUnique({
-      where: { id: session.tenantId },
-      select: { id: true, name: true, radiusServerIp: true },
-    }),
-  );
+  const prisma = getPrisma();
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: session.tenantId },
+    select: { id: true, name: true, radiusServerIp: true },
+  });
 
   return json({
     radiusServerIp: tenant?.radiusServerIp ?? null,
@@ -57,13 +56,12 @@ export async function POST(req: Request) {
     );
   }
 
-  const tenant = await withTenant(session.tenantId, (tx) =>
-    tx.tenant.update({
-      where: { id: session.tenantId },
-      data: { radiusServerIp: value },
-      select: { radiusServerIp: true },
-    }),
-  );
+  const prisma = getPrisma();
+  const tenant = await prisma.tenant.update({
+    where: { id: session.tenantId },
+    data: { radiusServerIp: value },
+    select: { radiusServerIp: true },
+  });
 
   return json({ radiusServerIp: tenant.radiusServerIp });
 }

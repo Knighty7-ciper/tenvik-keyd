@@ -101,7 +101,7 @@ export default async function WorkOrdersPage({
         title="Work orders"
         description={`${orders.length} shown`}
         action={
-          <form method="get" className="flex flex-wrap items-center gap-2">
+          <form method="get" className="flex flex-wrap items-center gap-3">
             <select
               name="status"
               defaultValue={status ?? "all"}

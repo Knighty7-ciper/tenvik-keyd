@@ -105,7 +105,7 @@ export function SetupDock() {
                 type="button"
                 onClick={dismiss}
                 aria-label="Hide setup guide"
-                className="rounded-panel px-1.5 py-1 text-[11px] text-zinc-600 transition-colors hover:text-zinc-300"
+                className="rounded-panel border border-zinc-800 px-2 py-1 text-[11px] text-zinc-600 transition-colors hover:border-zinc-700 hover:text-zinc-300"
               >
                 Hide
               </button>

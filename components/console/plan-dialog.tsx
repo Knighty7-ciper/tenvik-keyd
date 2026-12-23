@@ -103,7 +103,7 @@ export function PlanDialog({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="text-[13px] font-medium text-emerald-400 hover:underline"
+          className="rounded-panel border border-emerald-500/40 px-2.5 py-1 text-[13px] font-medium text-emerald-400 transition-colors hover:border-emerald-500/70 hover:bg-emerald-500/10"
         >
           Change
         </button>

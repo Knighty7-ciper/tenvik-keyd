@@ -104,7 +104,7 @@ export function PortalVoucherDevices({
                 type="button"
                 disabled={busy}
                 onClick={() => removeDevice(device)}
-                className="text-xs text-rose-600 underline underline-offset-2 disabled:opacity-50"
+                className="rounded-panel border border-rose-500/40 px-2 py-0.5 text-xs text-rose-600 transition-colors hover:border-rose-500/70 hover:bg-rose-500/10 disabled:opacity-50"
               >
                 Remove
               </button>

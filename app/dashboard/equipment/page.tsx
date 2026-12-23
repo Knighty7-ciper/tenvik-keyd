@@ -368,7 +368,7 @@ export default async function EquipmentPage({
       </div>
 
       <section className="mt-5">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-zinc-100">Movement history</h2>
             <p className="mt-1 text-xs text-zinc-500">

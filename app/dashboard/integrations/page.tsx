@@ -82,7 +82,7 @@ export default async function IntegrationsPage() {
         ]}
       />
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-4 grid gap-3 lg:grid-cols-2">
         <Card
           title="API keys"
           description="Scoped access to the published API"

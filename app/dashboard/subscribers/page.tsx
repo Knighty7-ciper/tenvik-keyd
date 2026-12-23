@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { listSubscribers, subscriberFacts } from "@/lib/data";
-import { loadAccessAccounts, loadAccountOptions, describeProvision, formatBytes } from "@/lib/access-accounts";
-import { AccessAccountCreateForm } from "@/components/access-account-create-form";
+import { loadAccessAccounts, describeProvision, formatBytes } from "@/lib/access-accounts";
 import {
   METRICS,
   selectMetric,
@@ -42,11 +41,10 @@ export default async function SubscribersPage({
   const { q, status, metric, site, billing, accessType } = await searchParams;
   const session = await requireStaff("/dashboard/subscribers");
   const canCreateUser = session.role !== "accountant";
-  const [all, allFacts, accessAccounts, accountOptions] = await Promise.all([
+  const [all, allFacts, accessAccounts] = await Promise.all([
     listSubscribers(session),
     subscriberFacts(session),
     loadAccessAccounts(session.tenantId),
-    loadAccountOptions(session.tenantId),
   ]);
   const facts = accessType && accessType !== "all"
     ? allFacts.filter((fact) => all.some((subscriber) => subscriber.id === fact.id && subscriber.accessType === accessType))
@@ -145,7 +143,7 @@ export default async function SubscribersPage({
       </div>
 
       <Card>
-        <form method="get" className="mb-4 flex flex-wrap gap-2">
+        <form method="get" className="mb-4 flex flex-wrap gap-3">
           {activeMetric !== "all" ? (
             <input type="hidden" name="metric" value={activeMetric} />
           ) : null}
@@ -314,14 +312,18 @@ export default async function SubscribersPage({
                             ? "trial"
                             : s.suspendReason === "operator_pause"
                               ? "suspended"
-                              : s.status
+                              : s.status === "active"
+                                ? "active"
+                                : "cancelled"
                         }
                       >
                         {s.isTrial
                           ? `Trial${trialDays !== null && trialDays < 0 ? " (ended)" : ""}`
                           : s.suspendReason === "operator_pause"
-                            ? "paused"
-                            : s.status}
+                            ? "Paused"
+                            : s.status === "active"
+                              ? "Active"
+                              : "Inactive"}
                       </Badge>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-[11px] uppercase tracking-wide text-zinc-500">
@@ -335,7 +337,7 @@ export default async function SubscribersPage({
                       {accountsBySubscription.get(s.id) ? <span className="ml-1 text-zinc-600">{formatBytes(accountsBySubscription.get(s.id)!.bytesIn + accountsBySubscription.get(s.id)!.bytesOut)}</span> : null}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5">
-                      <div className="flex items-baseline justify-end gap-2">
+                      <div className="flex items-baseline justify-end gap-3">
                         <span className="text-zinc-500">
                           {s.currentPeriodEnd.toISOString().slice(0, 10)}
                         </span>
@@ -377,16 +379,6 @@ export default async function SubscribersPage({
         )}
       </Card>
 
-      {canCreateUser ? (
-      <section className="mt-6 border-t border-zinc-800 pt-5">
-        <h2 className="text-sm font-semibold text-zinc-100">Network logins</h2>
-        <p className="mb-4 mt-1 text-xs text-zinc-500">Manage PPPoE users and Hotspot accounts, including their network credentials.</p>
-        <AccessAccountCreateForm
-          subscribers={accountOptions.subscribers}
-          routers={accountOptions.routers}
-        />
-      </section>
-      ) : null}
     </>
   );
 }

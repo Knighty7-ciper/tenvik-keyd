@@ -90,7 +90,7 @@ export default async function AnalyticsPage({
       />
 
       {/* The window. */}
-      <div className="mb-6 flex flex-wrap items-center gap-2">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         {ACTIVITY_WINDOWS.map((w) => {
           const active = w.days === a.window.days;
           return (
@@ -125,7 +125,7 @@ export default async function AnalyticsPage({
         title="Did it work?"
         description="Outcomes for this window"
       >
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               label: "Sign-ins",
@@ -222,7 +222,7 @@ export default async function AnalyticsPage({
               height={190}
             />
 
-            <div className="mt-5 grid gap-4 border-t border-zinc-800 pt-4 sm:grid-cols-4">
+            <div className="mt-5 grid gap-3 border-t border-zinc-800 pt-4 sm:grid-cols-4">
               {[
                 {
                   label: "Total carried",
@@ -263,7 +263,7 @@ export default async function AnalyticsPage({
         )}
       </Card>
 
-      <div className="my-4 grid gap-4 lg:grid-cols-2">
+      <div className="my-4 grid gap-3 lg:grid-cols-2">
         <Card
           title="Sessions on the network"
           description={`Connections opened, day by day — last ${a.window.label}`}
@@ -313,7 +313,7 @@ export default async function AnalyticsPage({
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card
           title="Activity"
           description={`Everything that happened, day by day — last ${a.window.label}`}
@@ -366,7 +366,7 @@ export default async function AnalyticsPage({
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card
           title="Where the traffic came from"
           description="Bytes by the kind of access that carried them"
@@ -407,7 +407,7 @@ export default async function AnalyticsPage({
           title="The counter"
           description="Hotspot codes — made, sold and redeemed"
         >
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <p className="metric-number text-metric-lg font-medium leading-none text-zinc-200">
                 {a.adoption.vouchersMade}

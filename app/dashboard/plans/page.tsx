@@ -58,7 +58,7 @@ export default async function PlansPage() {
             />
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
             {plans.map((p) => {
               const down = p.downloadKbps ? (p.downloadKbps / 1000).toFixed(0) + " Mbps" : "Unspecified";
               const up = p.uploadKbps ? (p.uploadKbps / 1000).toFixed(0) + " Mbps" : "Unspecified";

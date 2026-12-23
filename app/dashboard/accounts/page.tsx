@@ -226,7 +226,7 @@ export default async function AccountsPage({
               />
             </div>
 
-            <label className="flex items-center gap-2 pb-2 text-[12px] text-zinc-400">
+            <label className="flex items-center gap-3 pb-2 text-[12px] text-zinc-400">
               <input
                 type="checkbox"
                 name="never"

@@ -210,7 +210,7 @@ export default async function DashboardPage({
       {panelOf([allowanceSrc] as const, "Plan allowance", (allowance) =>
         allowance.state === "within" ? null : (
         <div
-          className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-panel border px-4 py-2.5 text-[12.5px] ${
+          className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-panel border px-4 py-2.5 text-[12.5px] ${
             allowance.state === "over"
               ? "border-rose-500/30 bg-rose-500/10 text-rose-200"
               : "border-amber-500/30 bg-amber-500/10 text-amber-200"
@@ -330,7 +330,7 @@ export default async function DashboardPage({
         <>
       <SectionLabel>Sold</SectionLabel>
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-3">
+      <div className="mb-6 grid gap-3 lg:grid-cols-3">
         <Card
           title="By window"
           description="Registrations, package sales and prepaid vouchers"
@@ -425,7 +425,7 @@ export default async function DashboardPage({
         <>
       <SectionLabel>People</SectionLabel>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-3">
+      <div className="mb-4 grid gap-3 lg:grid-cols-3">
         <Card
           title="Subscribers over time"
           description="The book, and the paying part of it"
@@ -463,7 +463,7 @@ export default async function DashboardPage({
         </Card>
       </div>
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-3">
+      <div className="mb-6 grid gap-3 lg:grid-cols-3">
         <Card
           title="Added against churned"
           description="Who joined, and who left"
@@ -517,7 +517,7 @@ export default async function DashboardPage({
         <>
       <SectionLabel>Network and usage</SectionLabel>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-3">
+      <div className="mb-4 grid gap-3 lg:grid-cols-3">
         <Card
           title="Data used per subscriber"
           description="How much of their cap each subscriber has used"
@@ -627,7 +627,7 @@ export default async function DashboardPage({
         <>
       <SectionLabel>Hotspot</SectionLabel>
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-3">
+      <div className="mb-6 grid gap-3 lg:grid-cols-3">
         <Card
           title="Voucher shelf"
           description="Codes made, sold and expired"
@@ -645,7 +645,7 @@ export default async function DashboardPage({
             <EmptyState message="No vouchers generated yet." />
           ) : (
             <>
-              <div className="grid gap-4 sm:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-4">
                 <Figure
                   label="On the shelf"
                   value={vouchers.onShelfCount}
@@ -682,7 +682,7 @@ export default async function DashboardPage({
       {/* ----------------------------------------------------------------
           THE NETWORK, AND THE REST OF THE CONSOLE
           ---------------------------------------------------------------- */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-3 lg:grid-cols-3">
         {panelOf(
           [networkSrc, provisioningSrc] as const,
           "Network & access",

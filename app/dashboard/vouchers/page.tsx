@@ -170,7 +170,7 @@ export default async function VouchersPage({
                     {formatMoney(batch.priceMinor, batch.currency)}
                   </td>
                   <td className="px-3 py-2">
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-3">
                       <a
                         href={`/api/vouchers/print?format=sheet&batchId=${encodeURIComponent(batch.id)}`}
                         target="_blank"

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { json } from "@/lib/http";
 import { apiPermission } from "@/lib/auth";
-import { withTenant } from "@/lib/db";
+import { getPrisma } from "@/lib/db";
 import { encryptCredential, isLegacyPlaintext } from "@/lib/credentials";
 
 /**
@@ -38,17 +38,16 @@ export async function GET() {
   }
   const session = auth.session;
 
-  const tenant = await withTenant(session.tenantId, (tx) =>
-    tx.tenant.findUnique({
-      where: { id: session.tenantId },
-      select: {
-        airtelEnvironment: true,
-        airtelClientId: true,
-        airtelClientSecret: true,
-        airtelCallbackSecret: true,
-      },
-    }),
-  );
+  const prisma = getPrisma();
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: session.tenantId },
+    select: {
+      airtelEnvironment: true,
+      airtelClientId: true,
+      airtelClientSecret: true,
+      airtelCallbackSecret: true,
+    },
+  });
 
   return json({
     environment: tenant?.airtelEnvironment ?? "sandbox",
@@ -79,12 +78,11 @@ export async function POST(req: Request) {
   const clientSecret = trimmed(form.get("clientSecret"));
   const callbackSecret = trimmed(form.get("callbackSecret"));
 
-  const existing = await withTenant(tenantId, (tx) =>
-    tx.tenant.findUnique({
-      where: { id: tenantId },
-      select: { airtelClientSecret: true, airtelCallbackSecret: true },
-    }),
-  );
+  const prisma = getPrisma();
+  const existing = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { airtelClientSecret: true, airtelCallbackSecret: true },
+  });
 
   const encryptedClientSecret =
     clientSecret !== null
@@ -96,17 +94,16 @@ export async function POST(req: Request) {
       ? encryptCredential(tenantId, "airtel_callback_secret", callbackSecret)
       : existing?.airtelCallbackSecret ?? null;
 
-  await withTenant(tenantId, (tx) =>
-    tx.tenant.update({
-      where: { id: tenantId },
-      data: {
-        airtelEnvironment: environment,
-        airtelClientId: clientId,
-        airtelClientSecret: encryptedClientSecret,
-        airtelCallbackSecret: encryptedCallbackSecret,
-      },
-    }),
-  );
+  const prisma2 = getPrisma();
+  await prisma2.tenant.update({
+    where: { id: tenantId },
+    data: {
+      airtelEnvironment: environment,
+      airtelClientId: clientId,
+      airtelClientSecret: encryptedClientSecret,
+      airtelCallbackSecret: encryptedCallbackSecret,
+    },
+  });
 
   return json({
     ok: true,

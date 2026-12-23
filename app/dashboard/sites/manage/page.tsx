@@ -89,7 +89,7 @@ export default async function ManageSitesPage({
         </p>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.25fr]">
+      <div className="grid gap-3 lg:grid-cols-[1fr_1.25fr]">
         <Card title="Add a site" description="The code appears on your routers">
           <SiteCreateForm />
         </Card>
@@ -136,7 +136,7 @@ export default async function ManageSitesPage({
                   className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/70 py-2.5 last:border-0"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-3">
                       <span className="text-sm text-zinc-200">
                         {router.name}
                       </span>
@@ -152,7 +152,7 @@ export default async function ManageSitesPage({
                   <form
                     method="post"
                     action="/api/sites/bind"
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-3"
                   >
                     <input
                       type="hidden"

@@ -86,7 +86,7 @@ export default async function ReportsPage() {
         ]}
       />
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-4 grid gap-3 lg:grid-cols-2">
         <Card title="Net subscriber growth" description="Last 6 months">
           <LineChart
             data={o.growthSeries.map((g) => ({
@@ -113,7 +113,7 @@ export default async function ReportsPage() {
         </Card>
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-4 grid gap-3 lg:grid-cols-2">
         <Card title="Subscriber movement" description="Last 6 months">
           <Table headers={["Month", "Added", "Churned", "Net"]}>
             {o.growthSeries.map((g) => (
@@ -157,7 +157,7 @@ export default async function ReportsPage() {
           THE ADVANCED HALF
           --------------------------------------------------------------- */}
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-4 grid gap-3 lg:grid-cols-2">
         <Card
           title="Churn and retention"
           description="A subscription that ended during a month counts as churn in that month, and only that month"
@@ -278,7 +278,7 @@ export default async function ReportsPage() {
         </Card>
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-4 grid gap-3 lg:grid-cols-2">
         <Card
           title="Plan economics"
           description="What each package brings in, and what it is not collecting"
@@ -367,7 +367,7 @@ export default async function ReportsPage() {
         </Card>
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-4 grid gap-3 lg:grid-cols-2">
         <Card
           title="Network utilisation"
           description={`What the network carried in the last ${advanced.network.windowDays} days`}
@@ -471,7 +471,7 @@ export default async function ReportsPage() {
         </Card>
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-4 grid gap-3 lg:grid-cols-2">
         <Card
           title="Did the dunning work?"
           description="Recovery rate, not message count"
@@ -540,7 +540,7 @@ export default async function ReportsPage() {
           )}
         </Card>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           <Card
             title="What a customer is worth"
             description="Measured from the subscriptions that have ended, not the ones still running"
@@ -667,5 +667,5 @@ function ExportLinks() {
     </a>
   ));
 
-  return <div className="flex flex-wrap gap-2">{links}</div>;
+  return <div className="flex flex-wrap gap-3">{links}</div>;
 }

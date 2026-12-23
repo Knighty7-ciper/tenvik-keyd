@@ -185,7 +185,7 @@ export function SettingsWebhooks({ events }: { events: readonly string[] }) {
                     <p className="mt-1 text-xs text-zinc-500">{endpoint.events.join(" · ")}</p>
                     <p className="mt-1 text-xs text-zinc-500">{endpoint.signed ? "HMAC-SHA256 signing enabled" : "Legacy endpoint — unsigned delivery blocked"} · {endpoint.isActive ? "Active" : "Disabled"}</p>
                   </div>
-                  {endpoint.isActive ? <button type="button" disabled={busy} onClick={() => remove(endpoint.id)} className="text-xs text-rose-400 hover:text-rose-300 disabled:opacity-50">Disable</button> : null}
+                  {endpoint.isActive ? <button type="button" disabled={busy} onClick={() => remove(endpoint.id)} className="rounded-panel border border-rose-500/40 px-2 py-0.5 text-xs text-rose-400 transition-colors hover:border-rose-500/70 hover:bg-rose-500/10 disabled:opacity-50">Disable</button> : null}
                 </div>
                 {endpoint.deliveries.length > 0 ? (
                   <div className="mt-3 space-y-2">
@@ -196,7 +196,7 @@ export function SettingsWebhooks({ events }: { events: readonly string[] }) {
                           <span className="ml-2 text-zinc-500">{delivery.status} · {delivery.attempts} attempts · {delivery.responseCode ?? "no response"}</span>
                           {delivery.error ? <p className="mt-0.5 max-w-2xl text-rose-400">{delivery.error}</p> : null}
                         </div>
-                        {delivery.status === "failed" && endpoint.isActive ? <button type="button" disabled={busy} onClick={() => redeliver(delivery.id)} className="text-zinc-300 underline underline-offset-2 hover:text-emerald-400 disabled:opacity-50">Retry</button> : null}
+                        {delivery.status === "failed" && endpoint.isActive ? <button type="button" disabled={busy} onClick={() => redeliver(delivery.id)} className="rounded-panel border border-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400 transition-colors hover:border-emerald-500/40 hover:text-emerald-300 disabled:opacity-50">Retry</button> : null}
                       </div>
                     ))}
                   </div>

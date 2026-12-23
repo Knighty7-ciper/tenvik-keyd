@@ -162,6 +162,14 @@ const STATUS_TONES: Record<string, string> = {
   ignored: "bg-zinc-500/15 text-zinc-500",
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  discovered: "Online",
+  adopted: "Online",
+  unsupported: "Unsupported",
+  unreachable: "Offline",
+  ignored: "Ignored",
+};
+
 /** One error, told in two lines: what failed, and what to do next. */
 function ErrorNote({ title, message }: ErrorNoteValue) {
   return (
@@ -765,14 +773,14 @@ export function DeviceDiscovery({
             pending.length > 0
               ? `${pending.length} device${
                   pending.length === 1 ? "" : "s"
-                } waiting to be adopted`
-              : "Nothing is waiting to be adopted"
+                } found`
+              : "No new devices found"
           }
           action={
             <button
               type="button"
               onClick={() => void load()}
-              className="text-[12px] text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline"
+              className="rounded-panel border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:border-emerald-500/40 hover:text-emerald-300"
             >
               Refresh
             </button>
@@ -802,7 +810,7 @@ export function DeviceDiscovery({
                           "bg-zinc-500/15 text-zinc-400"
                         }`}
                       >
-                        {device.status}
+                        {STATUS_LABELS[device.status] ?? device.status}
                       </span>
                       {device.deviceType !== "unknown" && (
                         <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400">
@@ -923,7 +931,7 @@ export function DeviceDiscovery({
 
           {adoptError && (
             <ErrorNote
-              title="The router was not adopted"
+              title="The router could not be added"
               message={adoptError}
             />
           )}

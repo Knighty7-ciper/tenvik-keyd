@@ -820,14 +820,14 @@ export function PageHeader({
   eyebrow?: React.ReactNode;
 }) {
   return (
-    <header className="mb-3 flex flex-wrap items-center justify-between gap-3 pb-1">
+    <header className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
       <div className="min-w-0">
         {eyebrow && (
           <div className="mb-1 text-[10px] font-semibold uppercase tracking-[.2em] text-emerald-400">
             {eyebrow}
           </div>
         )}
-        <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.01em] text-zinc-100">
+        <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
           {title}
         </h1>
         {description && (
