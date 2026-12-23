@@ -351,10 +351,7 @@ export function HotspotSettings({
       <HotspotLiveSetup routers={routers} />
 
       {/* The routers. */}
-      <Card
-        title="Point a router at it"
-        description="One button: the portal address, the walled garden, and the setting that remembers the customer"
-      >
+      <Card title="Point a router at it">
         {routers.length === 0 ? (
           <p className="text-sm text-zinc-500">
             No router is registered yet.
@@ -519,10 +516,7 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
   }
 
   return (
-    <Card
-      title="Set the hotspot up on the router"
-      description="Read the live MikroTik, choose the customer interface, and let Tenvik create the hotspot over the API"
-    >
+    <Card title="Set the hotspot up on the router">
       {error && (
         <p className="mb-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
           {error}

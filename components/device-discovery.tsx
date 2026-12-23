@@ -132,28 +132,6 @@ interface ErrorNoteValue {
   message: string;
 }
 
-const CAPABILITY_NAMES: Record<string, string> = {
-  api: "RouterOS API",
-  "api-ssl": "RouterOS API (TLS)",
-  web: "Web interface",
-  winbox: "WinBox",
-  ssh: "SSH",
-  snmp: "SNMP",
-  none: "no management service",
-};
-
-const SOURCE_NAMES: Record<string, string> = {
-  mndp: "MNDP",
-  lldp: "LLDP",
-  cdp: "CDP",
-  dhcp: "DHCP",
-  arp: "ARP",
-  snmp: "SNMP",
-  scan: "port sweep",
-  manual: "entered by hand",
-  collector: "site collector",
-};
-
 const STATUS_TONES: Record<string, string> = {
   discovered: "bg-emerald-500/15 text-emerald-400",
   adopted: "bg-emerald-500/15 text-emerald-400",
@@ -798,6 +776,15 @@ export function DeviceDiscovery({
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          STATUS_TONES[device.status]?.includes("emerald")
+                            ? "bg-emerald-400"
+                            : STATUS_TONES[device.status]?.includes("amber")
+                              ? "bg-amber-400"
+                              : "bg-zinc-500"
+                        }`}
+                      />
                       <span className="text-[13px] font-medium text-zinc-100">
                         {device.hostname ??
                           device.model ??
@@ -819,38 +806,10 @@ export function DeviceDiscovery({
                       )}
                     </div>
 
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[12px] text-zinc-500">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[12px] text-zinc-400">
                       {device.ipAddress && <span>{device.ipAddress}</span>}
                       {device.macAddress && <span>{device.macAddress}</span>}
-                      {device.model && <span>{device.model}</span>}
-                      {device.osVersion && <span>v{device.osVersion}</span>}
                     </div>
-
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-zinc-500">
-                      {device.discoverySources.map((source) => (
-                        <span key={source}>
-                          {SOURCE_NAMES[source] ?? source}
-                        </span>
-                      ))}
-                      {device.capabilities
-                        .filter((c) => c !== "none")
-                        .map((capability) => (
-                          <span key={capability} className="text-emerald-400/80">
-                            {CAPABILITY_NAMES[capability] ?? capability}
-                          </span>
-                        ))}
-                      {device.capabilities.includes("none") && (
-                        <span className="text-amber-500/80">
-                          no management service
-                        </span>
-                      )}
-                    </div>
-
-                    {device.statusReason && (
-                      <p className="mt-1.5 text-[12px] leading-5 text-zinc-500">
-                        {device.statusReason}
-                      </p>
-                    )}
                   </div>
 
                   {adoptable && (
