@@ -963,12 +963,10 @@ export function DeviceDiscovery({
         >
           <span>
             <span className="block text-[13px] font-medium text-zinc-300">
-              Register a router by hand
+              Manual setup
             </span>
             <span className="mt-0.5 block max-w-2xl text-[12px] leading-5 text-zinc-500">
-              For a router the platform cannot find — behind a firewall it does
-              not control, or on a network it cannot reach. Everything else
-              should use the discovery above.
+              Add a router by hand.
             </span>
           </span>
           <span className="shrink-0 text-[12px] text-zinc-500">
