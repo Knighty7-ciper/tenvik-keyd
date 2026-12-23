@@ -20,10 +20,10 @@ type RouterRow = {
 
 function statusBadge(status: string | null) {
   const s = status ?? "unknown";
-  if (s === "online") return "bg-emerald-500/15 text-emerald-400";
-  if (s === "offline") return "bg-rose-500/15 text-rose-400";
-  if (s === "degraded") return "bg-amber-500/15 text-amber-400";
-  return "bg-zinc-500/15 text-zinc-400";
+  if (s === "online") return "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/30";
+  if (s === "offline") return "bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/30";
+  if (s === "degraded") return "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/30";
+  return "bg-zinc-500/20 text-zinc-300 ring-1 ring-zinc-500/30";
 }
 
 export default function ManageRoutersPage() {
@@ -68,18 +68,18 @@ export default function ManageRoutersPage() {
         description="Your routers, at a glance."
         action={
           <div className="flex items-center gap-3">
-            <button
+                          <button
               type="button"
               onClick={() => void load()}
               disabled={loading}
-              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-sm text-zinc-100 hover:bg-zinc-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-sm font-medium text-sky-300 hover:bg-sky-500/20 disabled:opacity-50"
             >
               <RefreshIcon className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
               Refresh
             </button>
             <Link
               href="/dashboard/network"
-              className="rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-400"
+              className="rounded-md bg-gradient-to-r from-emerald-500 to-teal-500 px-3 py-1.5 text-sm font-medium text-white shadow-lg shadow-emerald-900/40 hover:from-emerald-400 hover:to-teal-400"
             >
               Add router
             </Link>
@@ -89,10 +89,10 @@ export default function ManageRoutersPage() {
 
       {error ? <p className="mb-3 text-sm text-rose-400">{error}</p> : null}
 
-      <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900">
+      <div className="overflow-x-auto rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-zinc-900 via-zinc-900 to-indigo-950/40 shadow-xl shadow-indigo-900/20">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-zinc-800 text-left text-[12px] uppercase tracking-wide text-zinc-400">
+            <tr className="border-b border-indigo-500/20 text-left text-[12px] uppercase tracking-wide text-indigo-300">
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Host</th>
               <th className="px-4 py-3">Username</th>
@@ -123,7 +123,7 @@ export default function ManageRoutersPage() {
                     {row.ipAddress ?? row.nasName ?? "—"}
                   </td>
                   <td className="px-4 py-3 text-zinc-300">{row.routerUsername ?? "—"}</td>
-                  <td className="px-4 py-3 text-zinc-300">{row.apiPort}</td>
+                  <td className="px-4 py-3 font-mono font-semibold text-sky-300">{row.apiPort}</td>
                   <td className="px-4 py-3">
                     <span
                       className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusBadge(
@@ -140,13 +140,13 @@ export default function ManageRoutersPage() {
                         type="button"
                         onClick={() => void check(row.id)}
                         disabled={checking === row.id}
-                        className="rounded-md border border-zinc-700 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
+                        className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
                       >
                         {checking === row.id ? "Checking…" : "Check"}
                       </button>
                       <Link
                         href="/dashboard/network"
-                        className="rounded-md border border-zinc-700 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-800"
+                        className="rounded-md border border-indigo-500/40 bg-indigo-500/10 px-2.5 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/20"
                       >
                         Manage
                       </Link>

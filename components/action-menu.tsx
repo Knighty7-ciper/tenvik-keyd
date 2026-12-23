@@ -20,13 +20,13 @@ export function ActionMenu({ items }: { items: { label: string; onClick: () => v
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="rounded-md border border-zinc-700 px-2 py-1 text-xs text-zinc-200 hover:bg-zinc-800"
+        className="rounded-md border border-indigo-500/40 bg-indigo-500/10 px-2 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/20"
         aria-label="More actions"
       >
         ⋯
       </button>
       {open ? (
-        <div className="absolute right-0 z-10 mt-1 w-40 rounded-md border border-zinc-700 bg-zinc-900 py-1 shadow-lg">
+        <div className="absolute right-0 z-10 mt-1 w-40 rounded-md border border-indigo-500/30 bg-zinc-900 py-1 shadow-lg shadow-indigo-900/20">
           {items.map((item) => (
             <button
               key={item.label}
