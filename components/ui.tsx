@@ -79,7 +79,7 @@ export function Card({
         />
       )}
       {(title || action) && (
-        <header className="flex items-start justify-between gap-4 border-t border-zinc-800 pb-3 pt-4">
+        <header className="flex items-start justify-between gap-4 border-t border-zinc-800 pb-2 pt-3">
           <div className="min-w-0">
             {title && (
               <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em] text-zinc-100">
@@ -621,7 +621,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-2 py-10 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 px-2 py-6 text-center">
       <span aria-hidden className="h-px w-10 bg-zinc-700" />
       <p className="max-w-[46ch] text-[13px] leading-relaxed text-zinc-500">
         {message}
@@ -820,14 +820,14 @@ export function PageHeader({
   eyebrow?: React.ReactNode;
 }) {
   return (
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-3 pb-2">
+    <header className="mb-3 flex flex-wrap items-center justify-between gap-3 pb-1">
       <div className="min-w-0">
         {eyebrow && (
           <div className="mb-1 text-[10px] font-semibold uppercase tracking-[.2em] text-emerald-400">
             {eyebrow}
           </div>
         )}
-        <h1 className="text-[13px] font-medium text-zinc-500">
+        <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.01em] text-zinc-100">
           {title}
         </h1>
         {description && (
