@@ -82,6 +82,7 @@ export async function GET(req: Request) {
 
       const scan = await scanRouter({
         host: row.ipAddress ?? row.nasName,
+        port: row.apiPort,
         username,
         password,
         radiusIp: row.radiusServerIp ?? tenant?.radiusServerIp ?? null,

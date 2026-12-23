@@ -86,6 +86,7 @@ export async function POST(req: Request) {
 
   const routeros = await testRouterConnection({
     host: device.ipAddress ?? device.nasName,
+    port: device.apiPort,
     username,
     password,
     radiusIp: radiusServerIp ?? undefined,

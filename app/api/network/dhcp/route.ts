@@ -122,9 +122,11 @@ export async function GET(request: Request) {
       const username =
         device.routerUsername ??
         (device.routerPassword ? null : process.env.ROUTEROS_USER ?? null);
-      const password =
-        device.routerPassword ??
-        (device.routerUsername ? null : process.env.ROUTEROS_PASSWORD ?? null);
+      const password = readRouterPassword(
+        session.tenantId,
+        device.routerPassword,
+        device.routerUsername,
+      );
 
       if (username && password) {
         const client = new RouterOsClient({

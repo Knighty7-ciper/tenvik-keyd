@@ -42,6 +42,7 @@
  */
 
 import { withTenant } from "@/lib/db";
+import { readRouterPassword } from "./router-credentials";
 import { RouterOsClient, type RouterOsReply } from "./routeros";
 import { normaliseMac, normaliseRouterOsSessions } from "./session-log";
 import {
@@ -312,9 +313,11 @@ export async function readRouterLive(
   const username =
     row.routerUsername ??
     (row.routerPassword ? null : (process.env.ROUTEROS_USER ?? null));
-  const storedPassword =
-    row.routerPassword ??
-    (row.routerUsername ? null : (process.env.ROUTEROS_PASSWORD ?? null));
+  const storedPassword = readRouterPassword(
+    tenantId,
+    row.routerPassword,
+    row.routerUsername,
+  );
 
   if (!username || !storedPassword) {
     return {
