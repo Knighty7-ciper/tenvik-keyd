@@ -809,6 +809,7 @@ export const ROUTES: RouteDef[] = [
     group: "System Config",
     access: "authenticated",
     roles: ["admin", "manager"],
+    hidden: true,
     description: "Named sets of capabilities for staff accounts",
   },
   {
@@ -834,6 +835,7 @@ export const ROUTES: RouteDef[] = [
     group: "System Config",
     access: "authenticated",
     roles: ["admin", "manager"],
+    hidden: true,
     description: "Which events notify the operator, and how",
   },
   {
@@ -842,6 +844,7 @@ export const ROUTES: RouteDef[] = [
     group: "System Config",
     access: "authenticated",
     roles: ["admin", "manager"],
+    hidden: true,
     description: "Guard the M-Pesa STK push path",
   },
   {
@@ -850,6 +853,7 @@ export const ROUTES: RouteDef[] = [
     group: "System Config",
     access: "authenticated",
     roles: ["admin", "manager"],
+    hidden: true,
     description: "Promotional content on the hotspot portal",
   },
   {
