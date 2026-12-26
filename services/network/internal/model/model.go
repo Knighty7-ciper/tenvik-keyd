@@ -59,12 +59,12 @@ type EnrollmentRoute struct {
 }
 
 type EnrollmentResult struct {
-	PeerID        string            `json:"peerId"`
-	TenantID      string            `json:"-"`
-	SiteID        string            `json:"siteId"`
-	OverlayIP     string            `json:"overlayAddress"`
-	OverlayCIDR   string            `json:"overlayCidr"`
-	Routes        []EnrollmentRoute `json:"routes"`
+	PeerID      string            `json:"peerId"`
+	TenantID    string            `json:"-"`
+	SiteID      string            `json:"siteId"`
+	OverlayIP   string            `json:"overlayAddress"`
+	OverlayCIDR string            `json:"overlayCidr"`
+	Routes      []EnrollmentRoute `json:"routes"`
 }
 
 type WireGuardPeer struct {
@@ -84,20 +84,20 @@ type RevokedPeer struct {
 }
 
 type ProbeTarget struct {
-	TenantID        string
-	PeerID          string
-	SiteID          string
-	RouteID         string
-	NasDeviceID     string
-	Name            string
-	OverlayIP       string
-	OverlayPort     int
-	RouterHost      string
-	APIPort         int
-	RouterUsername  string
-	RouterPassword  string
-	ConnectorBound  bool
-	RouterIsActive  bool
+	TenantID       string
+	PeerID         string
+	SiteID         string
+	RouteID        string
+	NasDeviceID    string
+	Name           string
+	OverlayIP      string
+	OverlayPort    int
+	RouterHost     string
+	APIPort        int
+	RouterUsername string
+	RouterPassword string
+	ConnectorBound bool
+	RouterIsActive bool
 }
 
 type ProbeRecord struct {

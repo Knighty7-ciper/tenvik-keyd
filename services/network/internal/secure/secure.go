@@ -110,7 +110,7 @@ func (b *Box) Decrypt(stored, context string) (string, error) {
 	if len(parts) != 6 {
 		return "", errors.New("the stored secret is malformed")
 	}
-	enc := base64.RawURLEncoding
+	enc := base64.RawURLEncoding.Strict()
 	salt, err := enc.DecodeString(parts[2])
 	if err != nil {
 		return "", fmt.Errorf("stored secret salt is invalid: %w", err)

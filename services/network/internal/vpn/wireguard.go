@@ -76,8 +76,8 @@ func safeComment(value string) string {
 			return '_'
 		}
 	}, value)
-	if len(mapped) > 64 {
-		mapped = mapped[:64]
+	if len(mapped) > 200 {
+		mapped = mapped[:200]
 	}
 	if mapped == "" {
 		return "peer"
@@ -98,18 +98,18 @@ func validEndpoint(endpoint string) bool {
 }
 
 type ServerPeer struct {
-	PublicKey  string
+	PublicKey    string
 	PresharedKey string
-	AllowedIP  string
-	Comment    string
+	AllowedIP    string
+	Comment      string
 }
 
 type ServerSettings struct {
-	Interface   string
-	Address     netip.Addr
-	ListenPort  int
-	PrivateKey  string
-	Peers       []ServerPeer
+	Interface  string
+	Address    netip.Addr
+	ListenPort int
+	PrivateKey string
+	Peers      []ServerPeer
 }
 
 func RenderServerConfig(settings ServerSettings) (string, error) {
@@ -152,13 +152,13 @@ func RenderServerConfig(settings ServerSettings) (string, error) {
 }
 
 type GatewaySettings struct {
-	Interface    string
-	PrivateKey   string
-	OverlayIP    netip.Addr
+	Interface       string
+	PrivateKey      string
+	OverlayIP       netip.Addr
 	ServerPublicKey string
-	PresharedKey string
-	Endpoint     string
-	AllowedCIDR  netip.Prefix
+	PresharedKey    string
+	Endpoint        string
+	AllowedCIDR     netip.Prefix
 }
 
 func RenderGatewayConfig(settings GatewaySettings) (string, error) {

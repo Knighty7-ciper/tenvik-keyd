@@ -159,7 +159,7 @@ func TestRelayValidation(t *testing.T) {
 	}
 	badPort := valid
 	badPort.ListenPort = 0
-		if _, err := New("127.0.0.1", "127.0.0.1", []gateway.Route{badPort}, nil); err == nil {
+	if _, err := New("127.0.0.1", "127.0.0.1", []gateway.Route{badPort}, nil); err == nil {
 		t.Fatal("listen port 0 was accepted")
 	}
 }

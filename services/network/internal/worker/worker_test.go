@@ -224,7 +224,7 @@ func TestWorkerReadsEnrolledRouterAndSkipsConnectorBound(t *testing.T) {
 	probeWorker, err := New(Options{
 		Repository: repo,
 		Box:        box,
-		Env: func(key string) string { return env[key] },
+		Env:        func(key string) string { return env[key] },
 		Timeout:    time.Second,
 	})
 	if err != nil {
@@ -291,8 +291,13 @@ func TestWorkerRecordsAuthFailureAsUnknown(t *testing.T) {
 	probeWorker, err := New(Options{
 		Repository: repo,
 		Box:        box,
-		Env:        func(key string) string { if key == "ROUTEROS_API_ALLOW_PLAINTEXT" { return "true" }; return "" },
-		Timeout:    time.Second,
+		Env: func(key string) string {
+			if key == "ROUTEROS_API_ALLOW_PLAINTEXT" {
+				return "true"
+			}
+			return ""
+		},
+		Timeout: time.Second,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -438,7 +443,7 @@ func TestWorkerRejectsTLSWithoutTrustedCA(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-		if summary.Unhealthy != 1 || !strings.Contains(repo.records[0].HealthError, "ROUTEROS_API_CA") {
+	if summary.Unhealthy != 1 || !strings.Contains(repo.records[0].HealthError, "ROUTEROS_API_CA") {
 		t.Fatalf("unexpected summary/records: %+v / %#v", summary, repo.records)
 	}
 }

@@ -19,26 +19,26 @@ import (
 var interfacePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,15}$`)
 
 type Base struct {
-	DatabaseURL      string
-	EncryptionKey    string
-	ListenAddr       string
-	AdminToken       string
-	TLSCertFile      string
-	TLSKeyFile       string
+	DatabaseURL       string
+	EncryptionKey     string
+	ListenAddr        string
+	AdminToken        string
+	TLSCertFile       string
+	TLSKeyFile        string
 	AllowInsecureHTTP bool
-	ProbeInterval    time.Duration
+	ProbeInterval     time.Duration
 }
 
 type WireGuard struct {
-	PrivateKey       string
-	PublicKey        string
-	ListenPort       int
-	Endpoint         string
-	InterfaceName    string
-	ServerAddress    netip.Addr
-	OverlayCIDR      netip.Prefix
-	ConfigPath       string
-	Apply            bool
+	PrivateKey    string
+	PublicKey     string
+	ListenPort    int
+	Endpoint      string
+	InterfaceName string
+	ServerAddress netip.Addr
+	OverlayCIDR   netip.Prefix
+	ConfigPath    string
+	Apply         bool
 }
 
 func env(keys ...string) string {
@@ -64,13 +64,13 @@ func envBool(key string) (bool, error) {
 
 func LoadBase() (Base, error) {
 	base := Base{
-		DatabaseURL:       env("TENVIK_NETWORK_DATABASE_URL", "POSTGRES_URL_NON_POOLING", "DATABASE_URL"),
-		EncryptionKey:     strings.TrimSpace(os.Getenv("APP_ENCRYPTION_KEY")),
-		ListenAddr:        env("TENVIK_NETWORK_LISTEN_ADDR"),
-		AdminToken:        strings.TrimSpace(os.Getenv("TENVIK_NETWORK_ADMIN_TOKEN")),
-		TLSCertFile:       env("TENVIK_NETWORK_TLS_CERT_FILE"),
-		TLSKeyFile:        env("TENVIK_NETWORK_TLS_KEY_FILE"),
-		ProbeInterval:     5 * time.Minute,
+		DatabaseURL:   env("TENVIK_NETWORK_DATABASE_URL", "POSTGRES_URL_NON_POOLING", "DATABASE_URL"),
+		EncryptionKey: strings.TrimSpace(os.Getenv("APP_ENCRYPTION_KEY")),
+		ListenAddr:    env("TENVIK_NETWORK_LISTEN_ADDR"),
+		AdminToken:    strings.TrimSpace(os.Getenv("TENVIK_NETWORK_ADMIN_TOKEN")),
+		TLSCertFile:   env("TENVIK_NETWORK_TLS_CERT_FILE"),
+		TLSKeyFile:    env("TENVIK_NETWORK_TLS_KEY_FILE"),
+		ProbeInterval: 5 * time.Minute,
 	}
 	if base.ListenAddr == "" {
 		base.ListenAddr = "127.0.0.1:8085"

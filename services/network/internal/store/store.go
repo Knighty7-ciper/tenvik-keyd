@@ -28,10 +28,10 @@ import (
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 type Options struct {
-	DatabaseURL    string
-	OverlayCIDR    netip.Prefix
-	ServerAddress  netip.Addr
-	Now            func() time.Time
+	DatabaseURL   string
+	OverlayCIDR   netip.Prefix
+	ServerAddress netip.Addr
+	Now           func() time.Time
 }
 
 type Store struct {

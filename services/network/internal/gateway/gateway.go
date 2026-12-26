@@ -48,31 +48,31 @@ type EnrollResponse struct {
 }
 
 type State struct {
-	Version               int       `json:"version"`
-	PeerID                string    `json:"peerId"`
-	SiteID                string    `json:"siteId"`
-	GatewayName           string    `json:"gatewayName"`
-	ControlURL            string    `json:"controlUrl"`
-	Interface             string    `json:"interface"`
-	OverlayAddress        string    `json:"overlayAddress"`
-	OverlayCIDR           string    `json:"overlayCidr"`
-	ServerOverlayAddress  string    `json:"serverOverlayAddress"`
-	Endpoint              string    `json:"endpoint"`
-	ConfigPath            string    `json:"configPath"`
-	Routes                []Route   `json:"routes"`
-	EnrolledAt            time.Time `json:"enrolledAt"`
+	Version              int       `json:"version"`
+	PeerID               string    `json:"peerId"`
+	SiteID               string    `json:"siteId"`
+	GatewayName          string    `json:"gatewayName"`
+	ControlURL           string    `json:"controlUrl"`
+	Interface            string    `json:"interface"`
+	OverlayAddress       string    `json:"overlayAddress"`
+	OverlayCIDR          string    `json:"overlayCidr"`
+	ServerOverlayAddress string    `json:"serverOverlayAddress"`
+	Endpoint             string    `json:"endpoint"`
+	ConfigPath           string    `json:"configPath"`
+	Routes               []Route   `json:"routes"`
+	EnrolledAt           time.Time `json:"enrolledAt"`
 }
 
 type EnrollOptions struct {
-	ControlURL   string
-	Token        string
-	GatewayName  string
-	Interface    string
-	StateDir     string
-	Apply        bool
-	HTTPClient   *http.Client
-	Runner       vpn.CommandRunner
-	Now          func() time.Time
+	ControlURL  string
+	Token       string
+	GatewayName string
+	Interface   string
+	StateDir    string
+	Apply       bool
+	HTTPClient  *http.Client
+	Runner      vpn.CommandRunner
+	Now         func() time.Time
 }
 
 func StatePath(stateDir string) string {

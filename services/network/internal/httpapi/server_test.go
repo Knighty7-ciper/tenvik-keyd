@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	apiTestToken = "tnv_vpn_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	apiTestToken  = "tnv_vpn_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 	apiAdminToken = "test-admin-token-that-is-long-and-not-logged"
 )
 
@@ -30,12 +30,12 @@ type fakeService struct {
 	createTTL    time.Duration
 	createErr    error
 
-	enrollCalls   int
-	enrollToken   string
-	enrollName    string
-	enrollKey     string
-	enrollErr     error
-	enrollResult  enrollment.EnrollResponse
+	enrollCalls  int
+	enrollToken  string
+	enrollName   string
+	enrollKey    string
+	enrollErr    error
+	enrollResult enrollment.EnrollResponse
 
 	revokeCalls  int
 	revokeTenant string
@@ -76,7 +76,7 @@ func (f *fakeService) Enroll(_ context.Context, token, gatewayName, publicKey st
 		OverlayAddress: "100.64.0.2", OverlayCIDR: "100.64.0.0/16", ServerOverlayAddress: "100.64.0.1",
 		ServerPublicKey: "server-public-key", Endpoint: "vpn.example.com:51820", PresharedKey: "psk",
 		PersistentKeepaliveSeconds: 25,
-		Routes: []model.EnrollmentRoute{{RouteID: "route", RouterID: "router", ListenPort: 20000, TargetHost: "192.168.50.1", TargetPort: 8728}},
+		Routes:                     []model.EnrollmentRoute{{RouteID: "route", RouterID: "router", ListenPort: 20000, TargetHost: "192.168.50.1", TargetPort: 8728}},
 	}, nil
 }
 
@@ -303,7 +303,7 @@ func TestOversizedBodyRejected(t *testing.T) {
 	big := bytes.Repeat([]byte("a"), 70<<10)
 	body := `{"siteId":"x","name":"` + string(big) + `","routerIds":[]}`
 	rec := requestJSON(t, handler, http.MethodPost, "/v1/admin/tenants/11111111-1111-4111-8111-111111111111/site-vpn/enrollments", body, apiAdminToken)
-		if rec.Code != http.StatusBadRequest {
+	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
 }

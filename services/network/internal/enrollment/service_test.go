@@ -45,8 +45,8 @@ func (f *fakeRepository) Enroll(_ context.Context, in model.EnrollInput) (model.
 		SiteID: "22222222-2222-4222-8222-222222222222", OverlayIP: "100.64.0.2",
 		OverlayCIDR: "100.64.0.0/16",
 		Routes: []model.EnrollmentRoute{{
-			RouteID: "33333333-3333-4333-8333-333333333333",
-			RouterID: "44444444-4444-4444-8444-444444444444",
+			RouteID:    "33333333-3333-4333-8333-333333333333",
+			RouterID:   "44444444-4444-4444-8444-444444444444",
 			ListenPort: 20000, TargetHost: "192.168.50.1", TargetPort: 8728,
 		}},
 	}, nil
@@ -224,7 +224,7 @@ func TestSyncWireGuardWritesActivePeersAndKeepsOldConfigOnError(t *testing.T) {
 	for _, want := range []string{
 		"Address = 100.64.0.1/32", "ListenPort = 51820", "PrivateKey = " + wg.PrivateKey,
 		"PublicKey = " + peerPublic, "PresharedKey = " + psk, "AllowedIPs = 100.64.0.2/32",
-		"peer=" + peerID, "name=site-a gateway",
+		"peer_" + peerID, "name_site-a gateway",
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("server config missing %q:\n%s", want, text)

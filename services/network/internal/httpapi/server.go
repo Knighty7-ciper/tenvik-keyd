@@ -93,12 +93,12 @@ type createEnrollmentRequest struct {
 }
 
 type enrollmentResponse struct {
-	ID          string    `json:"id"`
-	Token       string    `json:"token"`
-	SiteID      string    `json:"siteId"`
-	Name        string    `json:"name"`
-	RouterIDs   []string  `json:"routerIds"`
-	ExpiresAt   time.Time `json:"expiresAt"`
+	ID        string    `json:"id"`
+	Token     string    `json:"token"`
+	SiteID    string    `json:"siteId"`
+	Name      string    `json:"name"`
+	RouterIDs []string  `json:"routerIds"`
+	ExpiresAt time.Time `json:"expiresAt"`
 }
 
 func (s *Server) createEnrollment(w http.ResponseWriter, r *http.Request) {

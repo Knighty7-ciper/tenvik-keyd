@@ -123,7 +123,7 @@ func (s *Service) Enroll(ctx context.Context, token, gatewayName, publicKey stri
 	if !secure.ValidWireGuardPublicKey(publicKey) {
 		return EnrollResponse{}, model.ErrInvalid
 	}
-	if s.wg.ServerAddress.IsValid() == false || !s.wg.OverlayCIDR.IsValid() || s.wg.ServerPublicKey == "" || s.wg.Endpoint == "" {
+	if s.wg.ServerAddress.IsValid() == false || !s.wg.OverlayCIDR.IsValid() || s.wg.PublicKey == "" || s.wg.Endpoint == "" {
 		return EnrollResponse{}, errors.New("WireGuard server is not configured")
 	}
 	peerID, err := secure.NewUUID()
@@ -156,7 +156,7 @@ func (s *Service) Enroll(ctx context.Context, token, gatewayName, publicKey stri
 		OverlayAddress:             result.OverlayIP,
 		OverlayCIDR:                result.OverlayCIDR,
 		ServerOverlayAddress:       s.wg.ServerAddress.String(),
-		ServerPublicKey:            s.wg.ServerPublicKey,
+		ServerPublicKey:            s.wg.PublicKey,
 		Endpoint:                   s.wg.Endpoint,
 		PresharedKey:               presharedKey,
 		PersistentKeepaliveSeconds: 25,
