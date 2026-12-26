@@ -15,18 +15,11 @@
 -- This migration is additive and safe to run more than once.
 
 -- Composite tenant/site key for the new foreign keys. Existing site rows are
--- already unique by primary key, so this cannot fail on valid data.
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conname = 'sites_tenant_id_id_key'
-      AND conrelid = 'public.sites'::regclass
-  ) THEN
-    ALTER TABLE public.sites
-      ADD CONSTRAINT sites_tenant_id_id_key UNIQUE (tenant_id, id);
-  END IF;
-END $$;
+-- already unique by primary key, so this cannot fail on valid data. A unique
+-- index is enough for a foreign key, and IF NOT EXISTS tolerates the same key
+-- that `prisma db push` creates from the Prisma schema on a fresh database.
+CREATE UNIQUE INDEX IF NOT EXISTS sites_tenant_id_id_key
+  ON public.sites (tenant_id, id);
 
 -- Overlay addresses are allocated by ordinal across all tenants, so two sites
 -- in different tenants cannot receive the same address. The sequence is only
