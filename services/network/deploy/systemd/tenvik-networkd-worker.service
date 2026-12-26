@@ -1,0 +1,21 @@
+[Unit]
+Description=Tenvik read-only RouterOS probe worker
+Documentation=https://github.com/KyleBrian/tenvik-keyd/blob/main/docs/network/site-vpn-lab-setup.md
+Wants=network-online.target
+After=network-online.target tenvik-networkd.service
+ConditionPathExists=/etc/tenvik/networkd/networkd.env
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/tenvik/networkd/networkd.env
+ExecStart=/usr/local/bin/tenvik-networkd worker
+Restart=on-failure
+RestartSec=30s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/tenvik/networkd
+
+[Install]
+WantedBy=multi-user.target
