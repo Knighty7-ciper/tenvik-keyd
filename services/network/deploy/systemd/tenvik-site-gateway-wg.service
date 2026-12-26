@@ -1,0 +1,16 @@
+[Unit]
+Description=Tenvik site gateway WireGuard interface (wg0)
+Documentation=https://github.com/KyleBrian/tenvik-keyd/blob/main/docs/network/site-vpn-lab-setup.md
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/var/lib/tenvik/site-gateway/wg0.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/bin/sh -ec 'wg show wg0 >/dev/null 2>&1 || exec wg-quick up /var/lib/tenvik/site-gateway/wg0.conf'
+ExecStop=/bin/sh -ec 'wg show wg0 >/dev/null 2>&1 && exec wg-quick down /var/lib/tenvik/site-gateway/wg0.conf || true'
+
+[Install]
+WantedBy=multi-user.target

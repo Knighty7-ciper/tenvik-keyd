@@ -92,7 +92,7 @@ Worker values: `ROUTEROS_API_TLS=true` and `ROUTEROS_API_CA=<PEM file or inline 
      -interface wg0
    ```
 
-   This writes `wg0.conf` and `state.json` with owner-only permissions. Bring the WireGuard interface up (`wg-quick up /var/lib/tenvik/site-gateway/wg0.conf`) or rerun enrollment with `-apply` if the gateway host may apply it. Then run `tenvik-site-gateway run`. Bring the WireGuard interface up before starting the relay; the relay binds only on the assigned overlay address.
+   This writes `wg0.conf` and `state.json` with owner-only permissions. The units in `deploy/systemd/` bring up `wg0` through `tenvik-site-gateway-wg.service` before `tenvik-site-gateway.service` starts, also after a reboot (`systemctl enable --now tenvik-site-gateway-wg tenvik-site-gateway`). For a manual run, bring the interface up with `wg-quick up /var/lib/tenvik/site-gateway/wg0.conf` (or rerun enrollment with `-apply`) and then run `tenvik-site-gateway run`. The relay binds only on the assigned overlay address.
 6. **Run the read-only worker.** On the server, with `ROUTEROS_API_TLS=true` and `ROUTEROS_API_CA` pointing at the router CA:
 
    ```bash

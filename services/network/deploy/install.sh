@@ -47,6 +47,7 @@ EOF
 else
   (cd "$SRC" && go build -o "$BIN_DIR/tenvik-site-gateway" ./cmd/tenvik-site-gateway)
   install -d -m 0700 /var/lib/tenvik/site-gateway
+  install -m 0644 "$UNITS/tenvik-site-gateway-wg.service" /etc/systemd/system/
   install -m 0644 "$UNITS/tenvik-site-gateway.service" /etc/systemd/system/
   systemctl daemon-reload
   cat <<'EOF'
@@ -55,7 +56,9 @@ Installed tenvik-site-gateway.
 1. Enroll the gateway with a one-time token file:
    tenvik-site-gateway enroll -control-url <url> -token-file <file> \
      -gateway-name <name> -state-dir /var/lib/tenvik/site-gateway -interface wg0
-2. Bring up WireGuard: wg-quick up /var/lib/tenvik/site-gateway/wg0.conf
-3. Start the relay: systemctl enable --now tenvik-site-gateway
+2. Start WireGuard and the relay now and at every boot:
+   systemctl enable --now tenvik-site-gateway-wg tenvik-site-gateway
+   The relay requires tenvik-site-gateway-wg, which brings up wg0 from
+   /var/lib/tenvik/site-gateway/wg0.conf before the relay starts.
 EOF
 fi

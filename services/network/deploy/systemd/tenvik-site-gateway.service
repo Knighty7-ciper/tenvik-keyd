@@ -2,8 +2,10 @@
 Description=Tenvik site gateway router relay
 Documentation=https://github.com/KyleBrian/tenvik-keyd/blob/main/docs/network/site-vpn-lab-setup.md
 Wants=network-online.target
-After=network-online.target
+After=network-online.target tenvik-site-gateway-wg.service
+Requires=tenvik-site-gateway-wg.service
 ConditionPathExists=/var/lib/tenvik/site-gateway/state.json
+ConditionPathExists=/var/lib/tenvik/site-gateway/wg0.conf
 
 [Service]
 Type=simple

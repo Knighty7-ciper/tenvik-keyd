@@ -190,12 +190,22 @@ to the control-plane URL. It stores no RouterOS credentials.
    ```
 
    This writes `wg0.conf` and `state.json` with owner-only permissions.
-   Bring the interface up (`wg-quick up /var/lib/tenvik/site-gateway/wg0.conf`)
-   or re-run `enroll -apply` when the host may apply it. Then start the relay:
+   Start the WireGuard interface and the relay now and at every boot:
 
    ```bash
-   tenvik-site-gateway run -state-dir /var/lib/tenvik/site-gateway
+   systemctl enable --now tenvik-site-gateway-wg tenvik-site-gateway
    ```
+
+   `tenvik-site-gateway-wg.service` is a one-shot unit that runs
+   `wg-quick up /var/lib/tenvik/site-gateway/wg0.conf` when `wg0` is not
+   already up. `tenvik-site-gateway.service` has `Requires=` and `After=` on
+   it, so the interface comes up before the relay starts after a reboot.
+   The unit skips itself while `wg0.conf` does not exist (before enrollment)
+   and fails without starting the relay if `wg0` cannot be brought up.
+
+   For a manual start without systemd, bring the interface up with
+   `wg-quick up /var/lib/tenvik/site-gateway/wg0.conf` and then run
+   `tenvik-site-gateway run -state-dir /var/lib/tenvik/site-gateway`.
 
    The relay binds only on the gateway overlay address and accepts only the
    VPN server overlay IP (`100.64.0.1`).
@@ -235,8 +245,9 @@ to the control-plane URL. It stores no RouterOS credentials.
 
   The peer is hidden from probes immediately in the database; the WireGuard
   config drops it on sync or on the next service loop.
-- Rollback of the host side: stop the gateway relay, bring `wg0` down, stop
-  `tenvik-networkd`, delete the temporary token file.
+- Rollback of the host side: `systemctl disable --now tenvik-site-gateway tenvik-site-gateway-wg`
+  (the WireGuard unit brings `wg0` down on stop), stop `tenvik-networkd`,
+  delete the temporary token file.
 - The migration is additive. Do not drop the three `site_vpn_*` tables as a
   rollback step; keep them until a later cleanup decision.
 
