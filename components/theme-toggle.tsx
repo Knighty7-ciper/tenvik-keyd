@@ -12,7 +12,9 @@
  * screen in a bright room, with text the size of a footnote, is a strained
  * face and a bad showing.
  *
- * So light is the default, and dark is one click away for the night shift.
+ * Platform V2 is dark-first inside the operator console: `/dashboard` starts
+ * in the dark theme when the operator has not chosen one, and light is one
+ * click away and remembered. Public and portal pages keep the light default.
  *
  * WHY THE CHOICE IS STORED
  *
@@ -30,8 +32,14 @@ import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "tenvik-theme";
 
-/** What the operator has chosen, or "light" when they have chosen nothing. */
+/** What the operator has chosen, or the surface default when nothing is stored. */
 export type Theme = "light" | "dark";
+
+function preferredTheme(): Theme {
+  const stored = window.localStorage.getItem(STORAGE_KEY);
+  if (stored === "dark" || stored === "light") return stored;
+  return window.location.pathname.startsWith("/dashboard") ? "dark" : "light";
+}
 
 /**
  * Apply a theme to the document.
@@ -61,8 +69,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    const initial: Theme = stored === "dark" ? "dark" : "light";
+    const initial = preferredTheme();
     setTheme(initial);
     apply(initial);
     setReady(true);
@@ -83,7 +90,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
         theme === "dark" ? "Use the light theme" : "Use the dark theme"
       }
       title={theme === "dark" ? "Light theme" : "Dark theme"}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-panel border border-zinc-800 bg-zinc-900 text-zinc-400 transition-colors hover:border-emerald-500/60 hover:text-emerald-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 ${className}`}
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-md border border-platform-line bg-platform-panel text-platform-muted transition-colors hover:border-platform-rule hover:text-platform-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-platform-focus/70 ${className}`}
     >
       {/* The sun is what you get, the moon is what you switch to. The icon
           shows the choice, not the current state, so it never has to be
@@ -120,4 +127,4 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
  * preference and flip it. One line of JavaScript in the document head fixes
  * that, and it is the reason this is a script and not only a React effect.
  */
-export const themeScript = `(function(){try{var t=localStorage.getItem("${STORAGE_KEY}");if(t==="dark"){var r=document.documentElement;r.classList.add("dark");}}catch(e){}})();`;
+export const themeScript = `(function(){try{var s=localStorage.getItem("${STORAGE_KEY}");var t=(s==="dark"||s==="light")?s:(location.pathname.indexOf("/dashboard")===0?"dark":"light");if(t==="dark"){document.documentElement.classList.add("dark");}}catch(e){}})();`;

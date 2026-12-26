@@ -21,7 +21,7 @@ export interface RouteDef {
   path: string;
   label: string;
   /** Which nav group this belongs to. Omit for top-level or utility routes. */
-  group?: "Dashboard" | "Users" | "Plans" | "Router Settings" | "Communication" | "Payments" | "Reports" | "System Config";
+  group?: "Overview" | "Operations" | "Commerce" | "Support" | "Insights" | "Settings";
   access: Access;
   /** Roles permitted. Undefined means any authenticated staff. */
   roles?: StaffRole[];
@@ -361,14 +361,14 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard",
     label: "Dashboard",
-    group: "Dashboard",
+    group: "Overview",
     access: "authenticated",
     description: "Revenue, subscriber and network health at a glance",
   },
   {
     path: "/dashboard/reports",
     label: "Reports Dashboard",
-    group: "Reports",
+    group: "Insights",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     description:
@@ -377,14 +377,14 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/analytics",
     label: "Analytics",
-    group: "Reports",
+    group: "Insights",
     access: "authenticated",
     roles: ["admin"],
   },
   {
     path: "/dashboard/reports/revenue",
     label: "Revenue Report",
-    group: "Reports",
+    group: "Insights",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     hidden: true,
@@ -393,7 +393,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/reports/usage",
     label: "Usage Report",
-    group: "Reports",
+    group: "Insights",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -402,7 +402,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/reports/network",
     label: "Network Report",
-    group: "Reports",
+    group: "Insights",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -413,7 +413,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/pppoe-users",
     label: "Legacy PPPoE users route",
-    group: "Users",
+    group: "Operations",
     hidden: true,
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
@@ -422,14 +422,14 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/subscribers",
     label: "PPPoE Users",
-    group: "Users",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician", "accountant"],
   },
   {
     path: "/dashboard/subscribers/new",
     label: "Add user",
-    group: "Users",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     hidden: true,
@@ -437,7 +437,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/subscribers/[id]",
     label: "User detail",
-    group: "Users",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician", "accountant"],
     dynamic: true,
@@ -446,7 +446,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/pppoe-users/new",
     label: "Legacy PPPoE creation",
-    group: "Users",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     hidden: true,
@@ -454,7 +454,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/pppoe-users/[id]",
     label: "Legacy PPPoE detail",
-    group: "Users",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician", "accountant"],
     dynamic: true,
@@ -463,7 +463,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/plans",
     label: "Billing Plans",
-    group: "Plans",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager"],
     description: "Packages, pricing and RADIUS profiles",
@@ -471,7 +471,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/plans/new",
     label: "New Plan",
-    group: "Plans",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -480,7 +480,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/plans/[id]",
     label: "Edit Plan",
-    group: "Plans",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -490,7 +490,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/plans/pricing",
     label: "Plan Pricing",
-    group: "Plans",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -499,7 +499,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/subscriptions",
     label: "Legacy subscriptions route",
-    group: "Users",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     hidden: true,
@@ -508,7 +508,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/user-import",
     label: "Import Users",
-    group: "Users",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -517,7 +517,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/user-groups",
     label: "User Groups",
-    group: "Users",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -526,7 +526,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/user-activity",
     label: "User Activity",
-    group: "Users",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     hidden: true,
@@ -537,7 +537,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/billing",
     label: "Customer Invoices",
-    group: "Payments",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     description: "Invoices, collections, reconciliation and arrears",
@@ -545,7 +545,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/invoices",
     label: "Legacy invoice register",
-    group: "Payments",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     hidden: true,
@@ -554,7 +554,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/payments",
     label: "Legacy payment history",
-    group: "Payments",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     hidden: true,
@@ -563,7 +563,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/payments/collect",
     label: "Record Payment",
-    group: "Payments",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     hidden: true,
@@ -572,7 +572,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/arrears",
     label: "Legacy arrears view",
-    group: "Payments",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     hidden: true,
@@ -581,7 +581,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/profitability",
     label: "Legacy plan economics route",
-    group: "Payments",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     hidden: true,
@@ -590,7 +590,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/payment-methods",
     label: "Payment Methods",
-    group: "Payments",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -599,7 +599,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/refunds",
     label: "Refunds",
-    group: "Payments",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     hidden: true,
@@ -608,7 +608,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/reconciliation",
     label: "Reconciliation",
-    group: "Payments",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager", "accountant"],
     hidden: true,
@@ -618,7 +618,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/network-operations",
     label: "IP Pools",
-    group: "Router Settings",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     description: "IP pools, router account reconciliation and provisioning health",
@@ -626,7 +626,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/network",
     label: "Manage Routers",
-    group: "Router Settings",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     description: "Routers, live sessions and connectivity tests",
@@ -634,7 +634,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/provisioning",
     label: "Legacy provisioning route",
-    group: "Router Settings",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     hidden: true,
@@ -643,7 +643,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/hotspot",
     label: "Hotspot portal",
-    group: "Router Settings",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     description: "The page your customers see on their phone",
@@ -651,7 +651,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/access",
     label: "Legacy router accounts route",
-    group: "Router Settings",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     hidden: true,
@@ -660,7 +660,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/accounts",
     label: "Access accounts",
-    group: "Router Settings",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     hidden: true,
@@ -670,14 +670,14 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/usage",
     label: "Usage & FUP",
-    group: "Router Settings",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
   },
   {
     path: "/dashboard/equipment",
     label: "Equipment & stock",
-    group: "Router Settings",
+    group: "Support",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     description: "Equipment register, stock and movement history",
@@ -685,7 +685,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/inventory",
     label: "Legacy warehouse route",
-    group: "Router Settings",
+    group: "Support",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     hidden: true,
@@ -694,7 +694,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/customers",
     label: "Customer timeline",
-    group: "Users",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician", "accountant"],
     description: "One customer's contacts, service changes, payments and notes",
@@ -702,7 +702,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/work-orders",
     label: "Work orders",
-    group: "Communication",
+    group: "Support",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     description: "Installations and repairs, assigned and tracked",
@@ -710,7 +710,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/integrations",
     label: "API & webhooks",
-    group: "System Config",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager"],
     description: "Scoped API keys, webhook destinations and delivery attempts",
@@ -718,7 +718,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/ipam",
     label: "Legacy IP pools route",
-    group: "Router Settings",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     hidden: true,
@@ -727,7 +727,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/sites",
     label: "Sites",
-    group: "Router Settings",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician", "accountant"],
     description:
@@ -736,7 +736,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/sites/[id]/subscribers",
     label: "The subscribers at a site",
-    group: "Router Settings",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager", "technician", "accountant"],
     dynamic: true,
@@ -745,7 +745,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/sites/manage",
     label: "Manage sites",
-    group: "Router Settings",
+    group: "Operations",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -756,28 +756,28 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/tickets",
     label: "Tickets",
-    group: "Communication",
+    group: "Support",
     access: "authenticated",
     roles: ["admin", "manager", "technician", "accountant"],
   },
   {
     path: "/dashboard/messages",
     label: "Chat Inbox",
-    group: "Communication",
+    group: "Support",
     access: "authenticated",
     roles: ["admin", "manager", "technician", "accountant"],
   },
   {
     path: "/dashboard/vouchers",
     label: "Prepaid vouchers",
-    group: "Communication",
+    group: "Commerce",
     access: "authenticated",
     roles: ["admin", "manager"],
   },
   {
     path: "/dashboard/announcements",
     label: "Announcements",
-    group: "Communication",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -786,7 +786,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/email-templates",
     label: "Email Templates",
-    group: "Communication",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -795,7 +795,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/sms-templates",
     label: "SMS Templates",
-    group: "Communication",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -806,15 +806,16 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/permission-groups",
     label: "Permission Groups",
-    group: "System Config",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager"],
+    hidden: true,
     description: "Named sets of capabilities for staff accounts",
   },
   {
     path: "/dashboard/system-users",
     label: "User Management",
-    group: "System Config",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager"],
     description: "Staff accounts in this workspace",
@@ -822,7 +823,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/system-users/new",
     label: "New System User",
-    group: "System Config",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager"],
     hidden: true,
@@ -831,31 +832,34 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/notification-settings",
     label: "Notification Settings",
-    group: "System Config",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager"],
+    hidden: true,
     description: "Which events notify the operator, and how",
   },
   {
     path: "/dashboard/stk-protection",
     label: "STK Protection",
-    group: "System Config",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager"],
+    hidden: true,
     description: "Guard the M-Pesa STK push path",
   },
   {
     path: "/dashboard/advertisements",
     label: "Advertisements",
-    group: "System Config",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager"],
+    hidden: true,
     description: "Promotional content on the hotspot portal",
   },
   {
     path: "/dashboard/settings",
     label: "System Configuration",
-    group: "System Config",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager"],
     description: "Payments, support, device policy and staff",
@@ -867,7 +871,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/setup",
     label: "Setup guide",
-    group: "System Config",
+    group: "Settings",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
     description: "Connect your router, add a customer, take payments",
@@ -1027,15 +1031,42 @@ export const API_ROUTES: RouteDef[] = [
 export const ALL_ROUTES = [...ROUTES, ...API_ROUTES];
 
 export const NAV_GROUPS = [
-  "Dashboard",
-  "Users",
-  "Plans",
-  "Router Settings",
-  "Communication",
-  "Payments",
-  "Reports",
-  "System Config",
+  "Overview",
+  "Operations",
+  "Commerce",
+  "Support",
+  "Insights",
+  "Settings",
 ] as const;
+
+/**
+ * Display order inside each navigation group. Routes omitted here fall back
+ * to registry order at the end of their group, so adding a page never breaks
+ * the sidebar.
+ */
+const NAV_ITEM_ORDER: Record<string, number> = {
+  "/dashboard": 0,
+  "/dashboard/subscribers": 10,
+  "/dashboard/customers": 11,
+  "/dashboard/sites": 20,
+  "/dashboard/network": 21,
+  "/dashboard/network-operations": 22,
+  "/dashboard/usage": 23,
+  "/dashboard/billing": 30,
+  "/dashboard/plans": 31,
+  "/dashboard/hotspot": 32,
+  "/dashboard/vouchers": 33,
+  "/dashboard/tickets": 40,
+  "/dashboard/work-orders": 41,
+  "/dashboard/messages": 42,
+  "/dashboard/equipment": 43,
+  "/dashboard/reports": 50,
+  "/dashboard/analytics": 51,
+  "/dashboard/setup": 60,
+  "/dashboard/settings": 61,
+  "/dashboard/integrations": 62,
+  "/dashboard/system-users": 63,
+};
 
 /** Resolve a concrete URL against a dynamic route pattern. */
 export function matchRoute(
@@ -1079,6 +1110,10 @@ export function navFor(role: StaffRole): Array<{
         path: r.path,
         label: r.label,
         description: r.description,
-      })),
+      }))
+      .sort(
+        (a, b) =>
+          (NAV_ITEM_ORDER[a.path] ?? 999) - (NAV_ITEM_ORDER[b.path] ?? 999),
+      ),
   })).filter((g) => g.items.length > 0);
 }
