@@ -37,6 +37,7 @@ services/network/
   internal/worker/           read-only probe worker
   internal/gateway/          site gateway enrollment/state
   internal/relay/            overlay-only TCP relay
+  deploy/                    systemd units, networkd.env.example, install.sh
 ```
 
 The WireGuard module path is `github.com/tenvik/tenvik-keyd/services/network` and targets Go 1.24. Dependencies are `github.com/jackc/pgx/v5` and `golang.org/x/crypto`.

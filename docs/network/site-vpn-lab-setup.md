@@ -48,6 +48,20 @@ go build -o /usr/local/bin/tenvik-networkd ./cmd/tenvik-networkd
 go build -o /usr/local/bin/tenvik-site-gateway ./cmd/tenvik-site-gateway
 ```
 
+The install script does the build and installs the systemd units for one role:
+
+```bash
+sudo services/network/deploy/install.sh cloud    # cloud VPN host: tenvik-networkd serve + worker
+sudo services/network/deploy/install.sh gateway  # ISP site gateway: tenvik-site-gateway run
+```
+
+Unit files are in `services/network/deploy/systemd/`. On the cloud host the
+script creates `/etc/tenvik/networkd/networkd.env` from
+`services/network/deploy/networkd.env.example` (without overwriting an
+existing file) and enables nothing until you edit it. Both the serve and the
+worker units read `ROUTEROS_API_TLS` and `ROUTEROS_API_CA` from that same
+environment file.
+
 Install `wireguard-tools` (`wg`, `wg-quick`) and `iproute2` on both hosts.
 
 ## Step 2 — Prepare the cloud VPN host
@@ -65,7 +79,10 @@ Install `wireguard-tools` (`wg`, `wg-quick`) and `iproute2` on both hosts.
 
 3. Keep the WireGuard apply switch off until the maintenance window:
    `TENVIK_WIREGUARD_APPLY=false`. The service still writes
-   `TENVIK_WIREGUARD_CONFIG_PATH` (mode `0600`).
+   `TENVIK_WIREGUARD_CONFIG_PATH` (mode `0600`). Start `tenvik-networkd` and
+   `tenvik-networkd-worker` with
+   `systemctl enable --now tenvik-networkd tenvik-networkd-worker` once the
+   environment file is filled in.
 4. Use the **same `APP_ENCRYPTION_KEY`** as the Next.js app. The worker needs
    it to decrypt the per-router credentials stored in `nas_devices`.
 5. Use a database login that can `SET ROLE app_user` (the same runtime role
