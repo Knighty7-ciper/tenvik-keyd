@@ -1,10 +1,12 @@
 "use client";
 
 /**
- * Tenvik operator workspace shell.
+ * Tenvik operator workspace shell — Platform V2.
  *
- * Navigation is sourced from the role-filtered route registry. The shell
- * owns only framing and navigation; page data remains in Server Components.
+ * Navigation is sourced from the role-filtered route registry and rendered
+ * as six operator groups: Overview, Operations, Commerce, Support, Insights
+ * and Settings. The shell owns only framing and navigation; page data
+ * remains in Server Components.
  *
  * WORKSPACE IDENTITY LIVES ABOVE THE SIDEBAR NAVIGATION
  *
@@ -13,10 +15,9 @@
  *
  * THE THEME IS NOT FORCED HERE
  *
- * The shell used to carry the `dark` class, which pinned the console to the
- * dark palette and made the light/dark toggle do nothing inside it. The
- * palette tokens follow the class on the document element, so the shell
- * leaves that decision to the toggle.
+ * The palette tokens follow the class on the document element, so the shell
+ * leaves that decision to the theme toggle. Platform V2 surfaces use the
+ * semantic `platform-*` tokens, which resolve in both themes.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -28,6 +29,11 @@ import { MobileNav } from "@/components/console/mobile-nav";
 import { NavIcon } from "@/components/console/nav-icon";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { WorkspaceSearch } from "@/components/console/workspace-search";
+import {
+  findActiveNavGroup,
+  isNavPathActive,
+} from "@/lib/platform/navigation";
+import { platformFocusRing, shellTokens } from "@/lib/platform/tokens";
 
 export interface TrialBannerInfo {
   planName: string | null;
@@ -60,9 +66,9 @@ export function AppShell({
     : (nameParts[0] ?? "T").slice(0, 2)
   ).toUpperCase();
   const pathname = usePathname();
-  const activeGroup = groups.find((group) => group.items.some((item) => item.path === "/dashboard" ? pathname === item.path : pathname === item.path || pathname.startsWith(`${item.path}/`)))?.group ?? "Dashboard";
+  const activeGroup =
+    findActiveNavGroup(groups, pathname)?.group ?? groups[0]?.group ?? "Overview";
   const [openGroups, setOpenGroups] = useState<string[]>([activeGroup]);
-
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -82,10 +88,9 @@ export function AppShell({
 
   useEffect(() => {
     setProfileOpen(false);
-    setOpenGroups((current) => {
-      const next = activeGroup === "Dashboard" ? current : current.filter((name) => name !== "Dashboard");
-      return next.includes(activeGroup) ? next : [...next, activeGroup];
-    });
+    setOpenGroups((current) =>
+      current.includes(activeGroup) ? current : [...current, activeGroup],
+    );
   }, [pathname, activeGroup]);
 
   // The operator workspace has one stable browser identity. Next.js can
@@ -121,14 +126,16 @@ export function AppShell({
     return () => observer.disconnect();
   }, []);
 
-
-
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className={shellTokens.root} data-platform-shell="v2">
+      <a href="#console-main" className={shellTokens.skipLink}>
+        Skip to content
+      </a>
+
       {trial ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-1.5 text-[12px] text-emerald-300 sm:px-5 lg:px-6"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-platform-accent/25 bg-platform-accent/10 px-3 py-1.5 text-[12px] text-platform-accent sm:px-5 lg:px-6"
         >
           <span>
             <span className="font-semibold">
@@ -148,16 +155,20 @@ export function AppShell({
           </span>
           <Link
             href={trial.billingHref}
-            className="rounded-md border border-emerald-500/30 px-2 py-0.5 text-[11px] font-medium text-emerald-200 transition hover:bg-emerald-500/10"
+            className={`rounded-md border border-platform-accent/35 px-2 py-0.5 text-[11px] font-medium text-platform-accent transition hover:bg-platform-accent/15 ${platformFocusRing}`}
           >
             Trial &amp; billing
           </Link>
         </div>
       ) : null}
-      <header className="sticky top-0 z-40 flex h-12 w-full items-center gap-3 bg-zinc-950 px-3 sm:px-5 lg:px-6">
+
+      <header className={shellTokens.topbar}>
         <div className="flex shrink-0 items-center gap-1.5">
           <div className="flex h-9 w-9 items-center lg:hidden">
-            <MobileNav groups={groups.map((group) => ({ group: group.group, items: group.items }))} />
+            <MobileNav
+              groups={groups.map((group) => ({ group: group.group, items: group.items }))}
+              unreadMessages={unreadMessages}
+            />
           </div>
           <div className="min-w-0 max-w-[min(38vw,300px)] sm:max-w-[300px]">
             <WorkspaceSwitcher currentName={tenantName} variant="navbar" />
@@ -173,7 +184,7 @@ export function AppShell({
             href="/dashboard/work-orders#raise-work-order"
             aria-label="Create a work order"
             title="Create a work order"
-            className="grid h-8 w-8 place-items-center rounded-md text-zinc-400 transition hover:bg-zinc-900 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+            className={`${shellTokens.iconButton} hover:text-platform-accent ${platformFocusRing}`}
           >
             <svg aria-hidden viewBox="0 0 20 20" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10 3.25v13.5M3.25 10h13.5" />
@@ -188,31 +199,52 @@ export function AppShell({
               aria-haspopup="menu"
               aria-expanded={profileOpen}
               onClick={() => setProfileOpen((open) => !open)}
-              className="group relative grid h-8 w-8 place-items-center rounded-full border border-zinc-700/90 bg-zinc-900 text-[11px] font-semibold tracking-[-0.02em] text-zinc-100 shadow-sm transition hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+              className={`group relative grid h-8 w-8 place-items-center rounded-full border border-platform-rule bg-platform-elevated text-[11px] font-semibold tracking-[-0.02em] text-platform-ink transition hover:border-platform-faint ${platformFocusRing}`}
             >
               {initials}
-              <span aria-label="Online" title="Online" className="absolute -bottom-0.5 -right-0.5 h-[10px] w-[10px] rounded-full border-2 border-zinc-950 bg-emerald-400 shadow-[0_0_0_1px_rgba(52,211,153,.18)]" />
+              <span
+                aria-label="Online"
+                title="Online"
+                className="absolute -bottom-0.5 -right-0.5 h-[10px] w-[10px] rounded-full border-2 border-platform-panel bg-platform-ok"
+              />
             </button>
             {profileOpen ? (
-              <div role="menu" aria-label="Profile menu" className="absolute right-0 top-full z-50 mt-2 w-[232px] overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 shadow-[0_16px_48px_rgba(0,0,0,.48)] ring-1 ring-white/[0.03]">
-                <div className="border-b border-zinc-800/90 px-3.5 py-3">
+              <div
+                role="menu"
+                aria-label="Profile menu"
+                className="absolute right-0 top-full z-50 mt-2 w-[232px] overflow-hidden rounded-xl border border-platform-rule bg-platform-elevated shadow-console"
+              >
+                <div className="border-b border-platform-line px-3.5 py-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-zinc-700 bg-zinc-900 text-xs font-semibold text-zinc-100">{initials}</div>
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-platform-rule bg-platform-panel text-xs font-semibold text-platform-ink">
+                      {initials}
+                    </div>
                     <div className="min-w-0">
-                      <div className="truncate text-[12px] font-semibold text-zinc-100">{fullName}</div>
+                      <div className="truncate text-[12px] font-semibold text-platform-ink">
+                        {fullName}
+                      </div>
                     </div>
                   </div>
-                  <div className="mt-3 flex items-center gap-2 text-[10px] font-medium text-emerald-400">
-                    <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <div className="mt-3 flex items-center gap-2 text-[10px] font-medium text-platform-ok">
+                    <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-platform-ok" />
                     Online
                   </div>
                 </div>
                 <div className="p-1.5">
-                  <Link href="/dashboard/settings" role="menuitem" onClick={() => setProfileOpen(false)} className="flex items-center rounded-lg px-2.5 py-2 text-[12px] text-zinc-300 transition hover:bg-zinc-900 hover:text-zinc-50">
+                  <Link
+                    href="/dashboard/settings"
+                    role="menuitem"
+                    onClick={() => setProfileOpen(false)}
+                    className={`flex items-center rounded-lg px-2.5 py-2 text-[12px] text-platform-muted transition hover:bg-platform-panel hover:text-platform-ink ${platformFocusRing}`}
+                  >
                     Account settings
                   </Link>
                   <form action="/api/auth/logout" method="post">
-                    <button role="menuitem" type="submit" className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-[12px] text-zinc-400 transition hover:bg-rose-500/[0.08] hover:text-rose-400">
+                    <button
+                      role="menuitem"
+                      type="submit"
+                      className={`flex w-full items-center rounded-lg px-2.5 py-2 text-left text-[12px] text-platform-muted transition hover:bg-platform-danger/10 hover:text-platform-danger ${platformFocusRing}`}
+                    >
                       Sign out
                     </button>
                   </form>
@@ -224,31 +256,91 @@ export function AppShell({
       </header>
 
       <div className="min-h-[calc(100vh-48px)] lg:flex">
-        <aside className="sticky top-12 z-30 hidden h-[calc(100vh-48px)] w-[248px] shrink-0 flex-col border-r border-zinc-800/70 bg-zinc-950 lg:flex">
-          <nav aria-label="Console navigation" className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-2.5 py-3">
-            <div className="space-y-2">
+        <aside className={shellTokens.sidebar}>
+          <nav
+            aria-label="Console navigation"
+            className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-2.5 py-3"
+          >
+            <div className="space-y-3">
               {groups.map((group) => {
                 const expanded = openGroups.includes(group.group);
-                const groupActive = group.items.some((item) => pathname === item.path || pathname.startsWith(`${item.path}/`));
+                const groupActive = group.items.some((item) =>
+                  isNavPathActive(pathname, item.path),
+                );
                 const panelId = `nav-group-${group.group.toLowerCase()}`;
                 return (
                   <section key={group.group}>
-                    <button type="button" aria-expanded={expanded} aria-controls={panelId}
-                      onClick={() => setOpenGroups((current) => expanded ? current.filter((name) => name !== group.group) : [...current, group.group])}
-                      className={`flex min-h-10 w-full items-center justify-between rounded-md px-3 text-left text-[13px] font-semibold tracking-[.01em] transition-colors ${groupActive ? "text-zinc-100" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"}`}>
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls={panelId}
+                      onClick={() =>
+                        setOpenGroups((current) =>
+                          expanded
+                            ? current.filter((name) => name !== group.group)
+                            : [...current, group.group],
+                        )
+                      }
+                      className={`${shellTokens.navGroupButton} ${platformFocusRing} ${
+                        groupActive
+                          ? "text-platform-ink"
+                          : "text-platform-faint hover:bg-platform-elevated hover:text-platform-muted"
+                      }`}
+                    >
                       <span>{group.group}</span>
-                      <svg aria-hidden viewBox="0 0 20 20" className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 7.5 5 5 5-5" /></svg>
+                      <svg
+                        aria-hidden
+                        viewBox="0 0 20 20"
+                        className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="m5 7.5 5 5 5-5" />
+                      </svg>
                     </button>
-                    {expanded ? <div id={panelId} className="mt-1 space-y-0.5 pb-1">
-                      {group.items.map((item) => {
-                        const active = item.path === "/dashboard" ? pathname === "/dashboard" : pathname === item.path || pathname.startsWith(`${item.path}/`);
-                        return <Link key={item.path} href={item.path} aria-current={active ? "page" : undefined}
-                          className={`flex min-h-9 items-center justify-between gap-2 rounded-md border-l-2 px-3 text-[14px] leading-5 tracking-[-0.005em] transition-colors ${active ? "border-emerald-400 bg-emerald-400/[0.08] font-semibold text-emerald-300" : "border-transparent text-zinc-400 hover:bg-zinc-900/70 hover:text-zinc-100"}`}>
-                          <span className="flex min-w-0 items-center gap-2.5"><NavIcon path={item.path} className="h-[17px] w-[17px] shrink-0 opacity-85" /><span className="truncate">{item.label}</span></span>
-                          {item.path === "/dashboard/messages" && unreadMessages > 0 ? <span className="rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">{unreadMessages}</span> : null}
-                        </Link>;
-                      })}
-                    </div> : null}
+                    {expanded ? (
+                      <div id={panelId} className="mt-0.5 space-y-0.5">
+                        {group.items.map((item) => {
+                          const active = isNavPathActive(pathname, item.path);
+                          return (
+                            <Link
+                              key={item.path}
+                              href={item.path}
+                              aria-current={active ? "page" : undefined}
+                              className={`${shellTokens.navItem} ${platformFocusRing} ${
+                                active
+                                  ? "bg-platform-accent/10 font-semibold text-platform-ink"
+                                  : "text-platform-muted hover:bg-platform-elevated hover:text-platform-ink"
+                              }`}
+                            >
+                              {active ? (
+                                <span
+                                  aria-hidden
+                                  className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-platform-accent"
+                                />
+                              ) : null}
+                              <span className="flex min-w-0 items-center gap-2.5">
+                                <NavIcon
+                                  path={item.path}
+                                  className={`h-4 w-4 shrink-0 ${
+                                    active ? "text-platform-accent" : "opacity-75"
+                                  }`}
+                                />
+                                <span className="truncate">{item.label}</span>
+                              </span>
+                              {item.path === "/dashboard/messages" && unreadMessages > 0 ? (
+                                <span className="rounded-full bg-platform-accent px-1.5 py-0.5 text-[10px] font-semibold leading-none text-platform-accent-contrast">
+                                  {unreadMessages}
+                                </span>
+                              ) : null}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ) : null}
                   </section>
                 );
               })}
@@ -257,8 +349,11 @@ export function AppShell({
         </aside>
 
         <div className="min-w-0 flex-1">
-          <main className="relative min-h-[calc(100vh-48px)] overflow-x-clip px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-4 sm:px-6 lg:px-8 lg:pt-5">
-            <div aria-hidden className="pointer-events-none absolute -right-48 -top-48 h-[520px] w-[520px] rounded-full bg-emerald-500/[.05] blur-[110px]" />
+          <main id="console-main" className={shellTokens.main}>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -right-48 -top-48 h-[520px] w-[520px] rounded-full bg-platform-accent/[.05] blur-[110px]"
+            />
             <div className="relative mx-auto w-full max-w-[1680px]">{children}</div>
           </main>
         </div>

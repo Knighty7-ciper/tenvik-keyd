@@ -869,3 +869,51 @@ body {
     height: 14px;
   }
 }
+
+/* --------------------------------------------------------------------------
+ * PLATFORM V2 TOKENS
+ *
+ * One semantic layer for the redesigned operator workspace: role-based
+ * colour names (surface, panel, line, ink, accent, ok, warn, danger) rather
+ * than raw ramp steps. Existing console pages keep using the older `--c-*`
+ * ramps until they are migrated page by page, so both layers resolve against
+ * the same document theme and the light/dark toggle keeps working.
+ *
+ * Channel values are space-separated RGB so Tailwind can apply opacity with
+ * the `<alpha-value>` placeholder.
+ * -------------------------------------------------------------------------- */
+:root {
+  --platform-surface: 247 247 245;
+  --platform-panel: 255 255 255;
+  --platform-elevated: 255 255 255;
+  --platform-line: 226 227 222;
+  --platform-rule: 204 206 200;
+  --platform-ink: 15 18 22;
+  --platform-muted: 63 69 78;
+  --platform-faint: 84 91 100;
+  --platform-accent: 47 91 239;
+  --platform-accent-strong: 31 71 214;
+  --platform-accent-contrast: 255 255 255;
+  --platform-ok: 31 111 92;
+  --platform-warn: 158 82 40;
+  --platform-danger: 176 65 62;
+  --platform-focus: 47 91 239;
+}
+
+.dark {
+  --platform-surface: 17 20 18;
+  --platform-panel: 26 30 28;
+  --platform-elevated: 33 38 36;
+  --platform-line: 43 49 46;
+  --platform-rule: 66 74 70;
+  --platform-ink: 236 239 237;
+  --platform-muted: 176 185 180;
+  --platform-faint: 142 152 147;
+  --platform-accent: 107 150 255;
+  --platform-accent-strong: 79 124 255;
+  --platform-accent-contrast: 10 13 20;
+  --platform-ok: 79 195 161;
+  --platform-warn: 217 139 90;
+  --platform-danger: 224 104 101;
+  --platform-focus: 107 150 255;
+}
