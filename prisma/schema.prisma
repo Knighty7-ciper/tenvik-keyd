@@ -2935,6 +2935,7 @@ model SiteVpnPeer {
   @@unique([tenantId, id])
   @@index([tenantId, status])
   @@index([siteId, status])
+  @@index([tenantId, siteId])
   @@map("site_vpn_peers")
 }
 
@@ -2958,6 +2959,7 @@ model SiteVpnRouterRoute {
   @@unique([tenantId, id])
   @@index([tenantId, peerId, status])
   @@index([tenantId, nasDeviceId, status])
+  @@index([tenantId, siteId])
   @@map("site_vpn_router_routes")
 }
 

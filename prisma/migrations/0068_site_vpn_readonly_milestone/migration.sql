@@ -99,6 +99,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS site_vpn_peers_one_active_per_site_idx
   ON public.site_vpn_peers (site_id) WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS site_vpn_peers_tenant_status_idx
   ON public.site_vpn_peers (tenant_id, status);
+CREATE INDEX IF NOT EXISTS site_vpn_peers_tenant_site_idx
+  ON public.site_vpn_peers (tenant_id, site_id);
 CREATE INDEX IF NOT EXISTS site_vpn_peers_site_status_idx
   ON public.site_vpn_peers (site_id, status);
 
@@ -135,6 +137,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS site_vpn_router_routes_active_port_idx
   ON public.site_vpn_router_routes (peer_id, overlay_port) WHERE status = 'active';
 CREATE UNIQUE INDEX IF NOT EXISTS site_vpn_router_routes_one_active_per_device_idx
   ON public.site_vpn_router_routes (nas_device_id) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS site_vpn_router_routes_tenant_site_idx
+  ON public.site_vpn_router_routes (tenant_id, site_id);
 CREATE INDEX IF NOT EXISTS site_vpn_router_routes_tenant_peer_status_idx
   ON public.site_vpn_router_routes (tenant_id, peer_id, status);
 CREATE INDEX IF NOT EXISTS site_vpn_router_routes_tenant_device_status_idx
