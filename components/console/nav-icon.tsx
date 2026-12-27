@@ -20,6 +20,7 @@ const ICONS: Record<string, ReactNode> = {
   "/dashboard/vouchers": <><path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z" /><path d="m9 14 6-6m-5 .5h.01M14 13.5h.01" /></>,
   "/dashboard/integrations": <><path d="M8 8V5.5a2.5 2.5 0 0 1 5 0V8m3 8h2.5a2.5 2.5 0 0 0 0-5H16" /><path d="M8 16v2.5a2.5 2.5 0 0 0 5 0V16m-5 0H5.5a2.5 2.5 0 0 1 0-5H8" /><rect x="8" y="8" width="8" height="8" rx="2" /></>,
   "/dashboard/settings": <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.2 1-1.5 2.6-1.5-.6a8 8 0 0 1-1.7 1l-.2 1.6h-3l-.2-1.6a8 8 0 0 1-1.7-1l-1.5.6-1.5-2.6 1.2-1a7 7 0 0 1 0-2l-1.2-1 1.5-2.6 1.5.6a8 8 0 0 1 1.7-1l.2-1.6h3l.2 1.6a8 8 0 0 1 1.7 1l1.5-.6 1.5 2.6-1.2 1a7 7 0 0 1 0 2Z" /></>,
+  "/dashboard/system-users": <><circle cx="9" cy="8" r="3" /><path d="M3.5 19.5v-1.2a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4v1.2" /><path d="M16 5.2a3 3 0 0 1 0 5.6M17.5 14.5a4 4 0 0 1 3 3.8v1.2" /></>,
   "/dashboard/setup": <><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12 2.3 2.3 4.8-5" /></>,
 };
 

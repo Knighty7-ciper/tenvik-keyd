@@ -244,7 +244,7 @@ async function main() {
       SELECT tablename, policyname, cmd, qual, with_check, roles
         FROM pg_policies
        WHERE schemaname = 'public'
-         AND tablename IN ('identity_tokens', 'invitations', 'identities', 'tenant_memberships', 'platform_admins', 'audit_logs', 'login_attempts', 'staff_users', 'sessions', 'network_connectors')
+         AND tablename IN ('identity_tokens', 'invitations', 'identities', 'tenant_memberships', 'platform_admins', 'audit_logs', 'login_attempts', 'staff_users', 'sessions', 'network_connectors', 'site_vpn_enrollment_tokens')
     `;
 
     const byTable = new Map();
@@ -258,6 +258,8 @@ async function main() {
       { table: "identity_tokens", setting: "app.token_hash" },
       { table: "network_connectors", setting: "app.token_hash" },
       { table: "network_connectors", setting: "app.tenant_id" },
+      { table: "site_vpn_enrollment_tokens", setting: "app.token_hash" },
+      { table: "site_vpn_enrollment_tokens", setting: "app.tenant_id" },
       { table: "identity_tokens", setting: "app.identity_id" },
       { table: "invitations", setting: "app.invite_token" },
       { table: "invitations", setting: "app.tenant_id" },

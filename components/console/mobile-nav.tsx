@@ -1,34 +1,20 @@
 "use client";
 
 /**
- * The console navigation on a phone.
+ * The console navigation on a phone — Platform V2.
  *
  * THE DRAWER
  *
- * It opens over the content, lists every group, and closes when a
- * destination is chosen.
+ * It opens over the content, lists the six operator groups, and closes when
+ * a destination is chosen.
  *
  * IT IS RENDERED IN A PORTAL
  *
- * This is the fix for a bug that made the mobile menu unusable, and it
- * is worth writing down because the cause is not obvious.
- *
- * The drawer is a fixed overlay: `position: fixed; inset: 0`. It is
- * rendered inside the console's mobile header, and that header carried
- * `backdrop-blur`.
- *
- * A `backdrop-filter` creates a containing block for fixed-position
- * descendants — that is what the filter specification says, and it is
- * what Chromium does. So the header became the drawer's containing
- * block, `inset: 0` resolved against the HEADER instead of the
- * viewport, and the drawer came out 62 pixels tall: exactly the height
- * of the header that contained it. The menu opened as a sliver with the
- * links cut off, which read on a phone as "the button does nothing".
- *
- * The blur was doing nothing anyway — the header is an opaque surface,
- * so there is nothing behind it to blur — and it is gone. The portal is
- * the belt to that pair of braces: rendering the drawer at the end of
- * the document means no ancestor can ever trap it again.
+ * The drawer is a fixed overlay: `position: fixed; inset: 0`. It is rendered
+ * from inside the console header, which may gain a filter or transform; any
+ * of those make the header the containing block for fixed descendants. The
+ * portal moves the drawer to the end of the document so no ancestor can trap
+ * it.
  */
 
 import { useEffect, useState } from "react";
@@ -36,6 +22,14 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { NavIcon } from "@/components/console/nav-icon";
+import {
+  findActiveNavGroup,
+  isNavPathActive,
+} from "@/lib/platform/navigation";
+import {
+  platformFocusRing,
+  shellTokens,
+} from "@/lib/platform/tokens";
 
 export interface MobileNavGroup {
   group: string;
@@ -44,20 +38,22 @@ export interface MobileNavGroup {
 
 export function MobileNav({
   groups,
+  unreadMessages = 0,
 }: {
   groups: MobileNavGroup[];
+  unreadMessages?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
-  const activeGroup = groups.find((group) => group.items.some((item) => item.path === "/dashboard" ? pathname === item.path : pathname === item.path || pathname.startsWith(`${item.path}/`)))?.group ?? "Dashboard";
+  const activeGroup =
+    findActiveNavGroup(groups, pathname)?.group ?? groups[0]?.group ?? "Overview";
   const [openGroups, setOpenGroups] = useState<string[]>([activeGroup]);
 
   useEffect(() => {
-    setOpenGroups((current) => {
-      const next = activeGroup === "Dashboard" ? current : current.filter((name) => name !== "Dashboard");
-      return next.includes(activeGroup) ? next : [...next, activeGroup];
-    });
+    setOpenGroups((current) =>
+      current.includes(activeGroup) ? current : [...current, activeGroup],
+    );
   }, [activeGroup]);
 
   // The portal can only be opened from the browser.
@@ -97,48 +93,120 @@ export function MobileNav({
         type="button"
         aria-label="Close navigation"
         onClick={() => setOpen(false)}
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
       />
-      <nav
+      <aside
         aria-label="Console navigation"
-        className="absolute inset-y-0 left-0 flex w-[264px] max-w-[88vw] flex-col border-r border-white/10 bg-zinc-950 shadow-2xl shadow-black/40"
+        className="absolute inset-y-0 left-0 flex w-[264px] max-w-[88vw] flex-col border-r border-platform-line bg-platform-panel text-platform-ink shadow-2xl shadow-black/40"
       >
-        <div className="flex justify-end px-3 pt-3">
-          <div className="flex justify-end py-1">
+        <div className="flex items-center justify-between border-b border-platform-line px-4 py-3">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-platform-faint">
+            Navigation
+          </span>
           <button
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close navigation"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-900 hover:text-zinc-100"
+            className={`${shellTokens.iconButton} ${platformFocusRing}`}
           >
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden>
-              <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              <path
+                d="M5 5l10 10M15 5L5 15"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
             </svg>
           </button>
-          </div>
         </div>
 
-        <nav aria-label="Console navigation" className="scrollbar-none min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2.5">
+        <nav
+          aria-label="Console navigation"
+          className="scrollbar-none min-h-0 flex-1 space-y-3 overflow-y-auto px-2.5 py-3"
+        >
           {groups.map((group) => {
             const expanded = openGroups.includes(group.group);
-            const groupActive = group.items.some((item) => pathname === item.path || pathname.startsWith(`${item.path}/`));
+            const groupActive = group.items.some((item) =>
+              isNavPathActive(pathname, item.path),
+            );
             return (
               <section key={group.group}>
-                <button type="button" aria-expanded={expanded}
-                  onClick={() => setOpenGroups((current) => expanded ? current.filter((name) => name !== group.group) : [...current, group.group])}
-                  className={`flex min-h-10 w-full items-center justify-between rounded-md px-3 text-left text-[13px] font-semibold ${groupActive ? "text-zinc-100" : "text-zinc-400 hover:bg-zinc-900"}`}>
-                  {group.group}
-                  <svg aria-hidden viewBox="0 0 20 20" className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 7.5 5 5 5-5" /></svg>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() =>
+                    setOpenGroups((current) =>
+                      expanded
+                        ? current.filter((name) => name !== group.group)
+                        : [...current, group.group],
+                    )
+                  }
+                  className={`${shellTokens.navGroupButton} ${platformFocusRing} ${
+                    groupActive
+                      ? "text-platform-ink"
+                      : "text-platform-faint hover:bg-platform-elevated hover:text-platform-muted"
+                  }`}
+                >
+                  <span>{group.group}</span>
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 20 20"
+                    className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="m5 7.5 5 5 5-5" />
+                  </svg>
                 </button>
-                {expanded ? <div className="mt-1 space-y-0.5">{group.items.map((item) => {
-                  const active = item.path === "/dashboard" ? pathname === "/dashboard" : pathname === item.path || pathname.startsWith(`${item.path}/`);
-                  return <Link key={item.path} href={item.path} className={`flex min-h-10 items-center gap-2.5 rounded-md px-3 text-[14px] ${active ? "bg-emerald-500/[0.09] font-semibold text-emerald-400" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"}`}><NavIcon path={item.path} className="h-[17px] w-[17px] shrink-0 opacity-80" /><span className="truncate">{item.label}</span></Link>;
-                })}</div> : null}
+                {expanded ? (
+                  <div className="mt-0.5 space-y-0.5">
+                    {group.items.map((item) => {
+                      const active = isNavPathActive(pathname, item.path);
+                      return (
+                        <Link
+                          key={item.path}
+                          href={item.path}
+                          aria-current={active ? "page" : undefined}
+                          onClick={() => setOpen(false)}
+                          className={`${shellTokens.navItem} ${platformFocusRing} ${
+                            active
+                              ? "bg-platform-accent/10 font-semibold text-platform-ink"
+                              : "text-platform-muted hover:bg-platform-elevated hover:text-platform-ink"
+                          }`}
+                        >
+                          {active ? (
+                            <span
+                              aria-hidden
+                              className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-platform-accent"
+                            />
+                          ) : null}
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <NavIcon
+                              path={item.path}
+                              className={`h-4 w-4 shrink-0 ${
+                                active ? "text-platform-accent" : "opacity-75"
+                              }`}
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {item.path === "/dashboard/messages" && unreadMessages > 0 ? (
+                            <span className="rounded-full bg-platform-accent px-1.5 py-0.5 text-[10px] font-semibold leading-none text-platform-accent-contrast">
+                              {unreadMessages}
+                            </span>
+                          ) : null}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : null}
               </section>
             );
           })}
         </nav>
-      </nav>
+      </aside>
     </div>
   ) : null;
 
@@ -149,21 +217,14 @@ export function MobileNav({
         onClick={() => setOpen(true)}
         aria-label="Open navigation"
         aria-expanded={open}
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-panel border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-100"
+        className={`${shellTokens.iconButton} h-9 w-9 border border-platform-line bg-platform-panel ${platformFocusRing}`}
       >
         <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden>
-          <path
-            d="M3 5h14M3 10h14M3 15h14"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
+          <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       </button>
 
-      {mounted && drawer
-        ? createPortal(drawer, document.body)
-        : null}
+      {mounted && drawer ? createPortal(drawer, document.body) : null}
     </>
   );
 }

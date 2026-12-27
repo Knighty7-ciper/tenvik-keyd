@@ -293,6 +293,27 @@ const config: Config = {
         magenta: "#FF6BA8",
         amber: "#FFB547",
       },
+
+      // Platform V2 semantic tokens for the operator workspace. Values live
+      // in app/globals.css under `--platform-*` and respond to the document
+      // theme, so primitives never name a raw zinc/emerald step.
+      platform: {
+        surface: "rgb(var(--platform-surface) / <alpha-value>)",
+        panel: "rgb(var(--platform-panel) / <alpha-value>)",
+        elevated: "rgb(var(--platform-elevated) / <alpha-value>)",
+        line: "rgb(var(--platform-line) / <alpha-value>)",
+        rule: "rgb(var(--platform-rule) / <alpha-value>)",
+        ink: "rgb(var(--platform-ink) / <alpha-value>)",
+        muted: "rgb(var(--platform-muted) / <alpha-value>)",
+        faint: "rgb(var(--platform-faint) / <alpha-value>)",
+        accent: "rgb(var(--platform-accent) / <alpha-value>)",
+        "accent-strong": "rgb(var(--platform-accent-strong) / <alpha-value>)",
+        "accent-contrast": "rgb(var(--platform-accent-contrast) / <alpha-value>)",
+        ok: "rgb(var(--platform-ok) / <alpha-value>)",
+        warn: "rgb(var(--platform-warn) / <alpha-value>)",
+        danger: "rgb(var(--platform-danger) / <alpha-value>)",
+        focus: "rgb(var(--platform-focus) / <alpha-value>)",
+      },
     },
     extend: {
       /**

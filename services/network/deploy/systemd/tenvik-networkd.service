@@ -1,0 +1,21 @@
+[Unit]
+Description=Tenvik network control plane (site VPN)
+Documentation=https://github.com/KyleBrian/tenvik-keyd/blob/main/docs/network/site-vpn-lab-setup.md
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/tenvik/networkd/networkd.env
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/tenvik/networkd/networkd.env
+ExecStart=/usr/local/bin/tenvik-networkd serve
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=/etc/tenvik/networkd /etc/wireguard
+
+[Install]
+WantedBy=multi-user.target

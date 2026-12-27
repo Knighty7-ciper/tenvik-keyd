@@ -675,3 +675,28 @@ jobs:
           go-version: "1.24"
       - name: Run actionlint
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+
+  go-network:
+    name: Go network service
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/network
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/network/go.mod
+          cache-dependency-path: services/network/go.sum
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "These Go files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
