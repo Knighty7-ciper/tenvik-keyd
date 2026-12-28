@@ -334,7 +334,7 @@ export async function readRouterLive(
     row.routerUsername,
   );
 
-  if (!username || !storedPassword) {
+  if (!username || storedPassword === null) {
     return {
       reachable: false,
       error:

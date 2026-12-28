@@ -1,129 +1,95 @@
-import { Badge } from "@/components/ui";
+import { StatusPill } from "@/components/platform/ui";
 import { formatMoney } from "@/lib/analytics";
+import { formatDay } from "@/lib/console/format";
 import type { CrmEvent, CrmEventKind } from "@/lib/crm-timeline";
+import type { StatusTone } from "@/lib/platform/tokens";
 
 /**
- * The timeline itself.
- *
- * A chronological list, newest first, with a rule down the side and a mark
- * on each line. The rule is the point: a customer's history is a sequence,
- * and a sequence reads as a sequence when the lines are visibly joined.
- * Each entry says what happened, who did it and when, and the money where
- * there was money.
- *
- * The kinds are kept in a column of their own because they are what an
- * operator scans for. "How much did they pay" and "when were they last on
- * the network" are different questions, and the answer to one should not
- * have to be read past the answer to the other.
+ * A customer's history as one list, newest first. Each line says what
+ * happened, who did it, when it happened and any money involved.
  */
 export function CrmTimeline({ events }: { events: CrmEvent[] }) {
   return (
-    <ol className="relative space-y-4 border-l border-zinc-800 pl-5">
-      {events.map((event) => (
-        <li key={event.id} className="relative">
-          <span
-            aria-hidden
-            className="absolute -left-[26px] top-[7px] h-2 w-2 rounded-full border border-zinc-700 bg-zinc-900"
-          />
+    <ol className="relative space-y-4 border-l border-platform-line pl-5">
+      {events.map((event) => {
+        const pill = pillFor(event);
+        return (
+          <li key={event.id} className="relative">
+            <span
+              aria-hidden
+              className="absolute -left-[25.5px] top-[6px] h-2 w-2 rounded-full border border-platform-rule bg-platform-panel"
+            />
 
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <span className="text-[13.5px] font-medium text-zinc-100">
-              {event.title}
-            </span>
-            <span className="font-mono text-[11.5px] text-zinc-500">
-              {stamp(event.at)}
-            </span>
-          </div>
-
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <Badge value={tone(event)}>{label(event.kind)}</Badge>
-
-            {event.amountMinor !== null ? (
-              <span className="tabular text-[12.5px] text-zinc-300">
-                {formatMoney(event.amountMinor)}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <span className="text-[13.5px] font-medium text-platform-ink">
+                {event.title}
               </span>
-            ) : null}
-
-            {event.actor ? (
-              <span className="text-[12px] text-zinc-500">by {event.actor}</span>
-            ) : null}
-
-            {event.status ? (
-              <span className="text-[12px] text-zinc-500">
-                {event.status.replace(/_/g, " ")}
+              <span className="whitespace-nowrap text-[11.5px] text-platform-faint">
+                {stamp(event.at)}
               </span>
-            ) : null}
-          </div>
+            </div>
 
-          {event.detail ? (
-            <p className="mt-1 max-w-[70ch] text-[12.5px] leading-relaxed text-zinc-400">
-              {event.detail}
-            </p>
-          ) : null}
-        </li>
-      ))}
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
+
+              {event.amountMinor !== null ? (
+                <span className="text-[12.5px] font-medium tabular-nums text-platform-ink">
+                  {formatMoney(event.amountMinor)}
+                </span>
+              ) : null}
+
+              {event.actor ? (
+                <span className="text-[12px] text-platform-muted">by {event.actor}</span>
+              ) : null}
+
+              {event.status ? (
+                <span className="text-[12px] text-platform-muted">
+                  {event.status.replace(/_/g, " ")}
+                </span>
+              ) : null}
+            </div>
+
+            {event.detail ? (
+              <p className="mt-1.5 max-w-[70ch] whitespace-pre-line text-[12.5px] leading-relaxed text-platform-muted">
+                {event.detail}
+              </p>
+            ) : null}
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
-/**
- * The tone a badge takes for a kind.
- *
- * A failed payment and a paid one are the same kind of event and opposite
- * facts, and the badge is where that difference is visible at a glance.
- */
-function tone(event: CrmEvent): string {
+function pillFor(event: CrmEvent): { label: string; tone: StatusTone } {
   switch (event.kind) {
     case "note":
-      return "pending";
+      return { label: "Note", tone: "info" };
     case "account":
-      return "active";
+      return { label: "Account", tone: "neutral" };
     case "service":
-      return "working";
+      return { label: "Service", tone: "info" };
     case "ticket":
-      return "open";
+      return { label: "Ticket", tone: event.status === "resolved" || event.status === "closed" ? "ok" : "warn" };
     case "payment":
-      if (event.status === "failed") return "failed";
-      if (event.status === "reversed") return "reversed";
-      return "paid";
+      if (event.status === "failed" || event.status === "reversed") {
+        return { label: "Payment", tone: "danger" };
+      }
+      if (event.status === "success") return { label: "Payment", tone: "ok" };
+      return { label: "Payment", tone: "warn" };
     case "network":
-      return event.status === "live" ? "active" : "unused";
+      return { label: "Connection", tone: event.status === "live" ? "ok" : "neutral" };
     case "message":
-      return "unused";
+      return { label: "Message", tone: "neutral" };
     default:
-      return "unused";
+      return { label: labelFor(event.kind), tone: "neutral" };
   }
 }
 
-/** The word on the badge. */
-function label(kind: CrmEventKind): string {
-  switch (kind) {
-    case "note":
-      return "note";
-    case "account":
-      return "account";
-    case "service":
-      return "service";
-    case "ticket":
-      return "ticket";
-    case "payment":
-      return "money";
-    case "network":
-      return "network";
-    case "message":
-      return "message";
-    default:
-      return "event";
-  }
+function labelFor(kind: CrmEventKind): string {
+  return kind.charAt(0).toUpperCase() + kind.slice(1);
 }
 
-/**
- * A timestamp, in UTC.
- *
- * UTC and not the browser's clock: the rows are written in UTC and read in
- * UTC, and a timeline that shifted by the reader's timezone would put a
- * payment at 03:00 the night before the invoice it settled.
- */
 function stamp(at: Date): string {
-  return `${at.toISOString().slice(0, 10)} ${at.toISOString().slice(11, 16)}`;
+  return `${formatDay(at)} ${at.toISOString().slice(11, 16)}`;
 }

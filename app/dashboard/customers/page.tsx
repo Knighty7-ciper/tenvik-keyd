@@ -3,144 +3,235 @@ import { requireStaff } from "@/lib/auth";
 import { can } from "@/lib/routes";
 import { formatMoney } from "@/lib/analytics";
 import { getCrmCustomerFacts, listCrmCustomers } from "@/lib/crm-timeline";
-import {
-  Card,
-  Badge,
-  PageHeader,
-  EmptyState,
-  StatStrip,
-  SectionHeading,
-} from "@/components/ui";
-import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
 import { CrmNoteForm } from "@/components/crm-note-form";
 import { CrmTimeline } from "@/components/crm-timeline";
+import {
+  EmptyState,
+  PageHeader,
+  Panel,
+  StatusPill,
+} from "@/components/platform/ui";
+import {
+  describeSubscriberStatus,
+  formatDay,
+} from "@/lib/console/format";
+import {
+  platformFocusRing,
+  shellTokens,
+  type StatusTone,
+} from "@/lib/platform/tokens";
 
 export const dynamic = "force-dynamic";
 
+const FIRST_EVENTS = 20;
+
+const FIELD =
+  "w-full rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13px] text-platform-ink placeholder:text-platform-faint outline-none transition focus:border-platform-accent focus:ring-2 focus:ring-platform-accent/15";
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
+}
+
+function customerStatus(status: string): { label: string; tone: StatusTone } {
+  switch (status) {
+    case "active":
+      return { label: "Active", tone: "ok" };
+    case "suspended":
+      return { label: "Suspended", tone: "warn" };
+    case "churned":
+      return { label: "Former customer", tone: "neutral" };
+    default:
+      return {
+        label: status.replace(/_/g, " ") || "Unknown",
+        tone: "neutral",
+      };
+  }
+}
+
 /**
- * The customer timeline.
+ * Customers.
  *
- * One customer, and everything that has happened to them, in one list.
- *
- * The list on the left is the picker. It is a database search rather than a
- * filter over a loaded table, because an operator looking for a customer
- * knows one of four things about them — the name, the account number on the
- * bill, the phone number, or the email — and the search has to answer on
- * all four.
+ * Left: search customers by name, account number, phone or email.
+ * Right: the selected customer's contact details, services, money at a
+ * glance, notes and recent history. The search runs in the database, not
+ * over a loaded list.
  */
 export default async function CustomersPage({
   searchParams,
 }: {
   searchParams: Promise<{ q?: string; customer?: string }>;
 }) {
-  const { q, customer: selectedId } = await searchParams;
+  const { q, customer: requestedCustomer } = await searchParams;
+  const selectedId =
+    requestedCustomer &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedCustomer)
+      ? requestedCustomer
+      : null;
   const session = await requireStaff("/dashboard/customers");
+  const canManage = can(session.role, "manageSubscribers");
+  const canViewBilling = can(session.role, "viewBilling");
 
   const loaded = await loadTogether([
     listCrmCustomers(session, q ?? null),
-    selectedId ? getCrmCustomerFacts(session, selectedId) : Promise.resolve(null),
+    selectedId
+      ? getCrmCustomerFacts(session, selectedId, {
+          includeBilling: canViewBilling,
+        })
+      : Promise.resolve(null),
   ] as const);
 
   const header = (
     <PageHeader
       title="Customers"
+      description="Contact details, services and history for every customer."
+      actions={
+        canManage ? (
+          <Link
+            href="/dashboard/subscribers/new"
+            className={`${shellTokens.buttonPrimary} ${platformFocusRing}`}
+          >
+            Add subscriber
+          </Link>
+        ) : undefined
+      }
     />
   );
 
   if (!loaded.ok) {
     return (
-      <>
+      <div className="space-y-5">
         {header}
-        <PanelProblem label="Customers" />
-      </>
+        <Panel title="Could not load customers">
+          <EmptyState
+            title="Live data is unavailable"
+            message="Reload the page to try again."
+            action={
+              <a
+                href="/dashboard/customers"
+                className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+              >
+                Reload
+              </a>
+            }
+          />
+        </Panel>
+      </div>
     );
   }
 
   const [customers, facts] = loaded.value;
-
-  // Whether the note form is offered at all.
-  //
-  // An accountant may read a customer's whole history — it is half billing
-  // and half service — but writing to a customer's record is a
-  // subscriber-management act. So the button is only offered to the people
-  // who may actually save one, rather than offered to everybody and
-  // refused when they press it.
-  const mayWriteNote = can(session.role, "manageSubscribers");
+  const mayWriteNote = canManage;
+  const needle = q?.trim() ?? "";
 
   return (
-    <>
+    <div className="space-y-5">
       {header}
 
-      <div className="grid gap-3 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        {/* THE PICKER. */}
-        <Card title="Pick a customer" description={`${customers.length} shown`}>
-          <form method="get" className="flex gap-3">
-            <input
-              name="q"
-              defaultValue={q ?? ""}
-              placeholder="Name, account, phone or email"
-              className="w-full rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus-ring-console focus:border-emerald-500/60"
-            />
-            <button className="rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm font-medium text-zinc-200 hover:border-zinc-700">
+      <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+        {/* Customer search and list */}
+        <Panel
+          title="Find a customer"
+          description={
+            customers.length >= 50
+              ? "First 50 shown — search to narrow"
+              : `${customers.length} shown`
+          }
+        >
+          <form method="get" className="flex gap-2">
+            <label className="min-w-0 flex-1">
+              <span className="sr-only">Search customers</span>
+              <input
+                name="q"
+                defaultValue={q ?? ""}
+                placeholder="Name, account, phone or email"
+                className={FIELD}
+              />
+            </label>
+            <button
+              type="submit"
+              className={`${shellTokens.buttonSecondary} shrink-0 ${platformFocusRing}`}
+            >
               Find
             </button>
           </form>
 
-          {q ? (
+          {needle ? (
             <Link
               href="/dashboard/customers"
-              className="mt-2 inline-block text-[12px] text-zinc-500 hover:text-emerald-400"
+              className={`mt-2 inline-flex text-[12.5px] font-medium text-platform-accent hover:underline ${platformFocusRing}`}
             >
-              Clear the search
+              Clear search
             </Link>
           ) : null}
 
           {customers.length === 0 ? (
             <EmptyState
+              title={needle ? "No match" : "No customers yet"}
               message={
-                q
+                needle
                   ? "No customer matches that search."
-                  : "No customers on this platform yet."
+                  : "A customer is created when you add the first subscriber."
+              }
+              action={
+                needle ? (
+                  <Link
+                    href="/dashboard/customers"
+                    className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+                  >
+                    Clear search
+                  </Link>
+                ) : canManage ? (
+                  <Link
+                    href="/dashboard/subscribers/new"
+                    className={`${shellTokens.buttonPrimary} ${platformFocusRing}`}
+                  >
+                    Add subscriber
+                  </Link>
+                ) : undefined
               }
             />
           ) : (
-            <ul className="mt-3 max-h-[32rem] space-y-1 overflow-y-auto">
+            <ul className="mt-3 max-h-[34rem] space-y-1 overflow-y-auto pr-0.5">
               {customers.map((customer) => {
                 const active = customer.id === selectedId;
-
+                const params = new URLSearchParams({ customer: customer.id });
+                if (needle) params.set("q", needle);
                 return (
                   <li key={customer.id}>
                     <Link
-                      href={`/dashboard/customers?customer=${customer.id}${
-                        q ? `&q=${encodeURIComponent(q)}` : ""
-                      }`}
-                      className={`block rounded-panel px-3 py-2 transition-colors ${
+                      href={`/dashboard/customers?${params.toString()}`}
+                      aria-current={active ? "true" : undefined}
+                      className={`block rounded-xl border px-3 py-2.5 transition-colors ${platformFocusRing} ${
                         active
-                          ? "bg-emerald-500/10 ring-1 ring-emerald-500/30"
-                          : "hover:bg-zinc-800/50"
+                          ? "border-platform-accent/45 bg-platform-accent/[0.07]"
+                          : "border-transparent hover:border-platform-line hover:bg-platform-elevated/70"
                       }`}
                     >
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="truncate text-[13px] font-medium text-zinc-100">
+                        <span
+                          className={`truncate text-[13.5px] font-medium ${
+                            active ? "text-platform-accent" : "text-platform-ink"
+                          }`}
+                        >
                           {customer.fullName}
                         </span>
-                        <span className="shrink-0 font-mono text-[11.5px] text-zinc-500">
+                        <span className="shrink-0 font-mono text-[11.5px] text-platform-faint">
                           {customer.accountNumber}
                         </span>
                       </div>
-                      <div className="mt-0.5 flex items-center gap-3">
-                        <span className="truncate text-[12px] text-zinc-500">
-                          {customer.phone ?? "no phone on file"}
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-platform-muted">
+                        <span className="truncate">{customer.phone ?? "No phone"}</span>
+                        <span className="text-platform-faint">
+                          {customer.subscriptions === 0
+                            ? "No service"
+                            : `${customer.subscriptions} ${
+                                customer.subscriptions === 1 ? "service" : "services"
+                              }`}
                         </span>
-                        {customer.subscriptions > 0 ? (
-                          <Badge value="active">
-                            {customer.subscriptions}{" "}
-                            {customer.subscriptions === 1 ? "service" : "services"}
-                          </Badge>
-                        ) : (
-                          <Badge value="unused">no service</Badge>
-                        )}
                       </div>
                     </Link>
                   </li>
@@ -148,123 +239,228 @@ export default async function CustomersPage({
               })}
             </ul>
           )}
-        </Card>
+        </Panel>
 
-        {/* THE TIMELINE. */}
+        {/* Selected customer */}
         {facts ? (
-          <div className="flex min-w-0 flex-col gap-3">
-            <Card>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <SectionHeading>{facts.customer.fullName}</SectionHeading>
-                  <p className="mt-1 font-mono text-[12.5px] text-zinc-500">
-                    {facts.customer.accountNumber}
-                  </p>
-                </div>
-                <Badge value={facts.customer.status}>
-                  {facts.customer.status}
-                </Badge>
-              </div>
-
-              <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                <Fact label="Phone" value={facts.customer.phone ?? "Not on file"} />
-                <Fact label="Email" value={facts.customer.email ?? "Not on file"} />
-                <Fact label="Location" value={facts.customer.location ?? "Not on file"} />
-                <Fact
-                  label="Customer since"
-                  value={facts.customer.createdAt.toISOString().slice(0, 10)}
-                />
-              </dl>
-            </Card>
-
-            <StatStrip
-              stats={[
-                {
-                  label: "Services",
-                  value: `${facts.stats.activeSubscriptions}/${facts.stats.subscriptions}`,
-                  hint: "active of all",
-                },
-                {
-                  label: "Paid",
-                  value: formatMoney(facts.stats.paidMinor),
-                  tone: "good",
-                  hint: "settled payments",
-                },
-                {
-                  label: "Outstanding",
-                  value: formatMoney(facts.stats.outstandingMinor),
-                  tone:
-                    facts.stats.outstandingMinor > 0n ? "warn" : "good",
-                  hint: "on unpaid invoices",
-                },
-                {
-                  label: "Sessions",
-                  value: facts.stats.sessions,
-                  hint: facts.stats.lastSessionAt
-                    ? `last on ${facts.stats.lastSessionAt.toISOString().slice(0, 10)}`
-                    : "never connected",
-                },
-              ]}
-            />
-
-            <Card
-              title="Timeline"
-              description={`${facts.events.length} events, newest first`}
-              action={
-                <Link
-                  href="/dashboard/subscribers"
-                  className="text-[12.5px] text-zinc-500 hover:text-emerald-400"
-                >
-                  All subscribers
-                </Link>
-              }
-            >
-              {facts.events.length === 0 ? (
-                <EmptyState message="Nothing has happened on this account yet." />
-              ) : (
-                <CrmTimeline events={facts.events} />
-              )}
-
-              <div className="mt-5 border-t border-zinc-800 pt-1">
-                {mayWriteNote ? (
-                  <CrmNoteForm customerId={facts.customer.id} />
-                ) : (
-                  <p className="mt-4 text-[12.5px] leading-relaxed text-zinc-500">
-                    Reading a customer&apos;s history is open to everyone on
-                    the billing side. Writing a note against their record is
-                    a subscriber-management act, so it is offered to the
-                    people who manage subscribers.
-                  </p>
-                )}
-              </div>
-            </Card>
-          </div>
+          <CustomerDetail
+            facts={facts}
+            mayWriteNote={mayWriteNote}
+            canViewBilling={canViewBilling}
+          />
         ) : (
-          <Card>
+          <Panel>
             <EmptyState
-              message="Pick a customer on the left to read their history."
-              action={
-                <Link
-                  href="/dashboard/subscribers"
-                  className="rounded-panel border border-zinc-800 px-3.5 py-2 text-sm font-medium text-zinc-200 hover:border-zinc-700"
-                >
-                  Open the subscriber list
-                </Link>
+              title={requestedCustomer ? "Customer not found" : "Choose a customer"}
+              message={
+                requestedCustomer
+                  ? "This customer could not be found. Pick another customer from the list."
+                  : "Pick a customer from the list to see their details, services and history."
               }
             />
-          </Card>
+          </Panel>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
-/** One line of the customer card. */
+function CustomerDetail({
+  facts,
+  mayWriteNote,
+  canViewBilling,
+}: {
+  facts: NonNullable<Awaited<ReturnType<typeof getCrmCustomerFacts>>>;
+  mayWriteNote: boolean;
+  canViewBilling: boolean;
+}) {
+  const { customer, services, events, stats } = facts;
+  const status = customerStatus(customer.status);
+  const visibleEvents = events.slice(0, FIRST_EVENTS);
+  const olderEvents = events.slice(FIRST_EVENTS);
+
+  const statCards: Array<{
+    label: string;
+    value: string;
+    hint: string;
+    tone?: string;
+  }> = [];
+
+  if (canViewBilling && stats.outstandingMinor !== null) {
+    statCards.push({
+      label: "Owes",
+      value: formatMoney(stats.outstandingMinor),
+      hint: stats.outstandingMinor > 0n ? "On unpaid bills" : "No unpaid bills",
+      tone: stats.outstandingMinor > 0n ? "text-platform-warn" : "text-platform-ink",
+    });
+  }
+  if (canViewBilling && stats.paidMinor !== null) {
+    statCards.push({
+      label: "Paid so far",
+      value: formatMoney(stats.paidMinor),
+      hint: "Settled payments",
+    });
+  }
+  statCards.push(
+    {
+      label: "Active services",
+      value: stats.activeSubscriptions.toLocaleString("en-GB"),
+      hint: `Of ${stats.subscriptions} ${stats.subscriptions === 1 ? "service" : "services"}`,
+    },
+    {
+      label: "Open tickets",
+      value: stats.openTickets.toLocaleString("en-GB"),
+      hint: stats.openTickets > 0 ? "Need an answer" : "Nothing open",
+      tone: stats.openTickets > 0 ? "text-platform-warn" : "text-platform-ink",
+    },
+  );
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <Panel>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <span
+              aria-hidden
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-platform-accent/10 text-[14px] font-semibold text-platform-accent"
+            >
+              {initialsOf(customer.fullName)}
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-[19px] font-semibold leading-tight tracking-[-0.01em] text-platform-ink">
+                {customer.fullName}
+              </h2>
+              <p className="mt-1 font-mono text-[12px] text-platform-faint">
+                {customer.accountNumber}
+              </p>
+            </div>
+          </div>
+          <StatusPill tone={status.tone}>{status.label}</StatusPill>
+        </div>
+
+        <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Fact label="Phone" value={customer.phone ?? "Not on file"} />
+          <Fact label="Email" value={customer.email ?? "Not on file"} />
+          <Fact label="Location" value={customer.location ?? "Not on file"} />
+          <Fact label="Customer since" value={formatDay(customer.createdAt)} />
+        </dl>
+      </Panel>
+
+      <section
+        aria-label="Customer totals"
+        className={`grid grid-cols-2 gap-3 sm:gap-4 ${statCards.length >= 4 ? "lg:grid-cols-4" : ""}`}
+      >
+        {statCards.map((card) => (
+          <div
+            key={card.label}
+            className="min-w-0 rounded-2xl border border-platform-line bg-platform-panel p-4 shadow-console"
+          >
+            <div className="text-[12.5px] font-medium text-platform-muted">{card.label}</div>
+            <div
+              className={`mt-2 truncate text-[22px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${
+                card.tone ?? "text-platform-ink"
+              }`}
+              title={card.value}
+            >
+              {card.value}
+            </div>
+            <div className="mt-2 truncate text-[12px] text-platform-faint">{card.hint}</div>
+          </div>
+        ))}
+      </section>
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+        <Panel title="Internet services">
+          {services.length === 0 ? (
+            <EmptyState
+              title="No service yet"
+              message="This customer has no internet service on record."
+            />
+          ) : (
+            <ul className="space-y-2.5">
+              {services.map((service) => {
+                const state = describeSubscriberStatus({
+                  status: service.status,
+                  isTrial: service.isTrial,
+                  suspendReason: service.suspendReason,
+                });
+                return (
+                  <li
+                    key={service.id}
+                    className="rounded-xl border border-platform-line bg-platform-elevated/40 p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="min-w-0 truncate text-[13.5px] font-semibold text-platform-ink">
+                        {service.planName}
+                      </span>
+                      <StatusPill tone={state.tone}>{state.label}</StatusPill>
+                    </div>
+                    <p className="mt-1.5 text-[12px] text-platform-muted">
+                      {canViewBilling && service.priceMinor !== null
+                        ? `${service.priceMinor === 0n ? "Free" : `${formatMoney(service.priceMinor)} a month`} · `
+                        : ""}
+                      Paid until {formatDay(service.currentPeriodEnd)}
+                    </p>
+                    {service.siteName ? (
+                      <p className="mt-0.5 text-[12px] text-platform-muted">
+                        Site: {service.siteName}
+                      </p>
+                    ) : null}
+                    <Link
+                      href={`/dashboard/subscribers/${service.id}`}
+                      className={`mt-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-platform-accent hover:underline ${platformFocusRing}`}
+                    >
+                      Open account <span aria-hidden>→</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title="History">
+          {mayWriteNote ? (
+            <div className="mb-4 border-b border-platform-line pb-4">
+              <CrmNoteForm customerId={customer.id} />
+            </div>
+          ) : null}
+
+          {events.length === 0 ? (
+            <EmptyState
+              title="No history yet"
+              message={
+                canViewBilling
+                  ? "Payments, tickets, service changes and notes will show here."
+                  : "Tickets, service changes and notes will show here."
+              }
+            />
+          ) : (
+            <>
+              <CrmTimeline events={visibleEvents} />
+              {olderEvents.length > 0 ? (
+                <details className="group mt-4">
+                  <summary className="cursor-pointer list-none text-[12.5px] font-medium text-platform-accent hover:underline">
+                    Show older history ({olderEvents.length})
+                  </summary>
+                  <div className="mt-4">
+                    <CrmTimeline events={olderEvents} />
+                  </div>
+                </details>
+              ) : null}
+            </>
+          )}
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[12px] text-zinc-500">{label}</dt>
-      <dd className="mt-0.5 truncate text-[13px] text-zinc-200">{value}</dd>
+      <dt className="text-[12px] text-platform-faint">{label}</dt>
+      <dd className="mt-0.5 truncate text-[13px] text-platform-ink">{value}</dd>
     </div>
   );
 }

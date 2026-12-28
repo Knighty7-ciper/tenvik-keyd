@@ -227,7 +227,7 @@ async function probeTenantRouters(tenantId: string): Promise<{
       }
     }
 
-    if (!username || !password) {
+    if (!username || password === null) {
       // No credentials means the router cannot be probed at all. That is
       // worth recording — an operator who thinks a router is monitored and
       // is not is worse off than one who knows it is not.

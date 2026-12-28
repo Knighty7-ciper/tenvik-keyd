@@ -30,21 +30,21 @@ The billing worker imports the existing RADIUS synchronisation path. Therefore c
 
 ### A. Operator workspace
 
-A persistent, dark management shell with a stable information architecture:
+A persistent, light-first service-desk shell for office staff, reception and technicians. Staff may not know network terms, so the interface uses everyday task names and plain status words.
 
-- **Command centre:** operational overview, real event stream, site/service health and action queue. Metrics render only from tenant-scoped live queries; absent data is shown as an honest empty state.
+- **Home:** quick actions (Add subscriber, Book installation, Take a payment, Open a ticket, Check routers), at-a-glance live counts, a plain needs-attention list, router status and recent activity. Metrics render only from tenant-scoped live queries; absent data is shown as an honest empty state.
 - **Customers:** customer identity, contacts, account history and support context.
-- **Subscribers & subscriptions:** service identity, lifecycle, plan, site/router assignment, access authority, status and usage.
-- **Network:** sites, routers, discovery, connector enrolment, reachability, live sessions and safe operational actions.
-- **Usage & fair use:** source timestamps, sampling gaps, billing-period boundaries, thresholds, applied policy and enforcement result.
-- **Plans & services:** one authoritative plan catalogue used by subscriber provisioning and customer purchase journeys.
-- **Billing & collections:** invoices, ledger, allocations, payment reconciliation and exceptions.
-- **Hotspot studio:** portal branding, package presentation and payment configuration, separated from the live customer preview.
-- **Customer channels:** captive hotspot and authenticated subscriber self-service.
-- **Support & field operations:** tickets, work orders and customer-impact context.
-- **Reports & settings:** tenant-scoped reporting, roles, security and integration configuration.
+- **Subscribers:** service identity, account status, plan, site and a clear "Add subscriber" flow that can hand the installation to a technician.
+- **Installations:** field work orders for installations and repairs, assigned to a technician and linked to the subscriber and site.
+- **Tickets & Messages:** customer problems and conversations, oldest first.
+- **Invoices:** customer bills, payments, unpaid balances and collection, without plan-economics or forecasting sections in the main view.
+- **Packages:** one authoritative data-package catalogue (price, speed, allowance) used by subscribers and customer purchase journeys.
+- **Hotspots & Vouchers:** Wi-Fi page setup, packages customers see and prepaid voucher stock.
+- **Network:** routers, sites, IP pools, usage and equipment. Start with plain status ("Working", "Offline", "Not checked") and keep technical detail secondary.
+- **Reports:** practical last-30-day totals and spreadsheet downloads for subscribers, payments and unpaid bills. Do not build cohort, churn or retention charts for the office team.
+- **Admin:** staff accounts, settings, integrations and the setup guide.
 
-Navigation labels and grouping must follow task frequency and operational mental models. Avoid duplicating the same entity under multiple unrelated sections.
+Navigation groups stay open and are labelled Daily work, Money, Network, Reports and Admin. Do not duplicate an entity under unrelated sections, and do not show a screen to a role that cannot open it.
 
 ### B. Customer captive hotspot
 
@@ -91,12 +91,12 @@ Fair-use enforcement must be a policy evaluation followed by a safe, auditable r
 ## 6. Visual system and interaction principles
 
 ### Operator console
-- Dark, high-contrast operational surfaces with a persistent sidebar and a clear content canvas.
-- Typography and spacing tuned for dense operational work, not marketing-page proportions.
-- Data tables support scan, sort, filtering, selection and row-level actions without hiding important status.
-- Charts explain units, time range, source freshness and empty/error states.
-- Status is communicated through text and shape as well as colour.
-- Use accent colour for meaningful actions and state, not decorative wallpaper.
+- Light-first service-desk look: cool white page, white rounded cards, navy ink and one clear internet-service blue for actions. Dark mode is deep navy with the same accents and contrast.
+- Signal green, amber and red are reserved for status. Status is communicated with a word and a dot as well as colour.
+- Typography and spacing keep labels readable at arm's length for non-technical staff. Use short headings and one short line of help at most; never write paragraphs of explanation inside the console.
+- The top bar carries the Tenvik mark, workspace switcher, search, "Add subscriber" and theme control. The sidebar is flat, with every permitted task visible and no collapsed groups.
+- Data tables support scan and filtering without hiding important status. Cards and stat tiles link to the screen that acts on the number.
+- Charts are not part of the office Home or Reports pages. Use plain totals, short lists and practical tables instead of cohorts, churn, arrows or decorative graphs.
 - Mobile layouts prioritise urgent tasks and readable detail; do not merely squeeze desktop tables.
 
 ### Customer channels

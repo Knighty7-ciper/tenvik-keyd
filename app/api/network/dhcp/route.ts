@@ -133,7 +133,7 @@ export async function GET(request: Request) {
           device.routerUsername,
         );
 
-        if (username && password) {
+        if (username && password !== null) {
           const client = new RouterOsClient({
             host: device.nasName,
             port: device.apiPort,
@@ -271,7 +271,7 @@ export async function POST(request: Request) {
     device.routerUsername,
   );
 
-  if (!username || !password) {
+  if (!username || password === null) {
     return json(
       {
         error: "no_credentials",

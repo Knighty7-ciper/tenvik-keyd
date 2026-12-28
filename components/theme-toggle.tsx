@@ -3,29 +3,9 @@
 /**
  * The theme toggle.
  *
- * WHY THERE IS A TOGGLE AT ALL
- *
- * The console was dark, and the reason it was dark was that a NOC tool at
- * 2am should not be a lamp pointed at the wall. That reason is real — but
- * it is not everybody's day. The people who run an ISP are mostly people,
- * in an office, in daylight, showing the screen to somebody else. A dark
- * screen in a bright room, with text the size of a footnote, is a strained
- * face and a bad showing.
- *
- * Platform V2 is dark-first inside the operator console: `/dashboard` starts
- * in the dark theme when the operator has not chosen one, and light is one
- * click away and remembered. Public and portal pages keep the light default.
- *
- * WHY THE CHOICE IS STORED
- *
- * Because the console is a place somebody works in all day. Flipping the
- * theme back and forth is a punishment.
- *
- * WHY IT IS A BUTTON AND NOT A `<select>`
- *
- * A theme picker is a control the operator uses when they first arrive and
- * then never again. It belongs on the edge of the frame, not in the
- * navigation, where it would take up a slot next to real work.
+ * The console is light by default: office staff work in daylight and show
+ * the screen to customers and managers. Dark is one click away and is
+ * remembered. Public and portal pages also start light.
  */
 
 import { useEffect, useState } from "react";
@@ -37,8 +17,7 @@ export type Theme = "light" | "dark";
 
 function preferredTheme(): Theme {
   const stored = window.localStorage.getItem(STORAGE_KEY);
-  if (stored === "dark" || stored === "light") return stored;
-  return window.location.pathname.startsWith("/dashboard") ? "dark" : "light";
+  return stored === "dark" ? "dark" : "light";
 }
 
 /**
@@ -127,4 +106,4 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
  * preference and flip it. One line of JavaScript in the document head fixes
  * that, and it is the reason this is a script and not only a React effect.
  */
-export const themeScript = `(function(){try{var s=localStorage.getItem("${STORAGE_KEY}");var t=(s==="dark"||s==="light")?s:(location.pathname.indexOf("/dashboard")===0?"dark":"light");if(t==="dark"){document.documentElement.classList.add("dark");}}catch(e){}})();`;
+export const themeScript = `(function(){try{var s=localStorage.getItem("${STORAGE_KEY}");if(s==="dark"){document.documentElement.classList.add("dark");}}catch(e){}})();`;

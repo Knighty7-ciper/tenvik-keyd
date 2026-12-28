@@ -31,6 +31,7 @@ export function SubscriberActionsMenu({
   accountNumber,
   currentPeriodEnd,
   canRenew,
+  canManage,
   isTrial,
 }: {
   subscriptionId: string;
@@ -40,6 +41,7 @@ export function SubscriberActionsMenu({
   accountNumber: string;
   currentPeriodEnd: string;
   canRenew: boolean;
+  canManage: boolean;
   isTrial: boolean;
 }) {
   const router = useRouter();
@@ -132,34 +134,41 @@ export function SubscriberActionsMenu({
   const button =
     "inline-flex items-center justify-center gap-1.5 rounded-panel px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
+  const renewEligible =
+    canRenew &&
+    !isTrial &&
+    status !== "suspended" &&
+    status !== "cancelled" &&
+    status !== "churned" &&
+    new Date(currentPeriodEnd).getTime() < Date.now();
+
+  if (!canManage && !renewEligible) return null;
+
   return (
     <div ref={root} className="relative flex items-center gap-2">
-      {isPaused ? (
-        <button
-          type="button"
-          disabled={busy !== null}
-          onClick={() => act("resume")}
-          className={`${button} bg-emerald-500 text-white hover:bg-emerald-700`}
-        >
-          {busy === "resume" ? "Re-enabling…" : "Re-enable"}
-        </button>
-      ) : (
-        <button
-          type="button"
-          disabled={busy !== null || !canPause}
-          onClick={() => act("pause")}
-          className={`${button} border border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700`}
-        >
-          {busy === "pause" ? "Pausing…" : "Pause"}
-        </button>
-      )}
+      {canManage ? (
+        isPaused ? (
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => act("resume")}
+            className={`${button} bg-emerald-500 text-white hover:bg-emerald-700`}
+          >
+            {busy === "resume" ? "Re-enabling…" : "Re-enable"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={busy !== null || !canPause}
+            onClick={() => act("pause")}
+            className={`${button} border border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700`}
+          >
+            {busy === "pause" ? "Pausing…" : "Pause"}
+          </button>
+        )
+      ) : null}
 
-      {canRenew &&
-      !isTrial &&
-      status !== "suspended" &&
-      status !== "cancelled" &&
-      status !== "churned" &&
-      new Date(currentPeriodEnd).getTime() < Date.now() ? (
+      {renewEligible ? (
         <form action="/api/subscriptions/renew" method="post">
           <input type="hidden" name="subscriptionId" value={subscriptionId} />
           <button
@@ -171,29 +180,31 @@ export function SubscriberActionsMenu({
         </form>
       ) : null}
 
-      <button
-        type="button"
-        disabled={busy !== null || status === "cancelled"}
-        onClick={() => {
-          setPanel(panel === "extend" ? null : "extend");
-          setMenu(false);
-        }}
-        className={`${button} border border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700`}
-      >
-        Extend
-      </button>
+      {canManage ? (
+        <>
+          <button
+            type="button"
+            disabled={busy !== null || status === "cancelled"}
+            onClick={() => {
+              setPanel(panel === "extend" ? null : "extend");
+              setMenu(false);
+            }}
+            className={`${button} border border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700`}
+          >
+            Extend
+          </button>
 
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={menu}
-        aria-label="More actions"
-        onClick={() => {
-          setMenu((v) => !v);
-          setPanel(null);
-        }}
-        className={`${button} h-[38px] w-[38px] border border-zinc-800 bg-zinc-900 px-0 text-zinc-500 hover:border-zinc-700 hover:text-zinc-100`}
-      >
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            aria-label="More actions"
+            onClick={() => {
+              setMenu((v) => !v);
+              setPanel(null);
+            }}
+            className={`${button} h-[38px] w-[38px] border border-zinc-800 bg-zinc-900 px-0 text-zinc-500 hover:border-zinc-700 hover:text-zinc-100`}
+          >
         <svg
           viewBox="0 0 20 20"
           width="16"
@@ -205,9 +216,11 @@ export function SubscriberActionsMenu({
           <circle cx="10" cy="10" r="1.6" />
           <circle cx="16" cy="10" r="1.6" />
         </svg>
-      </button>
+          </button>
+        </>
+      ) : null}
 
-      {outcome.kind !== "idle" ? (
+      {canManage && outcome.kind !== "idle" ? (
         <p
           role="status"
           className={`absolute right-0 top-full z-30 mt-2 w-[300px] rounded-panel border px-3 py-2 text-[12.5px] ${
@@ -221,7 +234,7 @@ export function SubscriberActionsMenu({
       ) : null}
 
       {/* THE MENU. The rare actions, out of the way but one click down. */}
-      {menu ? (
+      {canManage && menu ? (
         <div
           role="menu"
           className="absolute right-0 top-full z-20 mt-2 w-[260px] rounded-panel border border-zinc-800 bg-zinc-900 p-1 shadow-lg"
@@ -262,7 +275,7 @@ export function SubscriberActionsMenu({
       ) : null}
 
       {/* THE PANELS. An action that needs a value, opened from the menu. */}
-      {panel === "extend" ? (
+      {canManage && panel === "extend" ? (
         <PanelShell title="Extend the paid period" onClose={() => setPanel(null)}>
           <p className="text-[12.5px] text-zinc-500">
             Adds paid days without moving the billing date.
@@ -292,7 +305,7 @@ export function SubscriberActionsMenu({
         </PanelShell>
       ) : null}
 
-      {panel === "password" ? (
+      {canManage && panel === "password" ? (
         <PanelShell title="Set a new PPPoE password" onClose={() => setPanel(null)}>
           {issuedPassword ? (
             <>
@@ -336,7 +349,7 @@ export function SubscriberActionsMenu({
         </PanelShell>
       ) : null}
 
-      {panel === "account-number" ? (
+      {canManage && panel === "account-number" ? (
         <PanelShell
           title="Change the account number"
           onClose={() => setPanel(null)}

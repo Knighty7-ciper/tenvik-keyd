@@ -41,8 +41,8 @@ export default async function NetworkPage() {
   return (
     <>
       <PageHeader
-        title="Manage Routers"
-        description="Register, monitor and maintain the MikroTik routers connected to this workspace."
+        title="Routers"
+        description="Check that routers are working, and add new ones."
         action={
           <Link
             href="/dashboard/sites"

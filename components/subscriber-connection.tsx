@@ -110,7 +110,7 @@ export function SubscriberConnection({ subscriptionId }: { subscriptionId: strin
   }
 
   return (
-    <Card title="Live connection" description="Current IP and session on the router. Refreshes every 30 seconds.">
+    <Card title="Live connection" description="This customer's session on the router. Updates every 30 seconds.">
       {connected === null ? (
         <p className="text-xs text-zinc-500">Checking…</p>
       ) : connected ? (
@@ -129,8 +129,8 @@ export function SubscriberConnection({ subscriptionId }: { subscriptionId: strin
             <dd className="font-mono text-[12.5px] text-zinc-200">{session?.macAddress ?? "—"}</dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="shrink-0 text-[13px] text-zinc-500">Type</dt>
-            <dd className="text-[13.5px] text-zinc-200">{session?.accessType ?? "—"}</dd>
+            <dt className="shrink-0 text-[13px] text-zinc-500">Login type</dt>
+            <dd className="text-[13.5px] text-zinc-200">{session?.accessType === "hotspot" ? "Hotspot" : session?.accessType === "pppoe" ? "Home (PPPoE)" : "—"}</dd>
           </div>
           <div className="flex items-center justify-between gap-3">
             <dt className="shrink-0 text-[13px] text-zinc-500">Uptime</dt>
@@ -173,7 +173,7 @@ export function SubscriberConnection({ subscriptionId }: { subscriptionId: strin
           Refresh
         </Button>
         <Button onClick={() => void disconnectAndReconnect()} disabled={busy || !connected}>
-          {busy ? "Disconnecting…" : "Disconnect and reconnect"}
+          {busy ? "Reconnecting…" : "Reconnect"}
         </Button>
       </div>
       {lastChecked ? (

@@ -38,7 +38,8 @@ import { readCredential } from "../credentials";
  * The password to authenticate to a router with.
  *
  * Returns null when there is no usable credential — neither a stored one
- * nor an environment one.
+ * nor an environment one. An empty string is a real password on a freshly
+ * reset router, so callers must check `=== null`, not truthiness.
  */
 export function readRouterPassword(
   tenantId: string,

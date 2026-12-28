@@ -222,7 +222,7 @@ export async function POST(request: Request) {
       routers: routers.map((router) => ({
         id: router.id,
         name: router.name,
-        reachable: Boolean(router.username && router.password),
+        reachable: Boolean(router.username && router.password !== null),
       })),
       subscriber: {
         id: subscription.id,
@@ -244,7 +244,7 @@ export async function POST(request: Request) {
       });
       continue;
     }
-    if (!router.username || !router.password) {
+    if (!router.username || router.password === null) {
       applied.push({
         router: router.name,
         ok: false,
@@ -415,7 +415,7 @@ export async function DELETE(request: Request) {
       });
       continue;
     }
-    if (!router.username || !router.password) continue;
+    if (!router.username || router.password === null) continue;
 
     const client = new RouterOsClient({
       host: router.nasName,

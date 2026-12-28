@@ -141,11 +141,12 @@ export async function POST(req: Request) {
 
   const tenantId = session.tenantId;
 
-  // A secret that is not sent is not stored as an empty string. It stays
-  // null, and the platform says "not configured" rather than "configured
-  // with the wrong value".
+  // On a new router, a blank password field is a real credential: a freshly
+  // reset RouterOS account has no password until one is set. It is encrypted
+  // like any other password, so the row is distinguishable from "not
+  // configured" (which stays null when the field was absent).
   const encryptedRouterPassword =
-    typeof routerPassword === "string" && routerPassword.length > 0
+    typeof routerPassword === "string"
       ? encryptSecret(routerPassword, {
           context: secretContext(tenantId, "router_password"),
         })
@@ -168,7 +169,7 @@ export async function POST(req: Request) {
           nasName,
           shortName: null,
           vendor: "mikrotik",
-          routerUsername,
+          routerUsername: routerUsername ?? "admin",
           routerPassword: encryptedRouterPassword,
           radiusSecret: encryptedRadiusSecret,
           radiusServerIp,

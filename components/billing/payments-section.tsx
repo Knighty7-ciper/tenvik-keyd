@@ -7,7 +7,7 @@ import {
   RECONCILE_LABELS,
 } from "@/lib/console/insights";
 import { formatMoney } from "@/lib/analytics";
-import { Card, Table, Badge, PageHeader, EmptyState, StatStrip } from "@/components/ui";
+import { Card, Table, Badge, SectionHeading, EmptyState, StatStrip } from "@/components/ui";
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
 
@@ -33,11 +33,11 @@ export async function PaymentsSection() {
   if (!loaded.ok) {
     return (
       <>
-        <PageHeader
-          title="Payments"
-          description="Record money received, request M-Pesa payments and reconcile every transaction."
-
-        />
+        <SectionHeading className="mb-1">Payments</SectionHeading>
+        <p className="mb-4 text-[13px] text-platform-muted">
+          Record money received, request M-Pesa payments and reconcile every
+          transaction.
+        </p>
         <PanelProblem label="Payments" />
       </>
     );
@@ -84,10 +84,11 @@ export async function PaymentsSection() {
 
   return (
     <>
-      <PageHeader
-          title="Payments"
-          description="Record money received, request M-Pesa payments and reconcile every transaction."
-        />
+      <SectionHeading className="mb-1">Payments</SectionHeading>
+      <p className="mb-4 text-[13px] text-platform-muted">
+        Record money received, request M-Pesa payments and reconcile every
+        transaction.
+      </p>
 
       <div className="mb-8">
         <CollectPayment customers={customers} initialMode="record" mpesaReady={mpesaReady} />

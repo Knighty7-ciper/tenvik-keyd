@@ -283,7 +283,7 @@ export async function withdrawAccess(params: {
     const routerUsername = device.routerUsername ?? routerOs?.username ?? null;
     const routerPassword = device.routerPassword ?? routerOs?.password ?? null;
 
-    if (routerUsername && routerPassword) {
+    if (routerUsername && routerPassword !== null) {
       const client = new RouterOsClient({
         host: device.ipAddress ?? device.nasName,
         port: device.apiPort,
@@ -1687,7 +1687,7 @@ async function expireTrial(
 export function routerOsCredentials(): RouterOsCredentials | null {
   const username = process.env.ROUTEROS_USER;
   const password = process.env.ROUTEROS_PASSWORD;
-  if (!username || !password) return null;
+  if (!username || password === undefined) return null;
   return { username, password };
 }
 
