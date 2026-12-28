@@ -93,8 +93,47 @@ jobs:
 
           BASELINE_DIR="$RUNNER_TEMP/android-published-baselines"
           mkdir -p "$BASELINE_DIR"
-          gh release download android-v1.0.5 --repo "$GITHUB_REPOSITORY" --pattern "Tenvik-Android-v1.0.5.apk" --dir "$BASELINE_DIR"
-          gh release download android-v1.0.7 --repo "$GITHUB_REPOSITORY" --pattern "Tenvik-Android-v1.0.7.apk" --dir "$BASELINE_DIR"
+
+          if gh release view android-v1.0.5 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            && gh release view android-v1.0.7 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            BASELINE_REPOSITORY="$GITHUB_REPOSITORY"
+          else
+            BASELINE_REPOSITORY="$(gh api "repos/$GITHUB_REPOSITORY" --jq '.source.full_name // .parent.full_name // .full_name')"
+            if [[ -z "$BASELINE_REPOSITORY" || "$BASELINE_REPOSITORY" == "$GITHUB_REPOSITORY" ]]; then
+              echo "Published Android baseline releases android-v1.0.5 and android-v1.0.7 are unavailable." >&2
+              exit 1
+            fi
+            echo "Published Android baseline releases are missing from $GITHUB_REPOSITORY; using canonical source repository $BASELINE_REPOSITORY."
+          fi
+
+          download_baseline_release() {
+            local tag="$1"
+            local asset="$2"
+            local destination="$3"
+
+            rm -f "$destination/$asset"
+            if [[ "$BASELINE_REPOSITORY" == "$GITHUB_REPOSITORY" ]]; then
+              if ! gh release download "$tag" --repo "$BASELINE_REPOSITORY" --pattern "$asset" --dir "$destination"; then
+                return 1
+              fi
+            else
+              if ! curl --fail --silent --show-error --location \
+                "https://github.com/$BASELINE_REPOSITORY/releases/download/$tag/$asset" \
+                --output "$destination/$asset"; then
+                return 1
+              fi
+            fi
+            [[ -s "$destination/$asset" ]]
+          }
+
+          if ! download_baseline_release android-v1.0.5 Tenvik-Android-v1.0.5.apk "$BASELINE_DIR"; then
+            echo "Could not download published Android baseline android-v1.0.5 from $BASELINE_REPOSITORY." >&2
+            exit 1
+          fi
+          if ! download_baseline_release android-v1.0.7 Tenvik-Android-v1.0.7.apk "$BASELINE_DIR"; then
+            echo "Could not download published Android baseline android-v1.0.7 from $BASELINE_REPOSITORY." >&2
+            exit 1
+          fi
 
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
@@ -182,10 +221,31 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon :app:assembleRelease
 
-      - name: Verify APK signature
+      - name: Verify APK signature and package identity
+        shell: bash
         run: |
           set -euo pipefail
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          "$APKSIGNER" verify --verbose "$APK"
+
+          BADGING="$("$AAPT" dump badging "$APK" | head -n 1)"
+          PACKAGE_NAME="$(awk -F"'" '{ print $2 }' <<< "$BADGING")"
+          VERSION_CODE="$(awk -F"'" '{ print $4 }' <<< "$BADGING")"
+          if [[ "$PACKAGE_NAME" != "ke.co.tenvik.app" ]]; then
+            echo "Candidate Android APK has unexpected applicationId: ${PACKAGE_NAME:-<missing>}." >&2
+            exit 1
+          fi
+          if [[ ! "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Candidate Android APK has an invalid versionCode: ${VERSION_CODE:-<missing>}." >&2
+            exit 1
+          fi
+
+          echo "Verified signed Android APK."
+          echo "Application ID: $PACKAGE_NAME"
+          echo "Version code: $VERSION_CODE"
 
   release:
     name: Build, sign and publish Android release
@@ -351,14 +411,47 @@ jobs:
 
           BASELINE_DIR="$RUNNER_TEMP/android-baselines"
           mkdir -p "$BASELINE_DIR"
-          gh release download android-v1.0.5 \
-            --repo "$GITHUB_REPOSITORY" \
-            --pattern "Tenvik-Android-v1.0.5.apk" \
-            --dir "$BASELINE_DIR"
-          gh release download android-v1.0.7 \
-            --repo "$GITHUB_REPOSITORY" \
-            --pattern "Tenvik-Android-v1.0.7.apk" \
-            --dir "$BASELINE_DIR"
+
+          if gh release view android-v1.0.5 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            && gh release view android-v1.0.7 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            BASELINE_REPOSITORY="$GITHUB_REPOSITORY"
+          else
+            BASELINE_REPOSITORY="$(gh api "repos/$GITHUB_REPOSITORY" --jq '.source.full_name // .parent.full_name // .full_name')"
+            if [[ -z "$BASELINE_REPOSITORY" || "$BASELINE_REPOSITORY" == "$GITHUB_REPOSITORY" ]]; then
+              echo "Published Android baseline releases android-v1.0.5 and android-v1.0.7 are unavailable." >&2
+              exit 1
+            fi
+            echo "Published Android baseline releases are missing from $GITHUB_REPOSITORY; using canonical source repository $BASELINE_REPOSITORY."
+          fi
+
+          download_baseline_release() {
+            local tag="$1"
+            local asset="$2"
+            local destination="$3"
+
+            rm -f "$destination/$asset"
+            if [[ "$BASELINE_REPOSITORY" == "$GITHUB_REPOSITORY" ]]; then
+              if ! gh release download "$tag" --repo "$BASELINE_REPOSITORY" --pattern "$asset" --dir "$destination"; then
+                return 1
+              fi
+            else
+              if ! curl --fail --silent --show-error --location \
+                "https://github.com/$BASELINE_REPOSITORY/releases/download/$tag/$asset" \
+                --output "$destination/$asset"; then
+                return 1
+              fi
+            fi
+            [[ -s "$destination/$asset" ]]
+          }
+
+          if ! download_baseline_release android-v1.0.5 Tenvik-Android-v1.0.5.apk "$BASELINE_DIR"; then
+            echo "Could not download published Android baseline android-v1.0.5 from $BASELINE_REPOSITORY." >&2
+            exit 1
+          fi
+          if ! download_baseline_release android-v1.0.7 Tenvik-Android-v1.0.7.apk "$BASELINE_DIR"; then
+            echo "Could not download published Android baseline android-v1.0.7 from $BASELINE_REPOSITORY." >&2
+            exit 1
+          fi
 
           BASELINE_105="$BASELINE_DIR/Tenvik-Android-v1.0.5.apk"
           BASELINE_107="$BASELINE_DIR/Tenvik-Android-v1.0.7.apk"
