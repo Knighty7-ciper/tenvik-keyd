@@ -138,7 +138,7 @@ export async function resolveRouter(
   const username = target.routerUsername ?? process.env.ROUTEROS_USER ?? null;
   const password = target.routerPassword ?? process.env.ROUTEROS_PASSWORD ?? null;
 
-  if (!username || !password) {
+  if (!username || password === null) {
     return {
       ok: false,
       error:

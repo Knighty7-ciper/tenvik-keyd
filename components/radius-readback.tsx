@@ -123,10 +123,10 @@ export function RadiusReadBack({
           disabled={busy}
           onClick={read}
         >
-          {busy ? "Reading…" : "Read back from FreeRADIUS"}
+          {busy ? "Checking…" : "Check the router copy"}
         </Button>
         <p className="text-[12px] text-zinc-500">
-          Reads the account and compares it against the plan. Writes nothing.
+          Compares the network copy with the package. Writes nothing.
         </p>
       </div>
 
@@ -150,7 +150,7 @@ export function RadiusReadBack({
             </svg>
             <div className="min-w-0">
               <p className="text-[13.5px] font-medium text-zinc-100">
-                The account could not be read back
+                The network copy could not be read
               </p>
               <p className="mt-1 text-[12.5px] text-zinc-400">{state.message}</p>
             </div>
@@ -161,7 +161,7 @@ export function RadiusReadBack({
             onClick={reProvision}
             className="shrink-0 rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-[13px] font-medium text-zinc-200 transition-colors hover:border-zinc-700 disabled:opacity-50"
           >
-            {busy ? "Re-provisioning…" : "Re-provision"}
+            {busy ? "Sending…" : "Send it again"}
           </button>
         </div>
       ) : null}
@@ -180,17 +180,17 @@ export function RadiusReadBack({
 
           <dl className="space-y-1.5 text-xs">
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-zinc-500">RADIUS username</dt>
+              <dt className="text-zinc-500">Username</dt>
               <dd className="font-mono text-zinc-300">
                 {state.readBack.username}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-zinc-500">Password row</dt>
+              <dt className="text-zinc-500">Password</dt>
               <dd className="font-mono text-zinc-300">
                 {state.readBack.hasPassword
-                  ? "present — they can authenticate"
-                  : "MISSING — they cannot authenticate"}
+                  ? "present — the customer can connect"
+                  : "MISSING — the customer cannot connect"}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
@@ -212,9 +212,9 @@ export function RadiusReadBack({
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-[0.07em] text-zinc-500">
-                  <th className="pb-1 font-semibold">Attribute</th>
-                  <th className="pb-1 font-semibold">Expected</th>
-                  <th className="pb-1 font-semibold">FreeRADIUS has</th>
+                  <th className="pb-1 font-semibold">Setting</th>
+                  <th className="pb-1 font-semibold">Should be</th>
+                  <th className="pb-1 font-semibold">Network has</th>
                 </tr>
               </thead>
               <tbody>

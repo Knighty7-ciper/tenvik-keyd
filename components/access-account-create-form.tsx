@@ -35,6 +35,7 @@ export interface AccessAccountCreateFormProps {
 export function AccessAccountCreateForm({
   subscribers,
   routers,
+  fixedAccessType = "pppoe",
 }: AccessAccountCreateFormProps) {
   const router = useRouter();
   const [subscriptionId, setSubscriptionId] = useState("");
@@ -66,7 +67,7 @@ export function AccessAccountCreateForm({
       form.set("subscriptionId", subscriptionId);
       form.set("username", username);
       form.set("password", password);
-      form.set("accessType", "pppoe");
+      form.set("accessType", fixedAccessType);
       form.set("routerId", routerId);
 
       const response = await fetch("/api/access-accounts", {
@@ -171,7 +172,7 @@ export function AccessAccountCreateForm({
           </button>
         </div>
 
-        <input type="hidden" name="accessType" value="pppoe" />
+        <input type="hidden" name="accessType" value={fixedAccessType} />
 
         <Select
           label="Put it on a router as well"

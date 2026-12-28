@@ -1,5 +1,13 @@
 "use client";
 
+/**
+ * Workspace switcher for the top bar.
+ *
+ * Shows the current workspace, lets a person with more than one workspace
+ * switch, and keeps links to workspace settings and plan billing. Styled
+ * with the operator theme tokens so it reads in both light and dark mode.
+ */
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
@@ -14,13 +22,35 @@ interface Workspace {
 
 function Chevron({ open }: { open: boolean }) {
   return (
-    <svg aria-hidden viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      className={`h-4 w-4 shrink-0 text-platform-faint transition-transform ${open ? "rotate-180" : ""}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="m5 7.5 5 5 5-5" />
     </svg>
   );
 }
 
-export function WorkspaceSwitcher({ currentName, variant = "sidebar" }: { currentName: string; variant?: "sidebar" | "navbar" }) {
+export function WorkspaceSwitcher({
+  currentName,
+  variant = "navbar",
+  showSites = true,
+  showIntegrations = true,
+  showInvoices = true,
+}: {
+  currentName: string;
+  variant?: "sidebar" | "navbar";
+  /** Only offer links this role can open. */
+  showSites?: boolean;
+  showIntegrations?: boolean;
+  showInvoices?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [switching, setSwitching] = useState<string | null>(null);
@@ -32,8 +62,8 @@ export function WorkspaceSwitcher({ currentName, variant = "sidebar" }: { curren
   const current = workspaces.find((workspace) => workspace.current) ?? workspaces[0];
   const currentSlug = current?.slug;
   const canInvite = current?.role === "admin";
-  const settingsHref = currentSlug ? "/workspaces/" + currentSlug : "/workspaces";
-  const membersHref = currentSlug ? "/workspaces/" + currentSlug + "/members" : "/workspaces";
+  const settingsHref = currentSlug ? `/workspaces/${currentSlug}` : "/workspaces";
+  const membersHref = currentSlug ? `/workspaces/${currentSlug}/members` : "/workspaces";
 
   useEffect(() => {
     let cancelled = false;
@@ -44,11 +74,13 @@ export function WorkspaceSwitcher({ currentName, variant = "sidebar" }: { curren
         const data = (await response.json()) as { organisations?: Workspace[] };
         if (!cancelled) setWorkspaces(data.organisations ?? []);
       } catch {
-        // The current workspace name remains available if the list cannot load.
+        // Keep the current workspace name if the list cannot load.
       }
     }
     void load();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -76,15 +108,16 @@ export function WorkspaceSwitcher({ currentName, variant = "sidebar" }: { curren
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ tenantId }),
       });
-      if (!response.ok) { setSwitching(null); return; }
+      if (!response.ok) {
+        setSwitching(null);
+        return;
+      }
       window.location.reload();
     } catch {
       setSwitching(null);
     }
   }
 
-  // A new workspace starts on the same 14-day premium trial as a new
-  // account, then switches straight into it instead of opening a chooser.
   async function createWorkspace(event: React.FormEvent) {
     event.preventDefault();
     if (createName.trim().length < 2) return;
@@ -132,70 +165,130 @@ export function WorkspaceSwitcher({ currentName, variant = "sidebar" }: { curren
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className={variant === "navbar" ? "flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-zinc-100 transition hover:bg-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60" : "flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-left text-zinc-100 transition hover:border-zinc-700 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"}
+        className={
+          variant === "navbar"
+            ? "flex min-h-9 w-full items-center gap-1.5 rounded-xl px-2.5 text-left transition hover:bg-platform-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-platform-focus/70"
+            : "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-platform-line bg-platform-elevated px-3 py-2 text-left transition hover:border-platform-rule focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-platform-focus/70"
+        }
       >
-        <span className={variant === "navbar" ? "flex min-w-0 items-center gap-2" : "min-w-0"}>
-          <span className={variant === "navbar" ? "shrink-0 text-[10px] font-semibold uppercase tracking-[.12em] text-zinc-500" : "block text-[9px] font-semibold uppercase leading-3 tracking-[.14em] text-zinc-500"}>Workspace</span>
-          <span className={variant === "navbar" ? "truncate text-[13px] font-semibold leading-4 tracking-[-.01em] text-zinc-100" : "mt-0.5 block truncate text-[13px] font-semibold leading-4 tracking-[-.01em] text-zinc-100"}>{currentName}</span>
+        <span className="min-w-0 truncate text-[13.5px] font-semibold text-platform-ink">
+          {currentName}
         </span>
         <Chevron open={open} />
       </button>
 
       {open ? (
-        <div role="dialog" aria-label="Workspace menu" className="absolute left-0 top-full z-50 mt-2 max-h-[min(70vh,520px)] w-[304px] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-xl border border-zinc-200 bg-white p-2.5 text-zinc-900 shadow-[0_16px_40px_rgba(0,0,0,.16)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:shadow-[0_16px_40px_rgba(0,0,0,.38)]">
+        <div
+          role="dialog"
+          aria-label="Workspace menu"
+          className="absolute left-0 top-full z-50 mt-2 max-h-[min(70vh,520px)] w-[304px] max-w-[calc(100vw-72px)] overflow-y-auto overscroll-contain rounded-2xl border border-platform-line bg-platform-panel p-2.5 text-platform-ink shadow-console"
+        >
           <div className="px-1.5 pb-2">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold leading-4 text-[#1A1A1A] dark:text-zinc-100">{currentName}</p>
-                <p className="mt-0.5 text-[10px] leading-3 text-black dark:text-zinc-400">Workspace</p>
+                <p className="truncate text-[13.5px] font-semibold">{currentName}</p>
+                <p className="mt-0.5 text-[11.5px] text-platform-faint">Workspace</p>
               </div>
-              {workspaces.length > 1 ? <span className="shrink-0 text-[10px] font-medium text-black dark:text-zinc-400">{workspaces.length} workspaces</span> : null}
+              {workspaces.length > 1 ? (
+                <span className="shrink-0 text-[11.5px] font-medium text-platform-faint">
+                  {workspaces.length} workspaces
+                </span>
+              ) : null}
             </div>
             {workspaces.length > 1 ? (
-              <div className="mt-2 space-y-0 border-t border-zinc-200 pt-1.5 dark:border-zinc-800">
-                <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-[.1em] text-black dark:text-zinc-400">Switch workspace</p>
+              <div className="mt-2 space-y-0.5 border-t border-platform-line pt-2">
+                <p className="px-1 pb-1 text-[11.5px] font-semibold text-platform-faint">
+                  Switch workspace
+                </p>
                 {workspaces.map((workspace) => (
-                  <button key={workspace.tenantId} type="button" disabled={switching !== null}
-                    onClick={() => workspace.current ? setOpen(false) : void switchTo(workspace.tenantId)}
-                    className={"flex min-h-8 w-full items-center justify-between gap-2 rounded-md px-2 text-left text-[11px] transition hover:bg-[#F0FAF7] dark:hover:bg-emerald-950/40 disabled:opacity-50 " + (workspace.current ? "bg-[#E7F5F1] font-semibold text-[#007F65] hover:text-[#007F65] dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:text-emerald-300" : "text-black hover:text-black dark:text-zinc-300 dark:hover:text-zinc-100")}>
+                  <button
+                    key={workspace.tenantId}
+                    type="button"
+                    disabled={switching !== null}
+                    onClick={() =>
+                      workspace.current ? setOpen(false) : void switchTo(workspace.tenantId)
+                    }
+                    className={`flex min-h-9 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-[12.5px] transition disabled:opacity-50 ${
+                      workspace.current
+                        ? "bg-platform-accent/10 font-semibold text-platform-accent"
+                        : "font-medium text-platform-muted hover:bg-platform-elevated hover:text-platform-ink"
+                    }`}
+                  >
                     <span className="min-w-0 truncate">{workspace.name}</span>
-                    <span className="shrink-0 text-[10px] text-black dark:text-zinc-400">{switching === workspace.tenantId ? "Switching…" : workspace.current ? "Current" : ""}</span>
+                    <span className="shrink-0 text-[11px] text-platform-faint">
+                      {switching === workspace.tenantId
+                        ? "Switching…"
+                        : workspace.current
+                          ? "Current"
+                          : ""}
+                    </span>
                   </button>
                 ))}
               </div>
             ) : null}
           </div>
 
-          <Link href={currentSlug ? `/workspaces/${currentSlug}/subscription` : "/pricing"} onClick={() => setOpen(false)}
-            className="flex min-h-9 w-full items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/[0.08] px-2.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/15">
+          <Link
+            href={currentSlug ? `/workspaces/${currentSlug}/subscription` : "/pricing"}
+            onClick={() => setOpen(false)}
+            className="flex min-h-9 w-full items-center justify-center rounded-xl border border-platform-accent/35 bg-platform-accent/[0.07] px-2.5 text-[12.5px] font-semibold text-platform-accent transition hover:bg-platform-accent/15"
+          >
             Plan &amp; billing
           </Link>
 
-          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-            <Link href={settingsHref} onClick={() => setOpen(false)}
-              className="flex min-h-9 items-center justify-center rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] px-2 text-[11px] font-medium text-[#1A1A1A] transition hover:bg-zinc-100 hover:text-black dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 dark:hover:text-zinc-100">Settings</Link>
-            <Link href={membersHref} onClick={() => setOpen(false)}
-              className="flex min-h-9 items-center justify-center rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] px-2 text-[11px] font-medium text-[#1A1A1A] transition hover:bg-zinc-100 hover:text-black dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 dark:hover:text-zinc-100">{canInvite ? "Invite users" : "Members"}</Link>
-          </div>
-
-          <div className="my-2 h-px bg-zinc-200 dark:bg-zinc-800" />
-          <p className="px-2 pb-1 text-[9px] font-semibold uppercase tracking-[.12em] text-black dark:text-zinc-400">Manage</p>
-          <div className="space-y-0.5">
-            <Link href="/dashboard/sites" onClick={() => setOpen(false)} className="flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[11px] font-medium text-black transition hover:bg-zinc-100 hover:text-black dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
-              <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4 text-[#00A884]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 17V6.5L10 3l7 3.5V17H3Z"/><path d="M7 17v-5h6v5M6.5 8h.01M10 8h.01M13.5 8h.01"/></svg>
-              Sites
+          <div className="mt-2 grid grid-cols-2 gap-1.5">
+            <Link
+              href={settingsHref}
+              onClick={() => setOpen(false)}
+              className="flex min-h-9 items-center justify-center rounded-xl border border-platform-line bg-platform-elevated px-2 text-[12.5px] font-medium text-platform-ink transition hover:border-platform-accent/50"
+            >
+              Settings
             </Link>
-            <Link href="/dashboard/integrations" onClick={() => setOpen(false)} className="flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[11px] font-medium text-black transition hover:bg-zinc-100 hover:text-black dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
-              <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4 text-[#00A884]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7.5 12.5 5.8 14.2a2.4 2.4 0 0 1-3.4-3.4l3-3a2.4 2.4 0 0 1 3.4 0M12.5 7.5l1.7-1.7a2.4 2.4 0 0 1 3.4 3.4l-3 3a2.4 2.4 0 0 1-3.4 0M7 13l6-6"/></svg>
-              Integrations
-            </Link>
-            <Link href="/dashboard/billing" onClick={() => setOpen(false)} className="flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[11px] font-medium text-black transition hover:bg-zinc-100 hover:text-black dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
-              <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4 text-[#00A884]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M2.5 8h15M6 12h3"/></svg>
-              Billing
+            <Link
+              href={membersHref}
+              onClick={() => setOpen(false)}
+              className="flex min-h-9 items-center justify-center rounded-xl border border-platform-line bg-platform-elevated px-2 text-[12.5px] font-medium text-platform-ink transition hover:border-platform-accent/50"
+            >
+              {canInvite ? "Invite staff" : "Members"}
             </Link>
           </div>
 
-          <div className="mt-2 border-t border-zinc-200 pt-2 dark:border-zinc-800">
+          {showSites || showIntegrations || showInvoices ? (
+            <div className="mt-2 border-t border-platform-line pt-1.5">
+              <p className="px-2 pb-1 pt-1 text-[11.5px] font-semibold text-platform-faint">Go to</p>
+              <div className="space-y-0.5">
+                {showSites ? (
+                  <Link
+                    href="/dashboard/sites"
+                    onClick={() => setOpen(false)}
+                    className="flex min-h-9 items-center rounded-lg px-2.5 text-[12.5px] font-medium text-platform-muted transition hover:bg-platform-elevated hover:text-platform-ink"
+                  >
+                    Sites
+                  </Link>
+                ) : null}
+                {showIntegrations ? (
+                  <Link
+                    href="/dashboard/integrations"
+                    onClick={() => setOpen(false)}
+                    className="flex min-h-9 items-center rounded-lg px-2.5 text-[12.5px] font-medium text-platform-muted transition hover:bg-platform-elevated hover:text-platform-ink"
+                  >
+                    Integrations
+                  </Link>
+                ) : null}
+                {showInvoices ? (
+                  <Link
+                    href="/dashboard/billing"
+                    onClick={() => setOpen(false)}
+                    className="flex min-h-9 items-center rounded-lg px-2.5 text-[12.5px] font-medium text-platform-muted transition hover:bg-platform-elevated hover:text-platform-ink"
+                  >
+                    Invoices
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="mt-2 border-t border-platform-line pt-2">
             {createOpen ? (
               <form onSubmit={createWorkspace} className="space-y-1.5">
                 <input
@@ -204,40 +297,40 @@ export function WorkspaceSwitcher({ currentName, variant = "sidebar" }: { curren
                   placeholder="Workspace name"
                   aria-label="New workspace name"
                   autoFocus
-                  className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-[11px] text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  className="w-full rounded-lg border border-platform-line bg-platform-elevated px-2.5 py-1.5 text-[12.5px] text-platform-ink placeholder:text-platform-faint focus:border-platform-accent focus:outline-none"
                 />
                 <div className="flex gap-1.5">
                   <button
                     type="submit"
                     disabled={creating || createName.trim().length < 2}
-                    className="flex min-h-8 flex-1 items-center justify-center rounded-md bg-emerald-600 px-2 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                    className="flex min-h-9 flex-1 items-center justify-center rounded-lg bg-platform-accent px-2 text-[12.5px] font-semibold text-platform-accent-contrast transition hover:bg-platform-accent-strong disabled:opacity-50"
                   >
                     {creating ? "Creating…" : "Create & open"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setCreateOpen(false)}
-                    className="min-h-8 rounded-md border border-zinc-300 px-2 text-[11px] text-zinc-500 dark:border-zinc-700"
+                    className="min-h-9 rounded-lg border border-platform-line px-2.5 text-[12.5px] text-platform-muted"
                   >
                     Cancel
                   </button>
                 </div>
                 {createError ? (
-                  <p className="px-0.5 text-[10px] text-rose-500">{createError}</p>
+                  <p className="px-0.5 text-[11px] text-platform-danger">{createError}</p>
                 ) : null}
               </form>
             ) : (
               <button
                 type="button"
                 onClick={() => setCreateOpen(true)}
-                className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] px-2.5 text-[11px] font-semibold text-[#1A1A1A] transition hover:border-[#00A884]/50 hover:bg-[#EAF7F3] hover:text-black dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-zinc-100"
+                className="flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-platform-line bg-platform-elevated px-2.5 text-[12.5px] font-semibold text-platform-ink transition hover:border-platform-accent/50"
               >
-                <span aria-hidden className="text-base font-normal leading-none">+</span> Create Workspace
+                <span aria-hidden className="text-base font-normal leading-none">+</span>
+                New workspace
               </button>
             )}
           </div>
         </div>
-
       ) : null}
     </div>
   );

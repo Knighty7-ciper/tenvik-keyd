@@ -126,8 +126,13 @@ export async function listWorkOrders(
   const rows = await withTenant(tenantId, (tx) =>
     tx.technicianJob.findMany({
       where: {
+        tenantId,
         ...(filter?.status && filter.status !== "all"
-          ? { status: filter.status }
+          ? filter.status === "open"
+            ? { status: { in: ["scheduled", "dispatched", "in_progress"] } }
+            : filter.status === "on_the_road"
+              ? { status: { in: ["dispatched", "in_progress"] } }
+              : { status: filter.status }
           : {}),
         ...(filter?.customerId ? { customerId: filter.customerId } : {}),
         ...(filter?.mine ? { assignedToId: session.staffUserId } : {}),
@@ -222,7 +227,10 @@ export async function listWorkOrderTargets(
 > {
   const subs = await withTenant(session.tenantId, (tx) =>
     tx.subscription.findMany({
-      where: { tenantId: session.tenantId },
+      where: {
+        tenantId: session.tenantId,
+        status: { not: "cancelled" },
+      },
       orderBy: { createdAt: "desc" },
       take: 200,
       select: {
@@ -275,11 +283,15 @@ export async function nextWorkOrderReference(
  */
 export async function workOrderCounts(
   session: StaffSession,
+  filter?: { mine?: boolean },
 ): Promise<Record<string, number>> {
   return withTenant(session.tenantId, async (tx) => {
     const grouped = await tx.technicianJob.groupBy({
       by: ["status"],
-      where: { tenantId: session.tenantId },
+      where: {
+        tenantId: session.tenantId,
+        ...(filter?.mine ? { assignedToId: session.staffUserId } : {}),
+      },
       _count: { _all: true },
     });
 

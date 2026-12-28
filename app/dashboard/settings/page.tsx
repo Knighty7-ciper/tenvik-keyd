@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { withTenant } from "@/lib/db";
-import { STAFF_ROLES } from "@/lib/routes";
 import { isLegacyPlaintext } from "@/lib/credentials";
-import { Card, Table, Badge, PageHeader, EmptyState } from "@/components/ui";
+import { listMembers } from "@/lib/identity";
+import { Card, PageHeader } from "@/components/ui";
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
 import {
@@ -46,12 +47,7 @@ export default async function SettingsPage() {
     withTenant(session.tenantId, (tx) =>
       tx.tenant.findUnique({ where: { id: session.tenantId } }),
     ),
-    withTenant(session.tenantId, (tx) =>
-      tx.staffUser.findMany({
-        where: { tenantId: session.tenantId },
-        orderBy: { fullName: "asc" },
-      }),
-    ),
+    listMembers(session.tenantId),
     withTenant(session.tenantId, (tx) => tx.nasDevice.count()),
     withTenant(session.tenantId, (tx) => tx.plan.count()),
   ] as const);
@@ -249,39 +245,27 @@ export default async function SettingsPage() {
           </p>
         </Card>
 
-        <Card title="Staff" description="Operator employees and their roles">
-          {staff.length === 0 ? (
-            <EmptyState message="No staff accounts." />
-          ) : (
-            <Table headers={["Name", "Email", "Role", "Status", "Last login"]}>
-              {staff.map((s: { id: string; fullName: string; email: string; role: string; status: string; lastLoginAt: Date | null }) => (
-                <tr key={s.id}>
-                  <td className="px-3 py-2 text-zinc-200">{s.fullName}</td>
-                  <td className="px-3 py-2 font-mono text-zinc-400">{s.email}</td>
-                  <td className="px-3 py-2">
-                    <Badge value={s.role} />
-                  </td>
-                  <td className="px-3 py-2">
-                    <Badge value={s.status === "active" ? "active" : "inactive"}>
-                      {s.status === "active" ? "Active" : "Inactive"}
-                    </Badge>
-                  </td>
-                  <td className="px-3 py-2 font-mono text-zinc-500">
-                    {s.lastLoginAt
-                      ? s.lastLoginAt.toISOString().slice(0, 16).replace("T", " ")
-                      : "never"}
-                  </td>
-                </tr>
-              ))}
-            </Table>
-          )}
-          <p className="mt-3 text-xs text-zinc-500">
-            Roles available: {STAFF_ROLES.join(", ")}. A technician can
-            re-provision a router but cannot alter what a customer is charged;
-            an accountant can correct a ledger entry but cannot touch router
-            credentials.
-          </p>
-        </Card>
+        <div id="staff" className="scroll-mt-24">
+          <Card
+            title="Staff"
+            description="People with access to this organisation, their roles and invitations"
+            action={
+              <Link
+                href="/dashboard/system-users"
+                className="inline-flex items-center rounded-lg border border-platform-line bg-platform-panel px-2.5 py-1.5 text-[12.5px] font-medium text-platform-ink transition-colors hover:border-platform-accent/50 hover:bg-platform-accent/[0.04]"
+              >
+                Manage staff
+              </Link>
+            }
+          >
+            <p className="text-[13px] leading-relaxed text-platform-muted">
+              {staff.length} {staff.length === 1 ? "account is" : "accounts are"}{" "}
+              recorded for this organisation. Invite colleagues, change their
+              roles and remove access on the Staff page. The last administrator
+              cannot be demoted or removed.
+            </p>
+          </Card>
+        </div>
     </>
   );
 }

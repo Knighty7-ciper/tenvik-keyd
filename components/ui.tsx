@@ -1,32 +1,30 @@
 /**
- * UI kit.
+ * Compatibility UI kit over Platform V2.
  *
- * Deliberately small and internal rather than a large third-party component
- * library. One source of styling means the dashboard cannot drift into two
- * visual systems, and every control is one file away from being adjusted.
- *
- * THE CONSOLE IS A SHEET, NOT A GRID OF TILES
- *
- * Everything here is drawn with a hairline and a rule rather than with a
- * shadow and a floating card. A console is read like a statement: the eye
- * scans down a column of figures, and the lines are what make a column of
- * figures scannable. Shadows are for things that float above the page;
- * panels do not float, they sit on it.
- *
- * THE PANEL TITLE IS A LABEL, NOT A STATEMENT
- *
- * The headings used to be Archivo, condensed — the display face of the
- * marketing site, on a screen of figures. A condensed face at 15px reads
- * as an equipment label, and a label competes with the numbers it is
- * supposed to introduce. They are Figtree at 16/600 now: a section title,
- * at the weight a section title carries.
- *
- * The display face still has a job, and it is on the marketing site.
+ * The remaining screens still import Card, Table, Button and the other
+ * helpers from this file. Each helper now delegates to the Platform V2
+ * primitives or uses the same `platform-*` tokens, so a page that has not
+ * been rewritten line by line still renders with the same light surfaces,
+ * rounded panels, blue actions and plain status pills as the new screens.
  */
 
-import Link from "next/link";
 import { Children, cloneElement, isValidElement, useId } from "react";
 import { smoothPath } from "@/components/charts";
+import {
+  EmptyState as PlatformEmptyState,
+  PageHeader as PlatformPageHeader,
+  Panel,
+  StatusPill,
+} from "@/components/platform/ui";
+import {
+  platformFocusRing,
+  platformText,
+  shellTokens,
+  type StatusTone,
+} from "@/lib/platform/tokens";
+
+const FIELD =
+  "w-full rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13.5px] text-platform-ink placeholder:text-platform-faint outline-none transition focus:border-platform-accent focus:ring-2 focus:ring-platform-accent/15";
 
 export function Card({
   title,
@@ -42,77 +40,23 @@ export function Card({
   action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
-  /**
-   * A hairline along the top edge. `plain` for ordinary panels, `accent` for
-   * the one card on a screen that is the point of the screen, `attention` for
-   * the ones that cost money.
-   */
   tone?: "plain" | "accent" | "attention";
   bodyClassName?: string;
 }) {
   return (
-    /*
-     * A SECTION, NOT A BOX.
-     *
-     * This used to be a rounded rectangle with a border and a white fill,
-     * and a page of them read as a pile of Bootstrap cards: every thing on
-     * the screen was the same shape, so the screen said nothing about
-     * what mattered.
-     *
-     * So the panel lost its border, its fill and its corners, and what
-     * is left is a RULE above it. The page is now a sheet of sections
-     * divided by hairlines, which is what a console of figures should
-     * look like — and the rule is the thing that tells the reader where
-     * one thing ends and the next begins.
-     *
-     * The accent rule is still there for the one panel on a screen that
-     * IS the screen, and the attention rule for the ones that cost
-     * money.
-     */
-    <section className={`relative flex min-w-0 flex-col ${className}`}>
-      {tone !== "plain" && (
-        <span
-          aria-hidden
-          className={`absolute inset-x-0 top-0 h-px ${
-            tone === "attention" ? "bg-copper/70" : "bg-emerald-400/60"
-          }`}
-        />
-      )}
-      {(title || action) && (
-        <header className="flex items-start justify-between gap-4 border-t border-zinc-800 pb-2 pt-3">
-          <div className="min-w-0">
-            {title && (
-              <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em] text-zinc-100">
-                {title}
-              </h2>
-            )}
-            {description && (
-              <p className="mt-1 text-[13px] leading-snug text-zinc-500">
-                {description}
-              </p>
-            )}
-          </div>
-          {action}
-        </header>
-      )}
-      <div
-        className={`flex min-w-0 flex-1 flex-col ${bodyClassName}`}
-      >
-        {children}
-      </div>
-    </section>
+    <Panel
+      title={title}
+      description={description}
+      actions={action}
+      tone={tone}
+      className={className}
+      bodyClassName={bodyClassName}
+    >
+      {children}
+    </Panel>
   );
 }
 
-/**
- * A heading inside a page body.
- *
- * The console had one heading size for the same job at 14, 15, 16, 18, 19,
- * 20 and 24px, chosen per page. This is the one size: 16px, semibold, the
- * same as a panel title, because a section heading and a panel title are
- * the same rank of information. The page title above them is the display
- * face in PageHeader; the numbers below them are mono.
- */
 export function SectionHeading({
   children,
   className = "",
@@ -121,28 +65,10 @@ export function SectionHeading({
   className?: string;
 }) {
   return (
-    <h2
-      className={`text-[16px] font-semibold leading-tight tracking-[-0.01em] text-zinc-50 ${className}`}
-    >
-      {children}
-    </h2>
+    <h2 className={`${platformText.sectionTitle} ${className}`}>{children}</h2>
   );
 }
 
-/**
- * A row of figures, on one band.
- *
- * The four numbers at the top of the dashboard used to be four separate
- * cards with four separate borders, which reads as four unrelated
- * widgets. They are not unrelated — they are the same statement, so they
- * are set on one band with the rules between them drawn as hairlines, the
- * way a ledger sheet separates its columns.
- *
- * The rules are made with a one-pixel gap over a background the colour of
- * a rule, rather than with borders on every cell. That way the band is
- * seamless at every width, with no doubled lines at the edges and no
- * orphan border on the last cell of a row.
- */
 export function StatStrip({
   stats,
   className = "",
@@ -157,37 +83,34 @@ export function StatStrip({
 }) {
   return (
     <div
-      className={`grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4 ${className}`}
+      className={`grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 ${className}`}
     >
       {stats.map((stat) => {
         const toneClass = {
-          neutral: "text-zinc-100",
-          good: "text-emerald-400",
-          bad: "text-rose-500",
-          warn: "text-amber-500",
+          neutral: "text-platform-ink",
+          good: "text-platform-ok",
+          bad: "text-platform-danger",
+          warn: "text-platform-warn",
         }[stat.tone ?? "neutral"];
 
         return (
-          <div key={stat.label} className="min-w-0 border-t border-zinc-800 pt-3">
-            {/* THE LABEL IS QUIET AND THE FIGURE IS THE HERO.
-                The label is a word, so it is set in the sans at a size a
-                person can read at arm's length. The figure below it is the
-                thing the screen is about, and it is set at 30/500 so the
-                eye lands on it first.
-
-                The old console had these the other way round: the number
-                in a small uppercase face and the label below it in a
-                LARGER one, so the figure was smaller than the word
-                describing it. */}
-            <div className="truncate text-ui-sm text-zinc-500">{stat.label}</div>
+          <div
+            key={stat.label}
+            className="min-w-0 rounded-2xl border border-platform-line bg-platform-panel px-4 py-3.5 shadow-console"
+          >
+            <div className="truncate text-[12.5px] font-medium text-platform-muted">
+              {stat.label}
+            </div>
             <div
-              className={`metric-number mt-1.5 flex items-baseline gap-1.5 text-metric-md font-medium sm:text-metric-lg ${toneClass}`}
+              className={`metric-number mt-2 flex items-baseline gap-1.5 text-[22px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-[26px] ${toneClass}`}
             >
               {splitCurrency(stat.value)}
             </div>
-            {stat.hint && (
-              <div className="mt-2 truncate text-ui-xs text-zinc-500">{stat.hint}</div>
-            )}
+            {stat.hint ? (
+              <div className="mt-2 truncate text-[12px] text-platform-faint">
+                {stat.hint}
+              </div>
+            ) : null}
           </div>
         );
       })}
@@ -195,28 +118,14 @@ export function StatStrip({
   );
 }
 
-/**
- * A money figure, split into its currency and its number.
- *
- * "KES 17,849" set entirely in a monospaced face has a full monospace
- * space in the middle of it, and at a headline size that space is wider
- * than the gap between two words of running text. It reads as a hole in
- * the figure.
- *
- * So the currency is set smaller and quieter, as the unit it is, and the
- * number stands on its own. "KES 17K" becomes KES, small and grey, and
- * 17K, large — which is also how the figure is read out loud.
- */
-export function splitCurrency(
-  value: string | number,
-): React.ReactNode {
+export function splitCurrency(value: string | number): React.ReactNode {
   if (typeof value !== "string") return value;
   const match = value.match(/^([A-Z]{2,3})\s+(.*)$/);
   if (!match) return value;
   const [, currency, figure] = match;
   return (
     <>
-      <span className="text-[12px] font-medium uppercase tracking-[0.08em] text-zinc-500">
+      <span className="text-[12px] font-medium uppercase tracking-[0.08em] text-platform-faint">
         {currency}
       </span>
       <span>{figure}</span>
@@ -235,11 +144,6 @@ export function Stat({
   value: string | number;
   hint?: string;
   tone?: "neutral" | "good" | "bad" | "warn";
-  /**
-   * A change against the previous period. The arrow says which way the
-   * number moved; `goodWhen` says whether that is good news, because a
-   * fall in arrears is good news and a fall in revenue is not.
-   */
   delta?: {
     value: string;
     direction: "up" | "down" | "flat";
@@ -247,31 +151,34 @@ export function Stat({
   };
 }) {
   const toneClass = {
-    neutral: "text-zinc-100",
-    good: "text-emerald-400",
-    bad: "text-rose-500",
-    warn: "text-amber-500",
+    neutral: "text-platform-ink",
+    good: "text-platform-ok",
+    bad: "text-platform-danger",
+    warn: "text-platform-warn",
   }[tone];
 
   return (
-    <div className="min-w-0 border-t border-zinc-800 pt-3">
-      <div className="truncate text-ui-sm text-zinc-500">{label}</div>
-      <div className="mt-1.5 flex items-baseline gap-2">
-        <span className={`metric-number text-metric-md font-medium sm:text-metric-lg ${toneClass}`}>{value}</span>
-        {delta && <DeltaPill {...delta} />}
+    <div className="min-w-0 rounded-2xl border border-platform-line bg-platform-panel px-4 py-3 shadow-console">
+      <div className="truncate text-[12.5px] font-medium text-platform-muted">
+        {label}
       </div>
-      {hint && <div className="mt-1.5 truncate text-ui-xs text-zinc-500">{hint}</div>}
+      <div className="mt-1.5 flex items-baseline gap-2">
+        <span
+          className={`metric-number text-[22px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-[26px] ${toneClass}`}
+        >
+          {value}
+        </span>
+        {delta ? <DeltaPill {...delta} /> : null}
+      </div>
+      {hint ? (
+        <div className="mt-1.5 truncate text-[12px] text-platform-faint">
+          {hint}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-/**
- * A change, drawn small.
- *
- * The arrow points in the direction the number moved. The colour points in
- * the direction that is good, which is not always the same way: more arrears
- * is an arrow up and a red pill.
- */
 export function DeltaPill({
   value,
   direction,
@@ -286,12 +193,12 @@ export function DeltaPill({
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium ${
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-medium ${
         isGood === null
-          ? "bg-zinc-500/10 text-zinc-400"
+          ? "border-platform-line bg-platform-elevated text-platform-muted"
           : isGood
-            ? "bg-emerald-500/10 text-emerald-400"
-            : "bg-rose-500/10 text-rose-500"
+            ? "border-platform-ok/35 bg-platform-ok/10 text-platform-ok"
+            : "border-platform-danger/35 bg-platform-danger/10 text-platform-danger"
       }`}
     >
       <span aria-hidden>{arrow}</span>
@@ -300,12 +207,6 @@ export function DeltaPill({
   );
 }
 
-/**
- * The headline figure on a screen.
- *
- * Bigger than a Stat, because it is the one number the screen is about, and
- * given room for a trend line so the number is not read on its own.
- */
 export function Kpi({
   label,
   value,
@@ -326,47 +227,39 @@ export function Kpi({
   trend?: number[];
 }) {
   const toneClass = {
-    neutral: "text-zinc-100",
-    good: "text-emerald-400",
-    bad: "text-rose-500",
-    warn: "text-amber-500",
+    neutral: "text-platform-ink",
+    good: "text-platform-ok",
+    bad: "text-platform-danger",
+    warn: "text-platform-warn",
   }[tone];
 
   return (
-    <div className="relative min-w-0 border-t border-zinc-800 pt-3">
-      <div className="truncate text-ui-sm text-zinc-500">{label}</div>
+    <div className="relative min-w-0 rounded-2xl border border-platform-line bg-platform-panel px-4 py-3.5 shadow-console">
+      <div className="truncate text-[12.5px] font-medium text-platform-muted">
+        {label}
+      </div>
       <div className="mt-1.5 flex items-end justify-between gap-3">
         <div className="flex min-w-0 items-baseline gap-2">
           <span
-            className={`metric-number font-medium leading-none ${
-              // The headline scales to the number rather than the number
-              // being shortened to fit the tile. A money figure that
-              // wraps across two lines in a four-up row is worse than one
-              // that is a size smaller, and rounding it to "KES 17K"
-              // would hide the difference between two numbers the
-              // operator is comparing.
+            className={`metric-number font-semibold leading-none tracking-[-0.02em] tabular-nums ${
               typeof value === "string" && value.length > 11
-                ? "text-metric-md sm:text-[1.375rem]"
-                : "text-metric-md sm:text-metric-lg"
+                ? "text-[22px] sm:text-[1.375rem]"
+                : "text-[22px] sm:text-[26px]"
             } ${toneClass}`}
           >
             {value}
           </span>
-          {delta && <DeltaPill {...delta} />}
+          {delta ? <DeltaPill {...delta} /> : null}
         </div>
-        {trend && trend.length > 1 && <Sparkline points={trend} />}
+        {trend && trend.length > 1 ? <Sparkline points={trend} /> : null}
       </div>
-      {hint && <div className="mt-2 text-ui-xs text-zinc-500">{hint}</div>}
+      {hint ? (
+        <div className="mt-2 text-[12px] text-platform-faint">{hint}</div>
+      ) : null}
     </div>
   );
 }
 
-/**
- * A trend line, small enough to sit beside a number.
- *
- * Drawn from the values themselves, so it is honest by construction: there
- * is no second series to disagree with the headline figure.
- */
 export function Sparkline({
   points,
   className = "",
@@ -377,14 +270,13 @@ export function Sparkline({
   tone?: "emerald" | "amber" | "rose" | "zinc";
 }) {
   const stroke = {
-    emerald: "#0E5A46",
-    amber: "#C4703F",
-    rose: "#B0413E",
-    zinc: "#7A8797",
+    emerald: "#1B5FE0",
+    amber: "#9A520C",
+    rose: "#B93A34",
+    zinc: "#5C6F88",
   }[tone];
 
   const gradientId = useId().replace(/:/g, "");
-
   if (points.length < 2) return null;
 
   const width = 88;
@@ -430,68 +322,63 @@ export function Sparkline({
   );
 }
 
-const BADGE_TONES: Record<string, string> = {
-  active: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  success: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  paid: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  resolved: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  applied: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  working: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  unused: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20",
-  pending: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-  reminder: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-  escalate: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-  drifted: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20",
-  grace: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-  open: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-  in_progress: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-  trial: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  suspended: "bg-rose-500/10 text-rose-500 border-rose-500/20",
-  failed: "bg-rose-500/10 text-rose-500 border-rose-500/20",
-  expired: "bg-rose-500/10 text-rose-500 border-rose-500/20",
-  terminated: "bg-rose-500/10 text-rose-500 border-rose-500/20",
-  overdue: "bg-rose-500/10 text-rose-500 border-rose-500/20",
-  cancelled: "bg-zinc-500/10 text-zinc-500 border-zinc-500/20",
-  reversed: "bg-rose-500/10 text-rose-500 border-rose-500/20",
-  write_off: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20",
-  waived: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20",
-  suspend: "bg-rose-500/10 text-rose-500 border-rose-500/20",
-  unknown: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20",
-  admin: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  manager: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20",
-  technician: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  accountant: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-  viewer: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20",
+const GOOD_BADGE = new Set([
+  "active",
+  "success",
+  "paid",
+  "resolved",
+  "applied",
+  "working",
+  "trial",
+  "online",
+  "pppoe",
+  "admin",
+  "technician",
+]);
+const WARN_BADGE = new Set([
+  "pending",
+  "reminder",
+  "escalate",
+  "grace",
+  "open",
+  "in_progress",
+  "hotspot",
+  "degraded",
+  "accountant",
+]);
+const BAD_BADGE = new Set([
+  "suspended",
+  "failed",
+  "expired",
+  "terminated",
+  "overdue",
+  "reversed",
+  "suspend",
+  "offline",
+]);
 
-  // The router states. Offline is deliberately loud: an unreachable
-  // router is still a registered router, and the operator needs to see
-  // that it is not answering rather than have it vanish from the list.
-  online: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+function badgeTone(value: string): StatusTone {
+  if (GOOD_BADGE.has(value)) return "ok";
+  if (WARN_BADGE.has(value)) return "warn";
+  if (BAD_BADGE.has(value)) return "danger";
+  if (value === "info") return "info";
+  return "neutral";
+}
 
-  // The two ways a customer connects. They are different products with
-  // different money behind them, so they are told apart at a glance.
-  pppoe: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  hotspot: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-  offline: "bg-rose-500/10 text-rose-500 border-rose-500/20",
-  degraded: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-};
-
-export function Badge({ value, children }: { value: string; children?: React.ReactNode }) {
-  const tone = BADGE_TONES[value] ?? "bg-zinc-500/10 text-zinc-400 border-zinc-500/20";
+export function Badge({
+  value,
+  children,
+}: {
+  value: string;
+  children?: React.ReactNode;
+}) {
   return (
-    <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${tone}`}
-    >
+    <StatusPill tone={badgeTone(value)}>
       {children ?? value.replace(/_/g, " ")}
-    </span>
+    </StatusPill>
   );
 }
 
-/**
- * The breakpoint below which a column is hidden.
- *
- * "md" means: hidden on a phone, shown from the medium breakpoint up.
- */
 export type HideBelow = "sm" | "md" | "lg" | "xl";
 
 const HIDE_BELOW: Record<HideBelow, string> = {
@@ -508,15 +395,6 @@ export function Table({
   empty,
 }: {
   headers: string[];
-  /**
-   * Optional per-column rules.
-   *
-   * `align: "right"` and `numeric: true` are what make a column of
-   * amounts scannable DOWN rather than across, and putting the rule in
-   * the kit means no page can forget it.
-   *
-   * `hideBelow` takes a column away on a narrow screen.
-   */
   columns?: Array<{
     align?: "left" | "right";
     numeric?: boolean;
@@ -531,22 +409,7 @@ export function Table({
     return below ? HIDE_BELOW[below] : "";
   };
 
-  /**
-   * THE HEADER AND THE BODY HAVE TO AGREE.
-   *
-   * A column that is hidden on a phone used to be hidden by a class on
-   * the CELL only. The table still printed its heading, so the reader
-   * got a row of headings that did not line up with the row underneath —
-   * "Phone" and "Site" printed over a body that had neither.
-   *
-   * So the rule is applied here, once, to the heading AND to the cell.
-   * A page cannot get it half right, because the page no longer holds
-   * the rule.
-   *
-   * A row whose cell count does not match the header count is left
-   * alone: that is a table with a conditional column, and guessing which
-   * cell is which would hide the wrong one.
-   */
+  const rowCount = Children.count(children);
   const rows = Children.map(children, (row) => {
     if (!isValidElement(row)) return row;
 
@@ -579,14 +442,14 @@ export function Table({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="w-full border-collapse text-left text-[13px]">
         <thead>
-          <tr className="border-b border-zinc-800 text-left">
+          <tr className="border-b border-platform-line">
             {headers.map((h, i) => (
               <th
                 key={h}
                 scope="col"
-                className={`px-3 py-2 text-[12px] font-medium text-zinc-500 ${
+                className={`px-3 py-2.5 ${platformText.tableHeader} ${
                   alignOf(i) === "right" ? "text-right" : "text-left"
                 } ${hideOf(i)}`}
               >
@@ -595,24 +458,22 @@ export function Table({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-800/70">{rows}</tbody>
+        {rowCount === 0 && empty ? (
+          <tbody>
+            <tr>
+              <td colSpan={headers.length}>
+                <EmptyState message={empty} />
+              </td>
+            </tr>
+          </tbody>
+        ) : (
+          <tbody className="divide-y divide-platform-line/70">{rows}</tbody>
+        )}
       </table>
-      {empty ? <EmptyState message={empty} /> : null}
     </div>
   );
 }
 
-/**
- * Nothing here yet.
- *
- * An empty panel used to be a line of grey text in the middle of a large
- * void, which looked like the page had failed to load rather than like a
- * deliberate answer. The short rule above the message is the mark: it says
- * "nothing on this line", the way a ruled sheet says it.
- *
- * The message is also given a measure, so a long sentence wraps into two
- * readable lines instead of one very long one across the panel.
- */
 export function EmptyState({
   message,
   action,
@@ -620,15 +481,7 @@ export function EmptyState({
   message: string;
   action?: React.ReactNode;
 }) {
-  return (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 px-2 py-6 text-center">
-      <span aria-hidden className="h-px w-10 bg-zinc-700" />
-      <p className="max-w-[46ch] text-[13px] leading-relaxed text-zinc-500">
-        {message}
-      </p>
-      {action}
-    </div>
-  );
+  return <PlatformEmptyState message={message} action={action} />;
 }
 
 export function Button({
@@ -640,27 +493,16 @@ export function Button({
   variant?: "primary" | "secondary" | "danger" | "ghost";
 }) {
   const variants = {
-    // FLAT, NOT A GRADIENT.
-    //
-    // The gradient was the marketing site's one loud moment. In the
-    // console green is the accent on the action a screen is asking for,
-    // and a gradient on every primary button turns the product into a
-    // toy.
-    primary: "bg-emerald-500 text-white hover:bg-emerald-600",
-    // A secondary button is a white surface with a hairline. It used to
-    // be a grey fill, which on a white card read as a disabled control.
-    secondary:
-      "bg-zinc-900 text-zinc-200 border border-zinc-800 hover:border-zinc-700 hover:bg-zinc-800/40",
-    // Danger is an OUTLINE, not a red fill. The destructive action is
-    // rare and it must not shout until the reader has decided to press
-    // it.
+    primary: shellTokens.buttonPrimary,
+    secondary: shellTokens.buttonSecondary,
     danger:
-      "bg-transparent text-rose-600 border border-rose-500/40 hover:bg-rose-500/10 hover:border-rose-500/70",
-    ghost: "text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800/50",
+      "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-platform-danger/35 bg-platform-panel px-3.5 text-[13px] font-medium text-platform-danger transition-colors hover:border-platform-danger/60 hover:bg-platform-danger/10",
+    ghost:
+      "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium text-platform-muted transition-colors hover:bg-platform-elevated hover:text-platform-ink",
   };
   return (
     <button
-      className={`inline-flex items-center justify-center gap-1.5 rounded-panel px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
+      className={`disabled:cursor-not-allowed disabled:opacity-50 ${platformFocusRing} ${variants[variant]} ${className}`}
       {...props}
     >
       {children}
@@ -685,23 +527,19 @@ export function Input({
   name: string;
   type?: string;
   defaultValue?: string | number;
-  /**
-   * A controlled input. The form on the settings pages is a plain form and
-   * leaves the value to the browser; a screen that fills a field in from
-   * what it just read off a router needs to hold the value itself.
-   */
   value?: string;
   onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
   placeholder?: string;
   required?: boolean;
   hint?: string;
-  /** The id of a <datalist> offering suggestions for this field. */
   list?: string;
   className?: string;
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[13px] text-zinc-500">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">
+        {label}
+      </span>
       <input
         name={name}
         type={type}
@@ -711,9 +549,13 @@ export function Input({
         placeholder={placeholder}
         required={required}
         list={list}
-        className={`w-full rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus-ring-console focus:border-emerald-500/60 ${className}`}
+        className={`${FIELD} ${className}`}
       />
-      {hint && <span className="mt-1.5 block text-[12px] text-zinc-500">{hint}</span>}
+      {hint ? (
+        <span className="mt-1.5 block text-[12px] text-platform-muted">
+          {hint}
+        </span>
+      ) : null}
     </label>
   );
 }
@@ -733,7 +575,6 @@ export function Select({
   name: string;
   options: Array<{ value: string; label: string }>;
   defaultValue?: string;
-  /** A controlled select, for a screen that changes the list it offers. */
   value?: string;
   onChange?: (event: React.ChangeEvent<HTMLSelectElement>) => void;
   required?: boolean;
@@ -742,14 +583,16 @@ export function Select({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[13px] text-zinc-500">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">
+        {label}
+      </span>
       <select
         name={name}
         defaultValue={value === undefined ? defaultValue : undefined}
         value={value}
         onChange={onChange}
         required={required}
-        className={`w-full rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus-ring-console focus:border-emerald-500/60 ${className}`}
+        className={`${FIELD} ${className}`}
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -757,19 +600,15 @@ export function Select({
           </option>
         ))}
       </select>
-      {hint && <span className="mt-1.5 block text-[12px] text-zinc-500">{hint}</span>}
+      {hint ? (
+        <span className="mt-1.5 block text-[12px] text-platform-muted">
+          {hint}
+        </span>
+      ) : null}
     </label>
   );
 }
 
-/**
- * A multi-line field.
- *
- * The SMS and email templates are multi-line — they carry a line break on
- * purpose, because the message the customer reads has a greeting in it.
- * A single-line input cannot hold that, and a customer service template
- * squeezed onto one line reads like a machine wrote it.
- */
 export function Textarea({
   label,
   name,
@@ -793,7 +632,9 @@ export function Textarea({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[13px] text-zinc-500">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">
+        {label}
+      </span>
       <textarea
         name={name}
         rows={rows}
@@ -801,9 +642,13 @@ export function Textarea({
         value={value}
         onChange={onChange}
         placeholder={placeholder}
-        className={`w-full resize-y rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus-ring-console focus:border-emerald-500/60 ${className}`}
+        className={`${FIELD} resize-y leading-relaxed ${className}`}
       />
-      {hint && <span className="mt-1.5 block text-[12px] text-zinc-500">{hint}</span>}
+      {hint ? (
+        <span className="mt-1.5 block text-[12px] text-platform-muted">
+          {hint}
+        </span>
+      ) : null}
     </label>
   );
 }
@@ -820,47 +665,12 @@ export function PageHeader({
   eyebrow?: React.ReactNode;
 }) {
   return (
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
-      <div className="min-w-0">
-        {eyebrow && (
-          <div className="mb-1 text-[10px] font-semibold uppercase tracking-[.2em] text-emerald-400">
-            {eyebrow}
-          </div>
-        )}
-        <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
-          {title}
-        </h1>
-        {description && (
-          <p className="mt-1 max-w-2xl text-[13px] leading-5 text-zinc-500">
-            {description}
-          </p>
-        )}
-      </div>
-      {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
-    </header>
-  );
-}
-
-export function NavLink({
-  href,
-  active,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={`relative block rounded-r-md border-l-2 px-2 py-0.5 font-sans text-[13.5px] leading-5 tracking-[-0.005em] transition-colors ${
-        active
-          ? "border-emerald-400 bg-emerald-400/[0.07] font-medium text-emerald-300"
-          : "border-transparent text-zinc-400 hover:bg-zinc-900/70 hover:text-zinc-100"
-      }`}
-    >
-      {children}
-    </Link>
+    <PlatformPageHeader
+      className="mb-5"
+      title={title}
+      description={description}
+      actions={action}
+      eyebrow={eyebrow}
+    />
   );
 }

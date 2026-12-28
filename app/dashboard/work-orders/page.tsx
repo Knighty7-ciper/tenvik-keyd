@@ -6,26 +6,95 @@ import {
   listWorkOrderTargets,
   listWorkOrders,
   workOrderCounts,
-  WORK_ORDER_STATUSES,
 } from "@/lib/work-orders";
-import { Card, Table, Badge, PageHeader, EmptyState, StatStrip } from "@/components/ui";
-import { WorkOrderActions } from "@/components/work-order-actions";
-import { PanelProblem } from "@/components/panel-status";
+import { formatDateTime } from "@/lib/console/format";
 import { loadTogether } from "@/lib/safe-load";
+import {
+  DataTable,
+  EmptyState,
+  PageHeader,
+  Panel,
+  StatusPill,
+} from "@/components/platform/ui";
+import { WorkOrderActions } from "@/components/work-order-actions";
 import { WorkOrderCreate } from "@/components/work-order-create";
+import {
+  platformFocusRing,
+  shellTokens,
+  type StatusTone,
+} from "@/lib/platform/tokens";
 
 export const dynamic = "force-dynamic";
 
+const FIELD =
+  "rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13px] text-platform-ink outline-none transition focus:border-platform-accent focus:ring-2 focus:ring-platform-accent/15";
+
+const KIND_LABELS: Record<string, string> = {
+  install: "Installation",
+  repair: "Repair",
+  upgrade: "Upgrade",
+  return: "Equipment return",
+};
+
+function statusInfo(status: string): { label: string; tone: StatusTone } {
+  switch (status) {
+    case "scheduled":
+      return { label: "Scheduled", tone: "info" };
+    case "dispatched":
+      return { label: "On the way", tone: "info" };
+    case "in_progress":
+      return { label: "In progress", tone: "warn" };
+    case "completed":
+      return { label: "Completed", tone: "ok" };
+    case "cancelled":
+      return { label: "Cancelled", tone: "neutral" };
+    default:
+      return { label: status.replace(/_/g, " "), tone: "neutral" };
+  }
+}
+
+function priorityInfo(priority: string): { label: string; tone: StatusTone } {
+  switch (priority) {
+    case "urgent":
+      return { label: "Urgent", tone: "danger" };
+    case "high":
+      return { label: "High", tone: "warn" };
+    case "low":
+      return { label: "Low", tone: "neutral" };
+    default:
+      return { label: "Normal", tone: "neutral" };
+  }
+}
+
+function kindLabel(kind: string): string {
+  return KIND_LABELS[kind] ?? kind.replace(/_/g, " ");
+}
+
+const SUMMARY_CARDS: Array<{
+  key: string;
+  label: string;
+  hint: string;
+  tone: "ok" | "info" | "warn";
+}> = [
+  { key: "open", label: "Open jobs", hint: "Still to finish", tone: "info" },
+  { key: "scheduled", label: "Scheduled", hint: "Not sent yet", tone: "info" },
+  { key: "on_the_road", label: "On the road", hint: "Sent or working", tone: "warn" },
+  { key: "completed", label: "Completed", hint: "Finished visits", tone: "ok" },
+];
+
+const SUMMARY_DOT: Record<string, string> = {
+  ok: "bg-platform-ok",
+  info: "bg-platform-accent",
+  warn: "bg-platform-warn",
+};
+
+type WorkOrderRow = Awaited<ReturnType<typeof listWorkOrders>>[number];
+
 /**
- * The field work desk.
+ * Installations and repairs for technicians.
  *
- * A work order is a job for a technician against a subscriber, and the
- * screen answers three questions about it: what is outstanding, who is
- * going, and what happened to the ones that are done.
- *
- * The states are the ones the platform enforces, so the row shows the real
- * state and the buttons on it are the moves that are actually allowed from
- * there. A finished order has no buttons on it — it is finished.
+ * The screen answers what is booked, who is going, and what is finished.
+ * Each row offers only the moves the platform accepts from its real state.
  */
 export default async function WorkOrdersPage({
   searchParams,
@@ -34,27 +103,39 @@ export default async function WorkOrdersPage({
 }) {
   const { status, mine } = await searchParams;
   const session = await requireStaff("/dashboard/work-orders");
+  const allowedStatuses = [
+    "open",
+    "on_the_road",
+    "scheduled",
+    "dispatched",
+    "in_progress",
+    "completed",
+    "cancelled",
+  ];
+  const activeStatus =
+    status && allowedStatuses.includes(status) ? status : "all";
+  const mineOnly = mine === "1";
 
   const loaded = await loadTogether([
     listWorkOrders(session, {
-      status: status ?? "all",
-      mine: mine === "1",
+      status: activeStatus,
+      mine: mineOnly,
     }),
     listAssignableStaff(session),
     listWorkOrderTargets(session),
-    workOrderCounts(session),
+    workOrderCounts(session, { mine: mineOnly }),
   ] as const);
 
   const header = (
     <PageHeader
-      title="Field work orders"
-      description="Installations and repairs, assigned to a technician, tracked to the subscriber record."
-      action={
+      title="Installations"
+      description="Installations, repairs and visits for technicians."
+      actions={
         <Link
           href="/dashboard/tickets"
-          className="rounded-panel border border-zinc-800 px-3.5 py-2 text-sm font-medium text-zinc-200 hover:border-zinc-700"
+          className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
         >
-          Support tickets
+          Tickets
         </Link>
       }
     />
@@ -62,194 +143,384 @@ export default async function WorkOrdersPage({
 
   if (!loaded.ok) {
     return (
-      <>
+      <div className="space-y-5">
         {header}
-        <PanelProblem label="Field work orders" />
-      </>
+        <Panel title="Could not load installations">
+          <EmptyState
+            title="Live data is unavailable"
+            message="No visits are shown because the read failed. Reload the page to try again."
+            action={
+              <a
+                href="/dashboard/work-orders"
+                className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+              >
+                Reload
+              </a>
+            }
+          />
+        </Panel>
+      </div>
     );
   }
 
   const [orders, staff, targets, counts] = loaded.value;
-
   const openCount =
     (counts.scheduled ?? 0) + (counts.dispatched ?? 0) + (counts.in_progress ?? 0);
+  const cardCounts: Record<string, number> = {
+    open: openCount,
+    scheduled: counts.scheduled ?? 0,
+    on_the_road: (counts.dispatched ?? 0) + (counts.in_progress ?? 0),
+    completed: counts.completed ?? 0,
+  };
+  const hasFilters = activeStatus !== "all" || mineOnly;
 
   return (
-    <>
+    <div className="space-y-5">
       {header}
 
-      <StatStrip
-        className="mb-6"
-        stats={[
-          { label: "Open jobs", value: openCount, tone: openCount > 0 ? "warn" : "good" },
-          { label: "Scheduled", value: counts.scheduled ?? 0 },
-          { label: "On the road", value: (counts.dispatched ?? 0) + (counts.in_progress ?? 0) },
-          { label: "Completed", value: counts.completed ?? 0, tone: "good" },
-        ]}
-      />
+      <section
+        aria-label="Installation totals"
+        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+      >
+        {SUMMARY_CARDS.map((card) => {
+          const active = activeStatus === card.key;
+          const href = active
+            ? mineOnly
+              ? "/dashboard/work-orders?mine=1"
+              : "/dashboard/work-orders"
+            : `/dashboard/work-orders?status=${card.key}${mineOnly ? "&mine=1" : ""}`;
+          return (
+            <Link
+              key={card.key}
+              href={href}
+              scroll={false}
+              aria-current={active ? "true" : undefined}
+              className={`rounded-2xl border bg-platform-panel p-4 shadow-console transition-colors ${platformFocusRing} ${
+                active
+                  ? "border-platform-accent ring-1 ring-platform-accent/25"
+                  : "border-platform-line hover:border-platform-accent/45"
+              }`}
+            >
+              <span className="flex items-center gap-2 text-[12.5px] font-medium text-platform-muted">
+                <span aria-hidden className={`h-2 w-2 rounded-full ${SUMMARY_DOT[card.tone]}`} />
+                {card.label}
+              </span>
+              <span className="mt-2 block text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-platform-ink">
+                {cardCounts[card.key]?.toLocaleString("en-GB") ?? "0"}
+              </span>
+              <span className="mt-2 block text-[12px] text-platform-faint">{card.hint}</span>
+            </Link>
+          );
+        })}
+      </section>
 
-      <div id="raise-work-order" className="mb-4 scroll-mt-16">
-        <Card
-          title="Raise a work order"
-          description="Against a subscriber, so the visit can be checked afterwards"
+      <div id="raise-work-order" className="scroll-mt-20">
+        <Panel
+          title="Book a visit"
+          description="Pick the subscriber, the kind of visit and the technician."
         >
-          <WorkOrderCreate targets={targets} staff={staff} />
-        </Card>
+          <WorkOrderCreate
+            targets={targets.map((target) => ({
+              customerId: target.customerId,
+              customerName: target.customerName,
+              accountNumber: target.accountNumber,
+              subscriptionId: target.subscriptionId,
+              planName: target.planName,
+              siteName: target.siteName,
+            }))}
+            staff={staff}
+          />
+        </Panel>
       </div>
 
-      <Card
-        title="Work orders"
-        description={`${orders.length} shown`}
-        action={
-          <form method="get" className="flex flex-wrap items-center gap-3">
+      <Panel
+        title="Visits"
+        description={`${orders.length} shown${orders.length >= 200 ? " (first 200)" : ""}`}
+      >
+        <form method="get" className="mb-4 flex flex-wrap items-end gap-2.5">
+          <label>
+            <span className="sr-only">Status</span>
             <select
               name="status"
-              defaultValue={status ?? "all"}
-              className="rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+              defaultValue={activeStatus}
+              className={FIELD}
+              aria-label="Status"
             >
-              <option value="all">Every state</option>
-              {WORK_ORDER_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s.replace(/_/g, " ")}
-                </option>
-              ))}
+              <option value="all">All states</option>
+              <option value="open">Open jobs</option>
+              <option value="scheduled">Scheduled</option>
+              <option value="dispatched">On the way</option>
+              <option value="on_the_road">On the road</option>
+              <option value="in_progress">In progress</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
             </select>
+          </label>
 
-            <label className="flex items-center gap-1.5 text-[12.5px] text-zinc-500">
-              <input
-                type="checkbox"
-                name="mine"
-                value="1"
-                defaultChecked={mine === "1"}
-                className="rounded border-zinc-700 bg-zinc-950 text-emerald-500"
-              />
-              Only mine
-            </label>
+          <label className="flex h-9 items-center gap-2 text-[12.5px] text-platform-muted">
+            <input
+              type="checkbox"
+              name="mine"
+              value="1"
+              defaultChecked={mineOnly}
+              className="h-4 w-4 rounded border border-platform-rule accent-emerald-500"
+            />
+            Only my visits
+          </label>
 
-            <button className="rounded-panel border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-sm font-medium text-zinc-200 hover:border-zinc-700">
-              Filter
-            </button>
-          </form>
-        }
-      >
-        {orders.length === 0 ? (
-          <EmptyState message="No work orders on this list." />
-        ) : (
-          <Table
-            headers={[
-              "Ref",
-              "Kind",
-              "Subscriber",
-              "Site",
-              "Engineer",
-              "Priority",
-              "State",
-              "Scheduled",
-              "",
-            ]}
-            columns={[
-              {},
-              {},
-              {},
-              { hideBelow: "lg" },
-              { hideBelow: "xl" },
-              {},
-              {},
-              { hideBelow: "lg" },
-              {},
-            ]}
+          <button
+            type="submit"
+            className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
           >
-            {orders.map((order) => (
-              <tr key={order.id} className="transition-colors hover:bg-zinc-800/25">
-                <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[12.5px] text-zinc-300">
-                  {order.reference}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-zinc-400">
-                  {order.kind}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2.5">
-                  {order.customerId ? (
-                    <Link
-                      href={`/dashboard/customers?customer=${order.customerId}`}
-                      className="text-zinc-200 hover:text-emerald-400"
-                    >
-                      {order.customerName}
-                    </Link>
-                  ) : (
-                    <span className="text-zinc-500">—</span>
-                  )}
-                  {order.planName ? (
-                    <span className="ml-1.5 text-[12px] text-zinc-500">
-                      {order.planName}
-                    </span>
-                  ) : null}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-zinc-500">
-                  {order.siteName ?? "—"}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-zinc-500">
-                  {order.assignedToName ?? "—"}
-                </td>
-                <td className="px-3 py-2.5">
-                  <Badge
-                    value={
-                      order.priority === "urgent"
-                        ? "overdue"
-                        : order.priority === "high"
-                          ? "pending"
-                          : "unused"
-                    }
-                  >
-                    {order.priority}
-                  </Badge>
-                </td>
-                <td className="px-3 py-2.5">
-                  <Badge value={badgeFor(order.status)}>
-                    {order.status.replace(/_/g, " ")}
-                  </Badge>
-                </td>
-                <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[12px] text-zinc-500">
-                  {order.scheduledFor
-                    ? order.scheduledFor.toISOString().slice(0, 16).replace("T", " ")
-                    : "—"}
-                </td>
-                <td className="px-3 py-2.5">
-                  <WorkOrderActions
-                    workOrderId={order.id}
-                    moves={availableMoves(order.status)}
-                    staff={staff}
-                    currentAssignee={order.assignedToId}
-                  />
-                </td>
-              </tr>
-            ))}
-          </Table>
+            Filter
+          </button>
+
+          {hasFilters ? (
+            <Link
+              href="/dashboard/work-orders"
+              className={`inline-flex h-9 items-center px-2 text-[12.5px] font-medium text-platform-accent hover:underline ${platformFocusRing}`}
+            >
+              Clear filters
+            </Link>
+          ) : null}
+        </form>
+
+        {orders.length === 0 ? (
+          <EmptyState
+            title={hasFilters ? "No visits match" : "No visits booked yet"}
+            message={
+              hasFilters
+                ? "Change the filter or clear it to see more visits."
+                : "Book an installation above when a customer needs a visit."
+            }
+            action={
+              hasFilters ? (
+                <Link
+                  href="/dashboard/work-orders"
+                  className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+                >
+                  Clear filters
+                </Link>
+              ) : undefined
+            }
+          />
+        ) : (
+          <>
+            <ul className="divide-y divide-platform-line md:hidden">
+              {orders.map((order) => (
+                <WorkOrderCard
+                  key={order.id}
+                  order={order}
+                  staff={staff}
+                />
+              ))}
+            </ul>
+
+            <div className="hidden md:block">
+              <DataTable
+                dense
+                caption="Installations and visits"
+                rowKey={(row) => row.id}
+                rows={orders}
+                columns={[
+                  {
+                    key: "reference",
+                    header: "Ref",
+                    render: (row) => (
+                      <span className="whitespace-nowrap font-mono text-[12px] text-platform-muted">
+                        {row.reference}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "subscriber",
+                    header: "Subscriber and visit",
+                    render: (row) => (
+                      <div className="min-w-0">
+                        {row.subscriptionId ? (
+                          <Link
+                            href={`/dashboard/subscribers/${row.subscriptionId}`}
+                            className={`font-medium text-platform-ink hover:text-platform-accent ${platformFocusRing}`}
+                          >
+                            {row.customerName ?? "Unknown customer"}
+                          </Link>
+                        ) : row.customerId ? (
+                          <Link
+                            href={`/dashboard/customers?customer=${row.customerId}`}
+                            className={`font-medium text-platform-ink hover:text-platform-accent ${platformFocusRing}`}
+                          >
+                            {row.customerName ?? "Unknown customer"}
+                          </Link>
+                        ) : (
+                          <span className="text-platform-muted">No subscriber</span>
+                        )}
+                        <div className="mt-0.5 text-[11.5px] text-platform-faint">
+                          {kindLabel(row.kind)}
+                          {row.customerAccount ? ` · ${row.customerAccount}` : ""}
+                          {row.planName ? ` · ${row.planName}` : ""}
+                        </div>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "site",
+                    header: "Site",
+                    hideBelow: "lg",
+                    render: (row) => (
+                      <span className="text-platform-muted">{row.siteName ?? "Not set"}</span>
+                    ),
+                  },
+                  {
+                    key: "technician",
+                    header: "Technician",
+                    hideBelow: "xl",
+                    render: (row) => (
+                      <span className="text-platform-muted">
+                        {row.assignedToName ?? "Not assigned"}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "priority",
+                    header: "Priority",
+                    hideBelow: "xl",
+                    render: (row) => {
+                      const info = priorityInfo(row.priority);
+                      return <StatusPill tone={info.tone}>{info.label}</StatusPill>;
+                    },
+                  },
+                  {
+                    key: "status",
+                    header: "State",
+                    render: (row) => {
+                      const info = statusInfo(row.status);
+                      return <StatusPill tone={info.tone}>{info.label}</StatusPill>;
+                    },
+                  },
+                  {
+                    key: "scheduled",
+                    header: "Scheduled",
+                    hideBelow: "lg",
+                    render: (row) => (
+                      <span className="whitespace-nowrap text-[12px] text-platform-muted">
+                        {row.scheduledFor ? formatDateTime(row.scheduledFor) : "Not set"}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "actions",
+                    header: <span className="sr-only">Actions</span>,
+                    align: "right",
+                    render: (row) => (
+                      <WorkOrderActions
+                        workOrderId={row.id}
+                        moves={availableMoves(row.status)}
+                        canAssign={
+                          row.status !== "completed" && row.status !== "cancelled"
+                        }
+                        staff={staff}
+                        currentAssignee={row.assignedToId}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </div>
+          </>
         )}
-      </Card>
-    </>
+      </Panel>
+    </div>
   );
 }
 
-/**
- * The badge tone for a work order's state.
- *
- * An order that is on the road is the good case, and an order that is
- * finished is the finished case — so neither is drawn as a warning. Only
- * the cancelled order is quiet.
- */
-function badgeFor(status: string): string {
-  switch (status) {
-    case "scheduled":
-      return "pending";
-    case "dispatched":
-      return "working";
-    case "in_progress":
-      return "in_progress";
-    case "completed":
-      return "resolved";
-    case "cancelled":
-      return "cancelled";
-    default:
-      return "unused";
-  }
+function WorkOrderCard({
+  order,
+  staff,
+}: {
+  order: WorkOrderRow;
+  staff: Array<{ id: string; fullName: string; role: string }>;
+}) {
+  const status = statusInfo(order.status);
+  const priority = priorityInfo(order.priority);
+
+  return (
+    <li className="py-4 first:pt-0 last:pb-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[12px] text-platform-faint">
+              {order.reference}
+            </span>
+            <StatusPill tone={status.tone}>{status.label}</StatusPill>
+            <StatusPill tone={priority.tone}>{priority.label}</StatusPill>
+          </div>
+          <h3 className="mt-2 text-[14px] font-semibold text-platform-ink">
+            {kindLabel(order.kind)}
+          </h3>
+          <div className="mt-0.5 text-[12.5px] text-platform-muted">
+            {order.subscriptionId ? (
+              <Link
+                href={`/dashboard/subscribers/${order.subscriptionId}`}
+                className={`font-medium text-platform-accent hover:underline ${platformFocusRing}`}
+              >
+                {order.customerName ?? "Unknown customer"}
+              </Link>
+            ) : order.customerId ? (
+              <Link
+                href={`/dashboard/customers?customer=${order.customerId}`}
+                className={`font-medium text-platform-accent hover:underline ${platformFocusRing}`}
+              >
+                {order.customerName ?? "Unknown customer"}
+              </Link>
+            ) : (
+              <span className="text-platform-muted">No subscriber</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[12.5px]">
+        <div className="min-w-0">
+          <dt className="text-platform-faint">Site</dt>
+          <dd className="mt-0.5 truncate text-platform-ink">
+            {order.siteName ?? "Not set"}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-platform-faint">Technician</dt>
+          <dd className="mt-0.5 truncate text-platform-ink">
+            {order.assignedToName ?? "Not assigned"}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-platform-faint">Scheduled</dt>
+          <dd className="mt-0.5 text-platform-ink">
+            {order.scheduledFor ? formatDateTime(order.scheduledFor) : "Not set"}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-platform-faint">Package</dt>
+          <dd className="mt-0.5 truncate text-platform-ink">
+            {order.planName ?? "Not set"}
+          </dd>
+        </div>
+      </dl>
+
+      {order.notes ? (
+        <p className="mt-3 whitespace-pre-line text-[12.5px] leading-relaxed text-platform-muted">
+          {order.notes}
+        </p>
+      ) : null}
+
+      <div className="mt-3 border-t border-platform-line pt-3">
+        <WorkOrderActions
+          workOrderId={order.id}
+          moves={availableMoves(order.status)}
+          canAssign={order.status !== "completed" && order.status !== "cancelled"}
+          staff={staff}
+          currentAssignee={order.assignedToId}
+        />
+      </div>
+    </li>
+  );
 }

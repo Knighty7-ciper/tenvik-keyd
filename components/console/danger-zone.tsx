@@ -1,19 +1,16 @@
 "use client";
 
 /**
- * The danger zone.
+ * Remove a subscriber.
  *
- * "Remove account" used to sit in the same card as "Change the account
- * number", styled identically, three inches apart. One of them ends the
- * service; the other renames a reference. That is not a distinction the
- * eye should have to make.
- *
- * So it is last, alone, and outlined in red — and behind a confirmation
- * that names the account, so nobody removes the wrong one.
+ * Kept apart from everyday actions and behind a confirmation that names
+ * the account, so nobody removes the wrong customer. The internet login
+ * and service are cancelled; the customer, bills and payment history stay.
  */
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { platformFocusRing } from "@/lib/platform/tokens";
 
 export function DangerZone({
   subscriptionId,
@@ -56,20 +53,22 @@ export function DangerZone({
   }
 
   const button =
-    "inline-flex items-center justify-center gap-1.5 rounded-panel px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+    "inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
-    <section className="mt-8 rounded-panel border border-rose-500/30 bg-zinc-900 p-5">
-      <h2 className="text-[16px] font-semibold text-rose-500">Danger zone</h2>
-      <p className="mt-1 max-w-[62ch] text-[13px] text-zinc-500">
-        Credentials are removed and the service is cancelled. Invoices and
-        payment history are kept.
+    <section className="mt-5 rounded-2xl border border-platform-danger/35 bg-platform-panel p-5 shadow-console">
+      <h2 className="text-[15px] font-semibold text-platform-danger">
+        Remove this subscriber
+      </h2>
+      <p className="mt-1 max-w-[62ch] text-[13px] text-platform-muted">
+        Cancels the service and removes the internet login. Bills and payment
+        history stay.
       </p>
 
       {error ? (
         <p
           role="alert"
-          className="mt-3 rounded-panel border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-[12.5px] text-rose-500"
+          className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-[12.5px] text-platform-danger"
         >
           {error}
         </p>
@@ -77,21 +76,19 @@ export function DangerZone({
 
       <div className="mt-4">
         {confirm ? (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               disabled={busy}
               onClick={remove}
-              className={`${button} border border-rose-500/60 bg-transparent text-rose-500 hover:bg-rose-500/10`}
+              className={`${button} bg-platform-danger text-platform-accent-contrast hover:opacity-90 ${platformFocusRing}`}
             >
-              {busy
-                ? "Removing…"
-                : `Yes, remove ${accountNumber}`}
+              {busy ? "Removing…" : `Yes, remove ${accountNumber}`}
             </button>
             <button
               type="button"
               onClick={() => setConfirm(false)}
-              className={`${button} border border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700`}
+              className={`${button} border border-platform-line bg-platform-panel text-platform-ink hover:border-platform-rule ${platformFocusRing}`}
             >
               Keep it
             </button>
@@ -100,9 +97,9 @@ export function DangerZone({
           <button
             type="button"
             onClick={() => setConfirm(true)}
-            className={`${button} border border-rose-500/50 bg-transparent text-rose-500 hover:bg-rose-500/10`}
+            className={`${button} border border-platform-danger/45 text-platform-danger hover:bg-platform-danger/10 ${platformFocusRing}`}
           >
-            Remove the account
+            Remove subscriber
           </button>
         )}
       </div>

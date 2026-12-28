@@ -5,237 +5,134 @@
 /* Keep the Tailwind content scan active for the app and component trees. */
 
 /* ---------------------------------------------------------------------------
-   The console's two themes.
+   Operator palette: an internet-service look.
 
-   FOUR RAMPS, TWO SETS OF VALUES.
+   Cool white pages, deep navy ink and one clear blue for actions. Signal
+   green, amber and red are reserved for status. Light is the default for
+   office staff; the dark theme uses deep navy surfaces and the same accents.
 
-   The console used Tailwind's `zinc`, `emerald`, `amber` and `rose` and
-   they were all dark-theme values, which made the console a dark tool
-   whether the operator wanted it or not. The people using this are people,
-   in an office, in daylight, showing the screen to somebody else — so light
-   is the default and dark is the option.
+   The step numbers keep the same jobs in both themes:
 
-   The step numbers keep their meaning in both themes:
-
-     950  the page ground          600  faint text
-     900  a card or panel          500  muted text
-     800  a hairline                400  secondary text
-     700  a stronger rule           100  headings
-
-   In the light theme that ladder runs from paper to ink. In the dark theme
-   it runs from near-black to near-white. The markup does not know which one
-   it is in, and does not need to: `bg-zinc-900` is the card surface either
-   way.
-
-   THE CONTRAST NUMBERS ARE SET, NOT EYEBALLED.
-
-   Light theme, on the white card surface:
-
-     zinc-600  #6F796E   4.6:1   faint text, axis labels
-     zinc-500  #545F56   7.0:1   muted text
-     zinc-400  #3C463E  10.0:1   secondary text
-     emerald-400 #1F6F5C 5.4:1   the accent that carries words
-     amber-400  #9E5228  6.4:1   attention
-     rose-400   #B0413E  6.0:1   danger
-
-   Dark theme, on the #131820 panel:
-
-     zinc-600  #5D6875   3.3:1   faint only — never body text
-     zinc-500  #7A8797   4.9:1   muted text
-     zinc-400  #8A97A6   5.9:1   secondary text
-     emerald-400 #2E9E82 4.8:1   the accent that carries words
-     --------------------------------------------------------------------------- */
+     950 page ground    900 panel     800 hairline   700 rule
+     600 faint text     500 muted     400 secondary  100 headings
+   --------------------------------------------------------------------------- */
 
 :root {
   color-scheme: light;
 
-  /* Surfaces: paper to ink.
-   *
-   * The console's ground is a warm off-white and its cards are OPAQUE
-   * white. Before this the ground was a pale sage (#EEF2EC) and every
-   * card was white at 40% OPACITY, which resolved to a colour almost
-   * identical to the ground itself — so the console had no surface, only
-   * two shades of the same green. That was the real reason the cards
-   * never read as cards.
-   *
-   * The four steps that carry text were computed against the white card
-   * surface, not eyeballed:
-   *
-   *   zinc-600  #4E535C   7.7:1   faint — eyebrows, labels, axis labels
-   *   zinc-500  #3E434C   9.9:1   muted — secondary body text
-   *   zinc-400  #2D323A  12.9:1   secondary — body text
-   *   zinc-100  #0E1014  19.0:1   headings
-   *
-   * The light theme's text steps are deliberately dark. Mid-grey text on a
-   * white card looks faint in a bright office and tires the eyes across a
-   * working day, so even the quietest label clears AAA.
-   *
-   * The step numbers keep their meaning in both themes:
-   *
-   *     950  the page ground          600  faint text
-   *     900  a card or panel          500  muted text
-   *     800  a hairline                400  secondary text
-   *     700  a stronger rule           100  headings
-   */
-  --c-zinc-950: 247 247 245;
+  --c-zinc-950: 243 246 251;
   --c-zinc-900: 255 255 255;
-  --c-zinc-800: 230 230 225;
-  --c-zinc-700: 211 211 206;
-  --c-zinc-600: 78 83 92;
-  --c-zinc-500: 62 67 76;
-  --c-zinc-400: 45 50 58;
-  --c-zinc-300: 31 35 42;
-  --c-zinc-200: 22 25 31;
-  --c-zinc-100: 14 16 20;
-  --c-zinc-50: 8 9 12;
+  --c-zinc-800: 221 229 240;
+  --c-zinc-700: 198 210 227;
+  --c-zinc-600: 92 111 136;
+  --c-zinc-500: 62 81 107;
+  --c-zinc-400: 39 58 84;
+  --c-zinc-300: 26 43 66;
+  --c-zinc-200: 18 31 50;
+  --c-zinc-100: 12 27 51;
+  --c-zinc-50: 7 17 31;
 
-  /* The brand green.
-   *
-   * `emerald-400` is the accent that CARRIES WORDS: #1F6F5C, 5.4:1 on the
-   * white card — and it is the same green the marketing site uses
-   * (`viridian`), so the site and the console stay one product on one
-   * material.
-   *
-   * `emerald-500` is the accent that FILLS: #0E5A46, 8.17:1 against white
-   * text. Green is the accent in this product, not the wallpaper: it is
-   * used on the one action a screen is asking for, and nowhere else.
-   */
-  --c-emerald-50: 239 244 255;
-  --c-emerald-100: 225 235 255;
-  --c-emerald-200: 197 215 255;
-  --c-emerald-300: 133 168 255;
-  --c-emerald-400: 79 124 255;
-  --c-emerald-500: 47 91 239;
-  --c-emerald-600: 31 68 201;
-  --c-emerald-700: 23 53 163;
-  --c-emerald-800: 19 43 133;
-  --c-emerald-900: 15 34 105;
+  /* Internet blue. 400 carries text, 500 fills buttons with white text. */
+  --c-emerald-50: 235 242 255;
+  --c-emerald-100: 216 229 255;
+  --c-emerald-200: 186 210 255;
+  --c-emerald-300: 124 168 255;
+  --c-emerald-400: 27 95 224;
+  --c-emerald-500: 21 75 186;
+  --c-emerald-600: 18 62 156;
+  --c-emerald-700: 15 50 130;
+  --c-emerald-800: 12 40 107;
+  --c-emerald-900: 10 31 84;
 
-  /* The attention copper. */
-  --c-amber-50: 250 241 234;
-  --c-amber-100: 244 224 209;
-  --c-amber-200: 233 192 161;
-  --c-amber-300: 196 122 70;
-  --c-amber-400: 158 82 40;
-  --c-amber-500: 142 74 35;
-  --c-amber-600: 122 63 30;
-  --c-amber-700: 99 51 26;
-  --c-amber-800: 76 39 20;
-  --c-amber-900: 54 27 13;
+  --c-amber-50: 255 247 237;
+  --c-amber-100: 255 237 213;
+  --c-amber-200: 254 215 170;
+  --c-amber-300: 214 146 62;
+  --c-amber-400: 154 82 12;
+  --c-amber-500: 180 83 9;
+  --c-amber-600: 153 68 8;
+  --c-amber-700: 122 54 8;
+  --c-amber-800: 92 41 8;
+  --c-amber-900: 66 30 8;
 
-  /* The danger red. */
-  --c-rose-50: 251 238 237;
-  --c-rose-100: 246 217 216;
-  --c-rose-200: 238 180 178;
-  --c-rose-300: 212 103 98;
-  --c-rose-400: 176 65 62;
-  --c-rose-500: 153 53 47;
-  --c-rose-600: 130 44 39;
-  --c-rose-700: 104 35 31;
-  --c-rose-800: 78 27 26;
-  --c-rose-900: 51 19 18;
+  --c-rose-50: 254 242 242;
+  --c-rose-100: 254 226 226;
+  --c-rose-200: 254 202 202;
+  --c-rose-300: 226 126 120;
+  --c-rose-400: 185 58 52;
+  --c-rose-500: 192 53 47;
+  --c-rose-600: 160 42 37;
+  --c-rose-700: 130 33 30;
+  --c-rose-800: 100 26 24;
+  --c-rose-900: 70 19 18;
 
-  --shadow-console: 0 1px 2px rgba(22, 25, 28, .04), 0 14px 30px -20px rgba(22, 25, 28, .40);
+  --shadow-console: 0 1px 2px rgba(12, 27, 51, .05), 0 12px 28px -20px rgba(12, 27, 51, .30);
+  --c-ring: 27 95 224;
 
-  /* THE FOCUS RING.
-   *
-   * One accent, so the ring is the accent. It is a variable rather than a
-   * literal because the ring on paper and the ring on the dark console panel
-   * are different greens — the same reasoning as the `zinc` ramp.
-   *
-   * Viridian on light: 5.4:1 against the card surface, so the ring clears
-   * the 3:1 that WCAG 2.2 SC 2.4.11 asks of a focus indicator against its
-   * adjacent colours.
-   */
-  --c-ring: 31 111 92;
-
-  /* The chart palette. Five colours, chosen to read on paper and to keep
-     their meaning: the brand green is the first series everywhere, copper
-     is the second, and the third is the danger red so that a line which
-     means "this is going wrong" looks the same in every chart. */
-  --c-chart-1: rgb(14 90 70);
-  --c-chart-2: rgb(196 112 63);
-  --c-chart-3: rgb(176 65 62);
-  --c-chart-4: rgb(122 135 151);
-  --c-chart-5: rgb(47 111 158);
+  --c-chart-1: rgb(27 95 224);
+  --c-chart-2: rgb(14 124 90);
+  --c-chart-3: rgb(192 53 47);
+  --c-chart-4: rgb(92 111 136);
+  --c-chart-5: rgb(180 83 9);
 }
 
-/* The dark theme. The same ramps, the other direction: the page is the
-   darkest step and the headings are the lightest. */
 .dark {
   color-scheme: dark;
 
-  --c-zinc-950: 17 20 18;
-  --c-zinc-900: 26 30 28;
-  --c-zinc-800: 43 49 46;
-  --c-zinc-700: 60 68 64;
-  --c-zinc-600: 122 131 126;
-  --c-zinc-500: 154 163 158;
-  --c-zinc-400: 176 185 180;
-  --c-zinc-300: 205 213 209;
-  --c-zinc-200: 226 233 229;
-  --c-zinc-100: 236 239 237;
-  --c-zinc-50: 245 248 246;
+  --c-zinc-950: 7 17 31;
+  --c-zinc-900: 14 27 46;
+  --c-zinc-800: 29 51 80;
+  --c-zinc-700: 42 68 102;
+  --c-zinc-600: 130 152 181;
+  --c-zinc-500: 169 188 214;
+  --c-zinc-400: 196 211 231;
+  --c-zinc-300: 215 226 242;
+  --c-zinc-200: 228 237 250;
+  --c-zinc-100: 238 244 255;
+  --c-zinc-50: 246 250 255;
 
-  /* The dark theme.
-   *
-   * The two steps that carry a decision:
-   *
-   *   emerald-400  #2E9E82   5.06:1 on the dark card — the accent that
-   *                            CARRIES WORDS. The light theme's answer
-   *                            (#1F6F5C, 5.4:1 on white) is the same step.
-   *   emerald-500  #187658   5.56:1 against WHITE text — the accent that
-   *                            FILLS a button.
-   *
-   * They are different steps on purpose. The step that fills a button has
-   * to carry the button's own white label, and the step that carries a
-   * word has to carry it against the card. Using one step for both put
-   * white text on #25936D in the dark theme, which is 3.83:1 — under AA
-   * for the button label.
-   */
-  --c-emerald-50: 239 244 255;
-  --c-emerald-100: 225 235 255;
-  --c-emerald-200: 197 215 255;
-  --c-emerald-300: 133 168 255;
-  --c-emerald-400: 107 150 255;
-  --c-emerald-500: 79 124 255;
-  --c-emerald-600: 59 100 224;
-  --c-emerald-700: 47 82 184;
-  --c-emerald-800: 36 65 147;
-  --c-emerald-900: 26 49 112;
+  /* 400 carries text on navy; 500 fills buttons with white text. */
+  --c-emerald-50: 10 25 48;
+  --c-emerald-100: 15 35 66;
+  --c-emerald-200: 22 49 92;
+  --c-emerald-300: 99 155 255;
+  --c-emerald-400: 107 168 255;
+  --c-emerald-500: 37 92 196;
+  --c-emerald-600: 31 77 166;
+  --c-emerald-700: 25 63 138;
+  --c-emerald-800: 20 50 112;
+  --c-emerald-900: 15 37 86;
 
-  --c-amber-50: 250 241 234;
-  --c-amber-100: 244 224 209;
-  --c-amber-200: 233 192 161;
-  --c-amber-300: 221 163 124;
-  --c-amber-400: 217 139 90;
-  --c-amber-500: 196 112 63;
-  --c-amber-600: 168 91 49;
-  --c-amber-700: 134 71 42;
-  --c-amber-800: 101 53 33;
-  --c-amber-900: 69 36 25;
+  --c-amber-50: 40 27 12;
+  --c-amber-100: 60 39 15;
+  --c-amber-200: 86 55 18;
+  --c-amber-300: 232 166 90;
+  --c-amber-400: 240 174 91;
+  --c-amber-500: 214 139 58;
+  --c-amber-600: 180 110 42;
+  --c-amber-700: 145 86 30;
+  --c-amber-800: 110 64 22;
+  --c-amber-900: 76 43 15;
 
-  --c-rose-50: 251 238 237;
-  --c-rose-100: 246 217 216;
-  --c-rose-200: 238 180 178;
-  --c-rose-300: 230 142 139;
-  --c-rose-400: 224 104 101;
-  --c-rose-500: 201 80 80;
-  --c-rose-600: 176 65 62;
-  --c-rose-700: 142 50 48;
-  --c-rose-800: 110 39 37;
-  --c-rose-900: 78 27 26;
+  --c-rose-50: 44 16 18;
+  --c-rose-100: 68 22 25;
+  --c-rose-200: 98 30 33;
+  --c-rose-300: 240 130 122;
+  --c-rose-400: 255 129 120;
+  --c-rose-500: 224 96 88;
+  --c-rose-600: 190 76 70;
+  --c-rose-700: 154 58 54;
+  --c-rose-800: 116 43 40;
+  --c-rose-900: 80 29 27;
 
-  --shadow-console: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 32px -18px rgba(0, 0, 0, .9);
+  --shadow-console: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 16px 36px -22px rgba(0, 0, 0, .85);
+  --c-ring: 107 168 255;
 
-  /* The lifted green, which is the ring on a dark surface. */
-  --c-ring: 46 158 130;
-
-  --c-chart-1: rgb(79 195 161);
-  --c-chart-2: rgb(232 177 79);
-  --c-chart-3: rgb(242 135 125);
-  --c-chart-4: rgb(176 185 180);
-  --c-chart-5: rgb(94 169 219);
+  --c-chart-1: rgb(107 168 255);
+  --c-chart-2: rgb(63 213 160);
+  --c-chart-3: rgb(255 129 120);
+  --c-chart-4: rgb(169 188 214);
+  --c-chart-5: rgb(240 174 91);
 }
 
 html,
@@ -883,37 +780,37 @@ body {
  * the `<alpha-value>` placeholder.
  * -------------------------------------------------------------------------- */
 :root {
-  --platform-surface: 247 247 245;
+  --platform-surface: 243 246 251;
   --platform-panel: 255 255 255;
-  --platform-elevated: 255 255 255;
-  --platform-line: 226 227 222;
-  --platform-rule: 204 206 200;
-  --platform-ink: 15 18 22;
-  --platform-muted: 63 69 78;
-  --platform-faint: 84 91 100;
-  --platform-accent: 47 91 239;
-  --platform-accent-strong: 31 71 214;
+  --platform-elevated: 243 246 251;
+  --platform-line: 221 229 240;
+  --platform-rule: 198 210 227;
+  --platform-ink: 12 27 51;
+  --platform-muted: 62 81 107;
+  --platform-faint: 92 111 136;
+  --platform-accent: 27 95 224;
+  --platform-accent-strong: 21 75 186;
   --platform-accent-contrast: 255 255 255;
-  --platform-ok: 31 111 92;
-  --platform-warn: 158 82 40;
-  --platform-danger: 176 65 62;
-  --platform-focus: 47 91 239;
+  --platform-ok: 14 124 90;
+  --platform-warn: 154 82 12;
+  --platform-danger: 185 58 52;
+  --platform-focus: 27 95 224;
 }
 
 .dark {
-  --platform-surface: 17 20 18;
-  --platform-panel: 26 30 28;
-  --platform-elevated: 33 38 36;
-  --platform-line: 43 49 46;
-  --platform-rule: 66 74 70;
-  --platform-ink: 236 239 237;
-  --platform-muted: 176 185 180;
-  --platform-faint: 142 152 147;
-  --platform-accent: 107 150 255;
-  --platform-accent-strong: 79 124 255;
-  --platform-accent-contrast: 10 13 20;
-  --platform-ok: 79 195 161;
-  --platform-warn: 217 139 90;
-  --platform-danger: 224 104 101;
-  --platform-focus: 107 150 255;
+  --platform-surface: 7 17 31;
+  --platform-panel: 14 27 46;
+  --platform-elevated: 21 38 63;
+  --platform-line: 29 51 80;
+  --platform-rule: 42 68 102;
+  --platform-ink: 238 244 255;
+  --platform-muted: 169 188 214;
+  --platform-faint: 130 152 181;
+  --platform-accent: 107 168 255;
+  --platform-accent-strong: 74 139 245;
+  --platform-accent-contrast: 6 16 31;
+  --platform-ok: 63 213 160;
+  --platform-warn: 240 174 91;
+  --platform-danger: 255 129 120;
+  --platform-focus: 107 168 255;
 }

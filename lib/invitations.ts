@@ -414,7 +414,7 @@ export async function pendingInvitations(
 > {
   return withTenant(tenantId, (tx) =>
     tx.invitation.findMany({
-      where: { tenantId },
+      where: { tenantId, status: "pending" },
       select: {
         id: true,
         email: true,

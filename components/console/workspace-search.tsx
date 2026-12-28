@@ -122,7 +122,7 @@ export function WorkspaceSearch() {
   return (
     <div ref={rootRef} className="relative w-full max-w-[560px]">
       <form onSubmit={onSubmit} role="search" className="relative">
-        <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-3 top-1/2 h-[16px] w-[16px] -translate-y-1/2 text-zinc-500" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+        <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-3 top-1/2 h-[16px] w-[16px] -translate-y-1/2 text-platform-faint" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
           <circle cx="8.8" cy="8.8" r="5.7" />
           <path d="m13 13 4 4" />
         </svg>
@@ -139,20 +139,20 @@ export function WorkspaceSearch() {
           aria-controls="workspace-search-results"
           aria-activedescendant={open && selectedIndex >= 0 ? `workspace-search-option-${selectedIndex}` : undefined}
           aria-expanded={open && Boolean(query.trim())}
-          placeholder="Search anything in this workspace…"
-          className="h-8 w-full rounded-md border border-zinc-800/80 bg-zinc-900/55 pl-9 pr-14 text-[12px] text-zinc-100 outline-none transition placeholder:text-zinc-500 hover:border-zinc-700 focus:border-zinc-600 focus:bg-zinc-900 focus:ring-2 focus:ring-emerald-400/10"
+          placeholder="Search a name, phone, account or invoice…"
+          className="h-9 w-full rounded-xl border border-platform-line bg-platform-elevated pl-9 pr-3 text-[13px] text-platform-ink outline-none transition placeholder:text-platform-faint hover:border-platform-rule focus:border-platform-accent focus:bg-platform-panel focus:ring-2 focus:ring-platform-accent/15 sm:pr-14"
         />
-        <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-zinc-700/80 px-1.5 py-0.5 text-[9px] font-medium text-zinc-500">⌘ K</kbd>
+        <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-platform-line bg-platform-panel px-1.5 py-0.5 text-[10px] font-medium text-platform-faint sm:block">⌘ K</kbd>
       </form>
 
       {open && query.trim() ? (
-        <div id="workspace-search-results" role="listbox" aria-label="Workspace search results" className="absolute left-0 right-0 top-full z-[60] mt-2 max-h-[min(70vh,480px)] overflow-y-auto rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.55)]">
+        <div id="workspace-search-results" role="listbox" aria-label="Workspace search results" className="absolute left-0 right-0 top-full z-[60] mt-2 max-h-[min(70vh,480px)] overflow-y-auto rounded-2xl border border-platform-line bg-platform-panel p-1.5 shadow-console">
           {query.trim().length < 2 ? (
-            <p className="px-3 py-4 text-center text-[12px] text-zinc-500">Type at least 2 characters to search.</p>
+            <p className="px-3 py-4 text-center text-[12.5px] text-platform-faint">Type at least 2 characters to search.</p>
           ) : loading ? (
-            <p className="px-3 py-4 text-center text-[12px] text-zinc-500">Searching this workspace…</p>
+            <p className="px-3 py-4 text-center text-[12.5px] text-platform-faint">Searching this workspace…</p>
           ) : error ? (
-            <p role="alert" className="px-3 py-4 text-center text-[12px] text-rose-400">{error}</p>
+            <p role="alert" className="px-3 py-4 text-center text-[12.5px] text-platform-danger">{error}</p>
           ) : results.length ? (
             <div className="space-y-0.5">
               {results.map((result, index) => (
@@ -164,19 +164,19 @@ export function WorkspaceSearch() {
                   aria-selected={selectedIndex === index}
                   onMouseEnter={() => setSelectedIndex(index)}
                   onClick={() => { setOpen(false); setQuery(""); }}
-                  className={`flex items-center gap-3 rounded-md px-3 py-2 text-left transition hover:bg-zinc-900 focus:bg-zinc-900 focus:outline-none ${selectedIndex === index ? "bg-zinc-900" : ""}`}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-platform-elevated focus:bg-platform-elevated focus:outline-none ${selectedIndex === index ? "bg-platform-elevated" : ""}`}
                 >
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-zinc-900 text-[9px] font-semibold uppercase tracking-wide text-zinc-400">{result.kind.slice(0, 2)}</span>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-platform-accent/10 text-[10px] font-semibold uppercase tracking-wide text-platform-accent">{result.kind.slice(0, 2)}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px] font-medium text-zinc-100">{result.title}</span>
-                    <span className="block truncate text-[10px] text-zinc-500">{result.detail}</span>
+                    <span className="block truncate text-[13px] font-medium text-platform-ink">{result.title}</span>
+                    <span className="block truncate text-[11.5px] text-platform-faint">{result.detail}</span>
                   </span>
-                  <span className="shrink-0 text-[9px] uppercase tracking-wide text-zinc-600">{result.kind}</span>
+                  <span className="shrink-0 text-[10px] uppercase tracking-wide text-platform-faint">{result.kind}</span>
                 </Link>
               ))}
             </div>
           ) : searched ? (
-            <p className="px-3 py-4 text-center text-[12px] text-zinc-500">No matches found for “{query.trim()}”.</p>
+            <p className="px-3 py-4 text-center text-[12.5px] text-platform-faint">No matches found for “{query.trim()}”.</p>
           ) : null}
         </div>
       ) : null}

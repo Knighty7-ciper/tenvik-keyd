@@ -41,7 +41,8 @@ export default async function HotspotPortalPage() {
 
   const header = (
     <PageHeader
-      title="Hotspot portal"
+      title="Hotspots"
+      description="The Wi-Fi page customers see, and the packages they buy."
     />
   );
 
@@ -49,7 +50,7 @@ export default async function HotspotPortalPage() {
     return (
       <>
         {header}
-        <PanelProblem label="Hotspot portal" />
+        <PanelProblem label="Hotspots" />
       </>
     );
   }

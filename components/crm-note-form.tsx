@@ -2,20 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui";
+import { FormError } from "@/components/platform/ui";
+import { platformFocusRing, shellTokens } from "@/lib/platform/tokens";
 
 /**
- * The note form on the customer timeline.
- *
- * A note is a sentence somebody typed about a person, and it is the one
- * thing on this screen that only exists as text — everything else around it
- * was written by the platform. So it is a textarea with a real submit
- * button rather than a one-line input: a note about a customer is usually
- * longer than a sentence and usually has more than one fact in it.
- *
- * The form posts to the API and refreshes the server component, so the note
- * appears in the timeline in the order it was written, with the author and
- * the time, because it is a row in the same log as everything else.
+ * Add a note to a customer's history. The note is stored as an audit row,
+ * so it keeps its author and time and cannot be edited or deleted.
  */
 export function CrmNoteForm({ customerId }: { customerId: string }) {
   const router = useRouter();
@@ -28,7 +20,7 @@ export function CrmNoteForm({ customerId }: { customerId: string }) {
     event.preventDefault();
     const text = note.trim();
     if (!text) {
-      setError("A note cannot be empty.");
+      setError("Write something before saving the note.");
       return;
     }
 
@@ -50,7 +42,7 @@ export function CrmNoteForm({ customerId }: { customerId: string }) {
       }
 
       setNote("");
-      setMessage(data.detail ?? "The note was recorded.");
+      setMessage("Note saved.");
       router.refresh();
     } catch {
       setError("Could not reach the platform.");
@@ -60,9 +52,9 @@ export function CrmNoteForm({ customerId }: { customerId: string }) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-4">
+    <form onSubmit={submit}>
       <label className="block">
-        <span className="mb-1.5 block text-[13px] text-zinc-500">
+        <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">
           Add a note
         </span>
         <textarea
@@ -70,21 +62,26 @@ export function CrmNoteForm({ customerId }: { customerId: string }) {
           onChange={(event) => setNote(event.target.value)}
           rows={3}
           maxLength={4000}
-          placeholder="What did you agree, what did they report, what did you promise?"
-          className="w-full rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus-ring-console focus:border-emerald-500/60"
+          placeholder="What did the customer ask for, and what did you agree?"
+          className="w-full resize-y rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13.5px] leading-relaxed text-platform-ink placeholder:text-platform-faint outline-none transition focus:border-platform-accent focus:ring-2 focus:ring-platform-accent/15"
         />
       </label>
 
-      <div className="mt-2 flex items-center gap-3">
-        <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : "Record the note"}
-        </Button>
-
+      <div className="mt-2.5 flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          disabled={busy}
+          className={`${shellTokens.buttonPrimary} ${platformFocusRing}`}
+        >
+          {busy ? "Saving…" : "Save note"}
+        </button>
         {message ? (
-          <span className="text-[12px] text-emerald-400">{message}</span>
+          <span role="status" className="text-[12.5px] text-platform-ok">
+            {message}
+          </span>
         ) : null}
-        {error ? <span className="text-[12px] text-rose-500">{error}</span> : null}
       </div>
+      {error ? <FormError message={error} className="mt-2.5" /> : null}
     </form>
   );
 }

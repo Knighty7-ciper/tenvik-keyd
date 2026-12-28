@@ -1,30 +1,78 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
-import { listSubscribers, subscriberFacts } from "@/lib/data";
-import { loadAccessAccounts, describeProvision, formatBytes } from "@/lib/access-accounts";
+import { can } from "@/lib/routes";
+import {
+  listSubscribers,
+  subscriberFacts,
+  type SubscriberListFilters,
+} from "@/lib/data";
+import { loadAccessAccounts, describeProvision } from "@/lib/access-accounts";
+import { load, loadTogether } from "@/lib/safe-load";
 import {
   METRICS,
+  countMetric,
   selectMetric,
+  type SubscriberFacts,
   type SubscriberMetric,
 } from "@/lib/subscriber-metrics";
-import { SubscriberHealth } from "@/components/subscriber-health";
 import { SubscriberRowActions } from "@/components/subscriber-row-actions";
 import { formatMoney } from "@/lib/analytics";
-import { formatExpiry } from "@/lib/console/format";
+import {
+  accessTypeLabel,
+  describeSubscriberStatus,
+  formatDay,
+  formatExpiry,
+} from "@/lib/console/format";
 import { trialDaysRemaining } from "@/lib/billing/trial";
 import {
-  Card,
-  Table,
-  Badge,
-  PageHeader,
+  DataTable,
   EmptyState,
-} from "@/components/ui";
+  PageHeader,
+  Panel,
+  StatusPill,
+} from "@/components/platform/ui";
+import { platformFocusRing, shellTokens } from "@/lib/platform/tokens";
 
 export const dynamic = "force-dynamic";
 
 /** One row of the subscriber list, as the data layer returns it. */
 type SubscriberRow = Awaited<ReturnType<typeof listSubscribers>>[number];
 type AccessAccountRow = Awaited<ReturnType<typeof loadAccessAccounts>>[number];
+
+const FIELD =
+  "rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13px] text-platform-ink placeholder:text-platform-faint outline-none transition focus:border-platform-accent focus:ring-2 focus:ring-platform-accent/15";
+
+const SUMMARY_CARDS: Array<{
+  key: SubscriberMetric;
+  label: string;
+  tone: "ok" | "info" | "warn" | "danger";
+}> = [
+  { key: "online", label: "On now", tone: "ok" },
+  { key: "active_subscription", label: "Active", tone: "info" },
+  { key: "expiring_4_days", label: "Ends in 4 days", tone: "warn" },
+  { key: "expired", label: "Expired", tone: "danger" },
+];
+
+const SUMMARY_DOT: Record<string, string> = {
+  ok: "bg-platform-ok",
+  info: "bg-platform-accent",
+  warn: "bg-platform-warn",
+  danger: "bg-platform-danger",
+};
+
+function sentenceCase(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function matchesStatusFact(
+  fact: SubscriberFacts,
+  status: string | undefined,
+): boolean {
+  if (!status || status === "all") return true;
+  if (status === "trial") return fact.isTrial;
+  if (status === "active") return fact.status === "active" && !fact.isTrial;
+  return fact.status === status;
+}
 
 export default async function SubscribersPage({
   searchParams,
@@ -40,443 +88,607 @@ export default async function SubscribersPage({
 }) {
   const { q, status, metric, site, billing, accessType } = await searchParams;
   const session = await requireStaff("/dashboard/subscribers");
-  const canCreateUser = session.role !== "accountant";
-  const [all, allFacts, accessAccounts] = await Promise.all([
-    listSubscribers(session),
+  const canManage = can(session.role, "manageSubscribers");
+
+  const loaded = await loadTogether([
     subscriberFacts(session),
     loadAccessAccounts(session.tenantId),
-  ]);
-  const facts = accessType && accessType !== "all"
-    ? allFacts.filter((fact) => all.some((subscriber) => subscriber.id === fact.id && subscriber.accessType === accessType))
-    : allFacts;
+  ] as const);
+
+  const header = (
+    <PageHeader
+      title="Subscribers"
+      description="People with internet service on this account."
+      actions={
+        canManage ? (
+          <Link
+            href="/dashboard/subscribers/new"
+            className={`${shellTokens.buttonPrimary} ${platformFocusRing}`}
+          >
+            Add subscriber
+          </Link>
+        ) : undefined
+      }
+    />
+  );
+
+  if (!loaded.ok) {
+    return (
+      <div className="space-y-5">
+        {header}
+        <Panel title="Could not load subscribers">
+          <EmptyState
+            title="Live data is unavailable"
+            message="No subscribers are shown because the read failed. Reload the page to try again."
+            action={
+              <Link
+                href="/dashboard/subscribers"
+                className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+              >
+                Reload
+              </Link>
+            }
+          />
+        </Panel>
+      </div>
+    );
+  }
+
+  const [allFacts, accessAccounts] = loaded.value;
   const accountsBySubscription = new Map(
     accessAccounts.map((account) => [account.id, account]),
   );
 
-  // The facts behind the panel: the sessions, the money and the periods.
-  //
-  // They are read once, and both the strip and the table below it are
-  // answered from them — so the number on the strip and the rows in the
-  // table are the same question asked twice, at the same moment.
   const now = new Date();
 
-  // The metric the operator pressed. An unknown metric is not an error;
-  // it is the whole list, because a link from somewhere else may carry a
-  // metric this page has since renamed.
   const activeMetric: SubscriberMetric =
-    METRICS.some((m) => m.key === metric) || metric === "all"
+    METRICS.some((entry) => entry.key === metric) || metric === "all"
       ? (metric as SubscriberMetric)
       : "all";
 
+  const summaryFacts =
+    accessType && accessType !== "all"
+      ? allFacts.filter((fact) => fact.accessType === accessType)
+      : allFacts;
   const inMetric = new Set(
-    selectMetric(facts, activeMetric, now).map((f) => f.id),
+    selectMetric(allFacts, activeMetric, now).map((fact) => fact.id),
   );
 
-  // The sites, for the filter. Taken from the subscribers themselves so a
-  // site with nobody on it does not clutter the list — an operator is
-  // filtering by a place they know has customers.
   const sites = Array.from(
     new Map(
-      all
-        .filter((s) => s.site)
-        .map((s) => [s.site!.id, { id: s.site!.id, name: s.site!.name }]),
+      allFacts
+        .filter((fact) => fact.siteId && fact.siteName)
+        .map((fact) => [
+          fact.siteId!,
+          { id: fact.siteId!, name: fact.siteName! },
+        ]),
     ).values(),
   ).sort((a, b) => a.name.localeCompare(b.name));
 
-  const filtered = all.filter((s) => {
-    if (activeMetric !== "all" && !inMetric.has(s.id)) return false;
-    if (status && status !== "all" && s.status !== status) return false;
-    if (accessType && accessType !== "all" && s.accessType !== accessType) return false;
-    if (site && site !== "all" && s.siteId !== site) return false;
-    if (billing === "staff" && !s.customer.isStaff) return false;
-    if (billing === "billable" && s.customer.isStaff) return false;
-    if (!q) return true;
-    const needle = q.toLowerCase();
+  const needle = q?.trim().toLowerCase() ?? "";
+  const matchesFilters = (fact: SubscriberFacts): boolean => {
+    if (activeMetric !== "all" && !inMetric.has(fact.id)) return false;
+    if (!matchesStatusFact(fact, status)) return false;
+    if (accessType && accessType !== "all" && fact.accessType !== accessType) return false;
+    if (site && site !== "all" && fact.siteId !== site) return false;
+    if (billing === "staff" && !fact.isStaff) return false;
+    if (billing === "billable" && fact.isStaff) return false;
+    if (!needle) return true;
+    return [
+      fact.name,
+      fact.accountNumber,
+      fact.phone ?? "",
+      fact.location ?? "",
+      fact.radiusUsername,
+      fact.planName,
+      fact.siteName ?? "",
+    ].some((value) => value.toLowerCase().includes(needle));
+  };
+  const matchingCount = allFacts.filter(matchesFilters).length;
+
+  // The list itself is filtered in SQL so old subscribers past the first
+  // page are still found by search and by the other filters.
+  const listFilters: SubscriberListFilters = {
+    q,
+    status,
+    siteId: site,
+    accessType,
+    billing,
+    ids: activeMetric === "all" ? undefined : Array.from(inMetric),
+  };
+  const rowsLoaded = await load(listSubscribers(session, 100, listFilters));
+  if (!rowsLoaded.ok) {
     return (
-      s.customer.fullName.toLowerCase().includes(needle) ||
-      (s.customer.firstName ?? "").toLowerCase().includes(needle) ||
-      (s.customer.lastName ?? "").toLowerCase().includes(needle) ||
-      s.customer.accountNumber.toLowerCase().includes(needle) ||
-      (s.customer.phone ?? "").includes(needle) ||
-      (s.customer.location ?? "").toLowerCase().includes(needle) ||
-      s.radiusUsername.toLowerCase().includes(needle) ||
-      (s.site?.name ?? "").toLowerCase().includes(needle)
+      <div className="space-y-5">
+        {header}
+        <Panel title="Could not load subscribers">
+          <EmptyState
+            title="Live data is unavailable"
+            message="No subscribers are shown because the read failed. Reload the page to try again."
+            action={
+              <Link
+                href="/dashboard/subscribers"
+                className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+              >
+                Reload
+              </Link>
+            }
+          />
+        </Panel>
+      </div>
     );
-  });
+  }
+  const filtered = rowsLoaded.value;
 
-  const metricLabel = METRICS.find((m) => m.key === activeMetric)?.label;
-
+  const metricLabel =
+    activeMetric === "all"
+      ? null
+      : METRICS.find((entry) => entry.key === activeMetric)?.label ?? activeMetric;
   const filterCount =
     (status && status !== "all" ? 1 : 0) +
     (site && site !== "all" ? 1 : 0) +
     (billing && billing !== "all" ? 1 : 0) +
     (accessType && accessType !== "all" ? 1 : 0);
+  const hasFilters = Boolean(needle) || activeMetric !== "all" || filterCount > 0;
 
   return (
-    <>
+    <div className="space-y-5">
       <PageHeader
-        title="PPPoE Users"
-        description={
-          metricLabel
-            ? `${filtered.length} shown — ${metricLabel}`
-            : `${filtered.length} of ${all.length} shown`
+        title="Subscribers"
+        description="People with internet service on this account."
+        meta={
+          <span>
+            Showing {filtered.length} of {matchingCount}
+            {activeMetric !== "all" && metricLabel ? ` · ${metricLabel}` : ""}
+          </span>
         }
-        action={
-          canCreateUser ? (
+        actions={
+          canManage ? (
             <Link
               href="/dashboard/subscribers/new"
-              className="rounded-panel bg-emerald-500 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+              className={`${shellTokens.buttonPrimary} ${platformFocusRing}`}
             >
-              Add user
+              <svg
+                aria-hidden
+                viewBox="0 0 20 20"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+              >
+                <path d="M10 4.5v11M4.5 10h11" />
+              </svg>
+              Add subscriber
             </Link>
           ) : undefined
         }
       />
 
-      {/* The strip. Every figure in it is a link into the table below. */}
-      <div className="mb-4">
-        <SubscriberHealth
-          facts={facts}
-          activeMetric={activeMetric}
-          now={now}
-        />
-      </div>
+      <section aria-label="Subscriber totals" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {SUMMARY_CARDS.map((card) => {
+          const active = activeMetric === card.key;
+          const count = countMetric(summaryFacts, card.key, now);
+          return (
+            <Link
+              key={card.key}
+              href={active ? "/dashboard/subscribers" : `?metric=${card.key}`}
+              scroll={false}
+              aria-current={active ? "true" : undefined}
+              className={`rounded-2xl border bg-platform-panel p-4 shadow-console transition-colors ${platformFocusRing} ${
+                active
+                  ? "border-platform-accent ring-1 ring-platform-accent/25"
+                  : "border-platform-line hover:border-platform-accent/45"
+              }`}
+            >
+              <span className="flex items-center gap-2 text-[12.5px] font-medium text-platform-muted">
+                <span aria-hidden className={`h-2 w-2 rounded-full ${SUMMARY_DOT[card.tone]}`} />
+                {card.label}
+              </span>
+              <span className="mt-2 block text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-platform-ink">
+                {count.toLocaleString("en-GB")}
+              </span>
+            </Link>
+          );
+        })}
+      </section>
 
-      <Card>
-        <form method="get" className="mb-4 flex flex-wrap gap-3">
+      <Panel>
+        <form method="get" className="mb-4 space-y-2.5">
           {activeMetric !== "all" ? (
             <input type="hidden" name="metric" value={activeMetric} />
           ) : null}
-          <input
-            name="q"
-            defaultValue={q ?? ""}
-            placeholder="Search name, account, phone, site, RADIUS user"
-            className="flex-1 rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus-ring-console focus:border-emerald-500/60"
-          />
-          <select
-            name="status"
-            defaultValue={status ?? "all"}
-            className="rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-          >
-            {["all", "active", "trial", "suspended", "expired", "pending"].map(
-              (s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ),
-            )}
-          </select>
-          {sites.length > 0 ? (
-            <select
-              name="site"
-              defaultValue={site ?? "all"}
-              className="rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label className="min-w-0 flex-1">
+              <span className="sr-only">Search subscribers</span>
+              <input
+                name="q"
+                defaultValue={q ?? ""}
+                placeholder="Search name, phone, account number or site"
+                className={`${FIELD} w-full`}
+              />
+            </label>
+            <button
+              type="submit"
+              className={`${shellTokens.buttonSecondary} shrink-0 px-4 ${platformFocusRing}`}
             >
-              <option value="all">All sites</option>
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          ) : null}
-          <select
-            name="accessType"
-            defaultValue={accessType ?? "all"}
-            className="rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-          >
-            <option value="all">All access types</option>
-            <option value="pppoe">PPPoE</option>
-            <option value="hotspot">Hotspot</option>
-          </select>
-          <select
-            name="billing"
-            defaultValue={billing ?? "all"}
-            className="rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-          >
-            <option value="all">All accounts</option>
-            <option value="billable">Billable</option>
-            <option value="staff">Staff (not billed)</option>
-          </select>
-          <button className="rounded-panel border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-sm font-medium text-zinc-200 hover:border-zinc-700">
-            Filter
-          </button>
-          {activeMetric !== "all" || filterCount > 0 ? (
-            <Link
-              href="/dashboard/subscribers"
-              className="rounded-panel border border-zinc-800 px-3.5 py-2 text-sm text-zinc-500 hover:border-emerald-500/60 hover:text-emerald-400"
-            >
-              Clear the filters
-            </Link>
+              Search
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label>
+              <span className="sr-only">Status</span>
+              <select
+                name="status"
+                defaultValue={status ?? "all"}
+                className={FIELD}
+                aria-label="Status"
+              >
+                {[
+                  ["all", "All statuses"],
+                  ["active", "Active"],
+                  ["trial", "Trial"],
+                  ["suspended", "Suspended or paused"],
+                  ["expired", "Expired"],
+                  ["pending", "Pending"],
+                  ["cancelled", "Cancelled"],
+                ].map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {sites.length > 0 ? (
+              <label>
+                <span className="sr-only">Site</span>
+                <select
+                  name="site"
+                  defaultValue={site ?? "all"}
+                  className={FIELD}
+                  aria-label="Site"
+                >
+                  <option value="all">All sites</option>
+                  {sites.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+
+            <label>
+              <span className="sr-only">Connection type</span>
+              <select
+                name="accessType"
+                defaultValue={accessType ?? "all"}
+                className={FIELD}
+                aria-label="Connection type"
+              >
+                <option value="all">All connections</option>
+                <option value="pppoe">Home (PPPoE)</option>
+                <option value="hotspot">Hotspot</option>
+              </select>
+            </label>
+
+            <label>
+              <span className="sr-only">Account type</span>
+              <select
+                name="billing"
+                defaultValue={billing ?? "all"}
+                className={FIELD}
+                aria-label="Account type"
+              >
+                <option value="all">All accounts</option>
+                <option value="billable">Paying customers</option>
+                <option value="staff">Staff (not billed)</option>
+              </select>
+            </label>
+
+            {hasFilters ? (
+              <Link
+                href="/dashboard/subscribers"
+                className={`inline-flex h-9 items-center px-2 text-[12.5px] font-medium text-platform-accent hover:underline ${platformFocusRing}`}
+              >
+                Clear filters
+              </Link>
+            ) : null}
+          </div>
+
+          {activeMetric !== "all" && metricLabel ? (
+            <p className="text-[12.5px] text-platform-muted">
+              Showing: <span className="font-medium text-platform-ink">{metricLabel}</span>
+            </p>
           ) : null}
         </form>
 
+        {matchingCount > filtered.length ? (
+          <p className="mb-3 rounded-xl border border-platform-line bg-platform-elevated/60 px-3 py-2 text-[12.5px] text-platform-muted">
+            Showing the first {filtered.length} of {matchingCount} matches. Search or
+            filter to narrow the list.
+          </p>
+        ) : null}
+
         {filtered.length === 0 ? (
           <EmptyState
+            title={allFacts.length === 0 ? "No subscribers yet" : "No matching subscribers"}
             message={
-              all.length === 0
-                ? "No users yet."
-                : "No users match those filters."
+              allFacts.length === 0
+                ? "Add the first customer to get started."
+                : "Change the search or clear the filters to see more."
             }
             action={
-              all.length === 0 && canCreateUser ? (
+              allFacts.length === 0 && canManage ? (
                 <Link
                   href="/dashboard/subscribers/new"
-                  className="rounded-panel bg-emerald-500 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                  className={`${shellTokens.buttonPrimary} ${platformFocusRing}`}
                 >
                   Add subscriber
+                </Link>
+              ) : hasFilters ? (
+                <Link
+                  href="/dashboard/subscribers"
+                  className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+                >
+                  Clear filters
                 </Link>
               ) : undefined
             }
           />
         ) : (
           <>
-            {/* ON A PHONE A ROW BECOMES A CARD. The table has nine
-                columns and a 390px screen cannot hold them, so below
-                the medium breakpoint the row is not a row. */}
-            <ul className="space-y-2 md:hidden">
-              {filtered.map((s) => (
-                <SubscriberCard key={s.id} subscriber={s} accessAccount={accountsBySubscription.get(s.id) ?? null} canManage={canCreateUser} />
+            {/* Phones get cards instead of a wide table. */}
+            <ul className="divide-y divide-platform-line md:hidden">
+              {filtered.map((subscriber) => (
+                <SubscriberCard
+                  key={subscriber.id}
+                  subscriber={subscriber}
+                  accessAccount={accountsBySubscription.get(subscriber.id) ?? null}
+                  canManage={canManage}
+                />
               ))}
             </ul>
 
-            {/* FROM A TABLET UP: the table. */}
             <div className="hidden md:block">
-            <Table
-              headers={[
-                "Account",
-                "Name",
-                "Phone",
-                "Site",
-                "Plan",
-                "Status",
-                "Access",
-                "Login",
-                "Network",
-                "Period ends",
-                "Price",
-                "",
-              ]}
-              columns={[
-                {},
-                {},
-                { hideBelow: "xl" },
-                { hideBelow: "xl" },
-                { hideBelow: "lg" },
-                {},
-                { hideBelow: "lg" },
-                { hideBelow: "lg" },
-                { hideBelow: "lg" },
-                { align: "right" },
-                { align: "right", numeric: true },
-                {},
-              ]}
-            >
-              {filtered.map((s) => {
-                const trialDays = s.trialEndsAt
-                  ? trialDaysRemaining(s.trialEndsAt)
-                  : null;
-                const expiry = formatExpiry(s.currentPeriodEnd);
-
-                return (
-                  <tr key={s.id} className="transition-colors hover:bg-zinc-800/25">
-                    <td className="whitespace-nowrap px-3 py-2.5">
-                      <Link
-                        href={`/dashboard/subscribers/${s.id}`}
-                        className="font-mono text-[12.5px] text-emerald-400 hover:underline"
-                      >
-                        {s.customer.accountNumber}
-                      </Link>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-zinc-200">
-                      {s.customer.fullName}
-                      {s.customer.isStaff ? (
-                        <span className="ml-1.5 text-[12px] text-zinc-500">
-                          staff
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-zinc-500">
-                      {s.customer.phone ?? "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-zinc-500">
-                      {s.site?.name ?? "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-zinc-500">
-                      {s.plan.name}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <Badge
-                        value={
-                          s.isTrial
-                            ? "trial"
-                            : s.suspendReason === "operator_pause"
-                              ? "suspended"
-                              : s.status === "active"
-                                ? "active"
-                                : "cancelled"
-                        }
-                      >
-                        {s.isTrial
-                          ? `Trial${trialDays !== null && trialDays < 0 ? " (ended)" : ""}`
-                          : s.suspendReason === "operator_pause"
-                            ? "Paused"
-                            : s.status === "active"
-                              ? "Active"
-                              : "Inactive"}
-                      </Badge>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-[11px] uppercase tracking-wide text-zinc-500">
-                      {s.accessType === "hotspot" ? "Hotspot" : "PPPoE"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-zinc-400">
-                      {accountsBySubscription.get(s.id)?.username ?? "Not provisioned"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-[11px] text-zinc-400">
-                      {describeProvision(accountsBySubscription.get(s.id) ?? { provisionState: null, provisionError: null })?.label ?? "Not provisioned"}
-                      {accountsBySubscription.get(s.id) ? <span className="ml-1 text-zinc-600">{formatBytes(accountsBySubscription.get(s.id)!.bytesIn + accountsBySubscription.get(s.id)!.bytesOut)}</span> : null}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5">
-                      <div className="flex items-baseline justify-end gap-3">
-                        <span className="text-zinc-500">
-                          {s.currentPeriodEnd.toISOString().slice(0, 10)}
-                        </span>
-                        {expiry.tone !== "neutral" ? (
-                          <span
-                            className={`text-[12px] ${
-                              expiry.tone === "bad"
-                                ? "text-rose-500"
-                                : "text-amber-500"
-                            }`}
-                          >
-                            {expiry.label}
-                          </span>
-                        ) : null}
+              <DataTable
+                dense
+                caption="Subscribers"
+                rowKey={(row) => row.id}
+                rows={filtered}
+                columns={[
+                  {
+                    key: "subscriber",
+                    header: "Subscriber",
+                    render: (row) => (
+                      <div className="min-w-0">
+                        <Link
+                          href={`/dashboard/subscribers/${row.id}`}
+                          className={`font-medium text-platform-ink hover:text-platform-accent ${platformFocusRing}`}
+                        >
+                          {row.customer.fullName}
+                        </Link>
+                        <div className="mt-0.5 text-[11.5px] text-platform-faint">
+                          <span className="font-mono">{row.customer.accountNumber}</span>
+                          {row.customer.isStaff ? " · Staff" : ""}
+                        </div>
                       </div>
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      <span className="tabular text-zinc-300">
-                        {s.plan.priceMinor === 0n
-                          ? "Free"
-                          : formatMoney(s.plan.priceMinor)}
+                    ),
+                  },
+                  {
+                    key: "package",
+                    header: "Package",
+                    render: (row) => (
+                      <div className="min-w-0">
+                        <div className="text-platform-ink">{row.plan.name}</div>
+                        <div className="mt-0.5 text-[11.5px] text-platform-faint">
+                          {row.plan.priceMinor === 0n ? "Free" : formatMoney(row.plan.priceMinor)}
+                        </div>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "status",
+                    header: "Status",
+                    render: (row) => {
+                      const statusInfo = describeSubscriberStatus({
+                        status: row.status,
+                        isTrial: row.isTrial,
+                        suspendReason: row.suspendReason,
+                        trialDays: row.trialEndsAt ? trialDaysRemaining(row.trialEndsAt) : null,
+                      });
+                      return <StatusPill tone={statusInfo.tone}>{statusInfo.label}</StatusPill>;
+                    },
+                  },
+                  {
+                    key: "site",
+                    header: "Site",
+                    hideBelow: "lg",
+                    render: (row) => (
+                      <span className="text-platform-muted">{row.site?.name ?? "Not set"}</span>
+                    ),
+                  },
+                  {
+                    key: "phone",
+                    header: "Phone",
+                    hideBelow: "xl",
+                    render: (row) => (
+                      <span className="whitespace-nowrap text-platform-muted">
+                        {row.customer.phone ?? "—"}
                       </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      {canCreateUser ? (
+                    ),
+                  },
+                  {
+                    key: "connection",
+                    header: "Connection",
+                    hideBelow: "lg",
+                    render: (row) => {
+                      const account = accountsBySubscription.get(row.id) ?? null;
+                      const provision = account ? describeProvision(account) : null;
+                      return (
+                        <div className="min-w-0">
+                          <div className="text-platform-muted">
+                            {provision?.label ?? "Not checked"}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[11px] text-platform-faint">
+                            {account?.username ?? "No login"}
+                          </div>
+                        </div>
+                      );
+                    },
+                  },
+                  {
+                    key: "period-end",
+                    header: "Paid until",
+                    render: (row) => {
+                      const expiry = formatExpiry(row.currentPeriodEnd);
+                      return (
+                        <div className="whitespace-nowrap">
+                          <div className="text-platform-ink">{formatDay(row.currentPeriodEnd)}</div>
+                          {expiry.tone !== "neutral" ? (
+                            <div
+                              className={`mt-0.5 text-[11.5px] ${
+                                expiry.tone === "bad" ? "text-platform-danger" : "text-platform-warn"
+                              }`}
+                            >
+                              {sentenceCase(expiry.label)}
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    },
+                  },
+                  {
+                    key: "actions",
+                    header: <span className="sr-only">Actions</span>,
+                    align: "right",
+                    render: (row) =>
+                      canManage ? (
                         <SubscriberRowActions
-                          subscriptionId={s.id}
-                          status={s.status}
-                          suspendReason={s.suspendReason}
+                          subscriptionId={row.id}
+                          status={row.status}
+                          suspendReason={row.suspendReason}
                         />
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </Table>
+                      ) : null,
+                  },
+                ]}
+              />
             </div>
           </>
         )}
-      </Card>
-
-    </>
+      </Panel>
+    </div>
   );
 }
 
-/**
- * A subscriber, as a card.
- *
- * ON A PHONE A ROW BECOMES A CARD
- *
- * The table has nine columns. On a 390px screen they cannot all fit, and
- * the old answer was to clip the headers — "STATU" and "RECEI" — which is
- * worse than not having the column at all.
- *
- * So below the medium breakpoint the row is not a row. It is a card:
- * name and status on the top line, the plan and what they pay on the
- * next, the period and the countdown under that. Every figure is still
- * there, and none of it is cut off.
- */
-function SubscriberCard({ subscriber: s, accessAccount, canManage }: { subscriber: SubscriberRow; accessAccount: AccessAccountRow | null; canManage: boolean }) {
-  const expiry = formatExpiry(s.currentPeriodEnd);
-  const trialDays = s.trialEndsAt ? trialDaysRemaining(s.trialEndsAt) : null;
+function SubscriberCard({
+  subscriber: row,
+  accessAccount,
+  canManage,
+}: {
+  subscriber: SubscriberRow;
+  accessAccount: AccessAccountRow | null;
+  canManage: boolean;
+}) {
+  const expiry = formatExpiry(row.currentPeriodEnd);
+  const status = describeSubscriberStatus({
+    status: row.status,
+    isTrial: row.isTrial,
+    suspendReason: row.suspendReason,
+    trialDays: row.trialEndsAt ? trialDaysRemaining(row.trialEndsAt) : null,
+  });
+  const provision = accessAccount ? describeProvision(accessAccount) : null;
+  const provisionClass: Record<string, string> = {
+    good: "text-platform-ok",
+    warn: "text-platform-warn",
+    neutral: "text-platform-muted",
+  };
 
   return (
-    <li className="border-t border-zinc-800 p-4">
+    <li className="py-3.5 first:pt-0 last:pb-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <Link
-            href={`/dashboard/subscribers/${s.id}`}
-            className="block truncate text-[14px] font-medium text-zinc-100"
+            href={`/dashboard/subscribers/${row.id}`}
+            className={`block truncate text-[14px] font-semibold text-platform-ink hover:text-platform-accent ${platformFocusRing}`}
           >
-            {s.customer.fullName}
+            {row.customer.fullName}
           </Link>
-          <span className="mt-0.5 block font-mono text-[12px] text-zinc-500">
-            {s.customer.accountNumber}
-          </span>
+          <div className="mt-0.5 text-[12px] text-platform-faint">
+            <span className="font-mono">{row.customer.accountNumber}</span>
+            {row.customer.isStaff ? " · Staff" : ""}
+          </div>
         </div>
-        <Badge
-          value={
-            s.isTrial
-              ? "trial"
-              : s.suspendReason === "operator_pause"
-                ? "suspended"
-                : s.status
-          }
-        >
-          {s.isTrial
-            ? `Trial${trialDays !== null && trialDays < 0 ? " (ended)" : ""}`
-            : s.suspendReason === "operator_pause"
-              ? "paused"
-              : s.status}
-        </Badge>
+        <StatusPill tone={status.tone}>{status.label}</StatusPill>
       </div>
 
-      <div className="mt-3 flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate text-[13px] text-zinc-400">
-          {s.plan.name}
-        </span>
-        <span className="shrink-0 tabular text-[13px] text-zinc-200">
-          {s.plan.priceMinor === 0n ? "Free" : formatMoney(s.plan.priceMinor)}
-        </span>
-      </div>
-
-      <div className="mt-1.5 flex items-baseline justify-between gap-3">
-        <span className="text-[12.5px] text-zinc-500">
-          Paid until {s.currentPeriodEnd.toISOString().slice(0, 10)}
-        </span>
-        {expiry.tone !== "neutral" ? (
-          <span
-            className={`text-[12.5px] ${
-              expiry.tone === "bad" ? "text-rose-500" : "text-amber-500"
-            }`}
-          >
-            {expiry.label}
-          </span>
+      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[12.5px]">
+        <div className="min-w-0">
+          <dt className="text-platform-faint">Package</dt>
+          <dd className="mt-0.5 truncate text-platform-ink">
+            {row.plan.name}
+            <span className="text-platform-muted">
+              {" · "}
+              {row.plan.priceMinor === 0n ? "Free" : formatMoney(row.plan.priceMinor)}
+            </span>
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-platform-faint">Paid until</dt>
+          <dd className="mt-0.5 text-platform-ink">
+            {formatDay(row.currentPeriodEnd)}
+            {expiry.tone !== "neutral" ? (
+              <span
+                className={`ml-1.5 text-[11.5px] ${
+                  expiry.tone === "bad" ? "text-platform-danger" : "text-platform-warn"
+                }`}
+              >
+                {sentenceCase(expiry.label)}
+              </span>
+            ) : null}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-platform-faint">Connection</dt>
+          <dd className="mt-0.5 truncate text-platform-ink">
+            {accessTypeLabel(row.accessType)} ·{" "}
+            <span className={provision ? provisionClass[provision.tone] : undefined}>
+              {provision?.label ?? "Not checked"}
+            </span>
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-platform-faint">Site</dt>
+          <dd className="mt-0.5 truncate text-platform-ink">{row.site?.name ?? "Not set"}</dd>
+        </div>
+        {row.customer.phone ? (
+          <div className="min-w-0">
+            <dt className="text-platform-faint">Phone</dt>
+            <dd className="mt-0.5 truncate text-platform-ink">{row.customer.phone}</dd>
+          </div>
         ) : null}
-      </div>
+        {accessAccount ? (
+          <div className="min-w-0">
+            <dt className="text-platform-faint">Login</dt>
+            <dd className="mt-0.5 truncate font-mono text-[11.5px] text-platform-ink">
+              {accessAccount.username}
+            </dd>
+          </div>
+        ) : null}
+      </dl>
 
-      <div className="mt-3 flex items-center justify-between gap-3 text-[12px]">
-        <span className="text-zinc-500">{s.accessType === "hotspot" ? "Hotspot" : "PPPoE"} login</span>
-        <span className="truncate font-mono text-zinc-300">{accessAccount?.username ?? "Not provisioned"}</span>
-      </div>
-      <div className="mt-1 flex items-center justify-between gap-3 text-[12px]">
-        <span className="text-zinc-500">Network</span>
-        <span className="truncate text-zinc-400">
-          {describeProvision(accessAccount ?? { provisionState: null, provisionError: null })?.label ?? "Not provisioned"}
-        </span>
-      </div>
-
-      <div className="mt-4 flex items-center justify-between border-t border-zinc-800 pt-3">
-        <span className="text-[12px] text-zinc-500">Account</span>
-        {canManage ? (
+      {canManage ? (
+        <div className="mt-3 flex justify-end border-t border-platform-line pt-2.5">
           <SubscriberRowActions
-            subscriptionId={s.id}
-            status={s.status}
-            suspendReason={s.suspendReason}
+            subscriptionId={row.id}
+            status={row.status}
+            suspendReason={row.suspendReason}
           />
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </li>
   );
 }

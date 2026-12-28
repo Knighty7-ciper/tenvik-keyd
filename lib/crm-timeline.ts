@@ -94,18 +94,31 @@ export interface CrmCustomerSummary {
   subscriptions: number;
 }
 
+export interface CrmCustomerService {
+  id: string;
+  planName: string;
+  status: string;
+  isTrial: boolean;
+  suspendReason: string | null;
+  currentPeriodEnd: Date;
+  /** Null when billing is hidden for the role. */
+  priceMinor: bigint | null;
+  siteName: string | null;
+}
+
 export interface CrmCustomerFacts {
   customer: CrmCustomer;
+  services: CrmCustomerService[];
   events: CrmEvent[];
   stats: {
     subscriptions: number;
     activeSubscriptions: number;
     openTickets: number;
-    /** What they have paid, settled payments only. */
-    paidMinor: bigint;
-    /** What they still owe: an invoice less what has been paid against it. */
-    outstandingMinor: bigint;
-    creditBalanceMinor: bigint;
+    /** What they have paid, settled payments only. Null when billing is hidden for the role. */
+    paidMinor: bigint | null;
+    /** What they still owe: an invoice less what has been paid against it. Null when billing is hidden. */
+    outstandingMinor: bigint | null;
+    creditBalanceMinor: bigint | null;
     sessions: number;
     bytesIn: bigint;
     bytesOut: bigint;
@@ -134,16 +147,19 @@ export async function listCrmCustomers(
   return withTenant(tenantId, (tx) =>
     tx.customer
       .findMany({
-        where: needle
-          ? {
-              OR: [
-                { fullName: { contains: needle, mode: "insensitive" } },
-                { accountNumber: { contains: needle, mode: "insensitive" } },
-                { phone: { contains: needle } },
-                { email: { contains: needle, mode: "insensitive" } },
-              ],
-            }
-          : undefined,
+        where: {
+          tenantId,
+          ...(needle
+            ? {
+                OR: [
+                  { fullName: { contains: needle, mode: "insensitive" as const } },
+                  { accountNumber: { contains: needle, mode: "insensitive" as const } },
+                  { phone: { contains: needle } },
+                  { email: { contains: needle, mode: "insensitive" as const } },
+                ],
+              }
+            : {}),
+        },
         orderBy: { fullName: "asc" },
         take: limit,
         select: {
@@ -180,8 +196,10 @@ export async function listCrmCustomers(
 export async function getCrmCustomerFacts(
   session: StaffSession,
   customerId: string,
+  options: { includeBilling?: boolean } = {},
 ): Promise<CrmCustomerFacts | null> {
   const tenantId = session.tenantId;
+  const includeBilling = options.includeBilling ?? true;
 
   return withTenant(tenantId, async (tx) => {
     const customer = await tx.customer.findFirst({
@@ -209,6 +227,7 @@ export async function getCrmCustomerFacts(
             currentPeriodStart: true,
             currentPeriodEnd: true,
             plan: { select: { name: true, priceMinor: true } },
+            site: { select: { name: true } },
           },
         },
         tickets: {
@@ -467,11 +486,12 @@ export async function getCrmCustomerFacts(
     }
 
     for (const job of customer.technicianJobs) {
+      const jobKind = job.kind.replace(/_/g, " ");
       events.push({
         id: `work-order-${job.id}`,
         at: job.createdAt,
         kind: "service",
-        title: `Work order ${job.reference} — ${job.kind}`,
+        title: `${jobKind.charAt(0).toUpperCase() + jobKind.slice(1)} ${job.reference}`,
         detail: job.completedAt ? "Completed" : null,
         amountMinor: null,
         status: job.status,
@@ -498,7 +518,8 @@ export async function getCrmCustomerFacts(
         at: notification.sentAt ?? notification.createdAt,
         kind: "message",
         title: `${notification.kind.replace(/_/g, " ")} (${notification.channel})`,
-        detail: notification.body,
+        // Message bodies can carry an amount or a bill number.
+        detail: includeBilling ? notification.body : null,
         amountMinor: null,
         status: notification.status,
         actor: null,
@@ -539,7 +560,7 @@ export async function getCrmCustomerFacts(
     // one is not outstanding, and counting either would put a number on the
     // screen that is not money the customer owes.
     const outstandingMinor = customer.invoices
-      .filter((invoice) => invoice.status !== "void" && invoice.status !== "paid")
+      .filter((invoice) => invoice.status === "open" || invoice.status === "overdue")
       .reduce(
         (sum, invoice) => sum + (invoice.totalMinor - invoice.amountPaidMinor),
         0n,
@@ -556,7 +577,21 @@ export async function getCrmCustomerFacts(
         status: customer.status,
         createdAt: customer.createdAt,
       },
-      events,
+      services: customer.subscriptions.map((service) => ({
+        id: service.id,
+        planName: service.plan.name,
+        status: service.status,
+        isTrial: service.isTrial,
+        suspendReason: service.suspendReason,
+        currentPeriodEnd: service.currentPeriodEnd,
+        priceMinor: includeBilling ? service.plan.priceMinor : null,
+        siteName: service.site?.name ?? null,
+      })),
+      events: includeBilling
+        ? events
+        : events
+            .filter((event) => event.kind !== "payment")
+            .map((event) => ({ ...event, amountMinor: null })),
       stats: {
         subscriptions: customer.subscriptions.length,
         activeSubscriptions: customer.subscriptions.filter(
@@ -565,9 +600,9 @@ export async function getCrmCustomerFacts(
         openTickets: customer.tickets.filter(
           (t) => t.status !== "resolved" && t.status !== "closed",
         ).length,
-        paidMinor,
-        outstandingMinor,
-        creditBalanceMinor: customer.creditBalanceMinor,
+        paidMinor: includeBilling ? paidMinor : null,
+        outstandingMinor: includeBilling ? outstandingMinor : null,
+        creditBalanceMinor: includeBilling ? customer.creditBalanceMinor : null,
         sessions: sessionTotals._count._all,
         bytesIn: sessionTotals._sum.bytesIn ?? 0n,
         bytesOut: sessionTotals._sum.bytesOut ?? 0n,

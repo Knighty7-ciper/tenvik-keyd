@@ -49,6 +49,54 @@ test("RouterOS refuses TLS when no trusted CA is configured", async () => {
   });
 });
 
+test("RouterOS login with a freshly reset account sends admin and a blank password", async () => {
+  const loginSentences: string[][] = [];
+  const server = createServer((socket: Socket) => {
+    let buffer: Buffer = Buffer.alloc(0);
+    socket.on("data", (chunk: Buffer) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      const parsed = takeSentences(buffer);
+      buffer = parsed.rest;
+      for (const words of parsed.sentences) {
+        loginSentences.push(words);
+        socket.write(encodeSentence(["!done"]));
+      }
+    });
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = (server.address() as AddressInfo).port;
+
+  try {
+    await withEnv(
+      {
+        ROUTEROS_API_ALLOW_PLAINTEXT: "true",
+        ROUTEROS_API_TLS: "false",
+        ROUTEROS_API_PORT: undefined,
+        ROUTEROS_API_CA: undefined,
+      },
+      async () => {
+        const client = new RouterOsClient({
+          host: "127.0.0.1",
+          port,
+          username: "admin",
+          password: "",
+        });
+        try {
+          await client.login();
+        } finally {
+          client.close();
+        }
+      },
+    );
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+
+  assert.equal(loginSentences.length, 1);
+  assert.deepEqual(loginSentences[0], ["/login", "=name=admin", "=password="]);
+});
+
 test("RouterOS refuses plaintext API unless explicitly opted in", async () => {
   await withEnv({
     ROUTEROS_API_PORT: "8728",

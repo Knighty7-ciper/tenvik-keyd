@@ -9,7 +9,82 @@
  * three different pages, so it lives in one place and it is tested.
  */
 
+import type { StatusTone } from "@/lib/platform/tokens";
+
 export type ExpiryTone = "neutral" | "warn" | "bad";
+
+const DAY_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** A calendar date in the short form staff read: "3 Mar 2026". */
+export function formatDay(value: Date): string {
+  return DAY_FORMATTER.format(value);
+}
+
+const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+  timeZone: "Africa/Nairobi",
+});
+
+/**
+ * A date and time in the operator's working day: "28 Dec, 09:00 EAT".
+ *
+ * Work-order visits and message timestamps are read against the Kenyan
+ * clock, not the server clock. Keeping the zone in one place stops a job
+ * booked for 09:00 from showing as 06:00 in the office.
+ */
+export function formatDateTime(value: Date): string {
+  return `${DATE_TIME_FORMATTER.format(value)} EAT`;
+}
+
+/** A plain label and pill tone for one subscriber's service state. */
+export function describeSubscriberStatus(input: {
+  status: string;
+  isTrial: boolean;
+  suspendReason: string | null;
+  trialDays?: number | null;
+}): { label: string; tone: StatusTone } {
+  if (input.isTrial) {
+    return input.trialDays !== null && input.trialDays !== undefined && input.trialDays < 0
+      ? { label: "Trial ended", tone: "warn" }
+      : { label: "Trial", tone: "info" };
+  }
+  if (input.status === "suspended" && input.suspendReason === "operator_pause") {
+    return { label: "Paused", tone: "warn" };
+  }
+  switch (input.status) {
+    case "active":
+      return { label: "Active", tone: "ok" };
+    case "grace":
+      return { label: "Grace period", tone: "warn" };
+    case "pending":
+      return { label: "Pending", tone: "info" };
+    case "suspended":
+      return { label: "Suspended", tone: "danger" };
+    case "expired":
+      return { label: "Expired", tone: "danger" };
+    case "cancelled":
+      return { label: "Cancelled", tone: "neutral" };
+    default:
+      return {
+        label: input.status.replace(/_/g, " ") || "Unknown",
+        tone: "neutral",
+      };
+  }
+}
+
+/** How the customer's internet login reaches the network, in plain words. */
+export function accessTypeLabel(accessType: string): string {
+  return accessType === "hotspot" ? "Hotspot" : "Home (PPPoE)";
+}
 
 /** Days in the window where a period is close enough to warn about. */
 const WARNING_DAYS = 7;

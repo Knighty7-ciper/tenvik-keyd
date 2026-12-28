@@ -6,7 +6,7 @@ import {
   AGEING_ORDER,
 } from "@/lib/console/insights";
 import { formatMoney } from "@/lib/analytics";
-import { Card, StatStrip, Table, Badge, PageHeader, EmptyState } from "@/components/ui";
+import { Card, StatStrip, Table, Badge, SectionHeading, EmptyState } from "@/components/ui";
 import { HorizontalBarChart } from "@/components/charts";
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
@@ -26,7 +26,12 @@ export async function ArrearsSection() {
   ] as const);
 
   const header = (
-    <PageHeader title="Arrears" description="What is owed, how old it is and what needs follow-up." />
+    <div className="mb-4">
+      <SectionHeading className="mb-1">Arrears</SectionHeading>
+      <p className="text-[13px] text-platform-muted">
+        What is owed, how old it is and what needs follow-up.
+      </p>
+    </div>
   );
 
   if (!loaded.ok) {
