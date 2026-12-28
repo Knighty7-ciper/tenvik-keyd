@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { withTenant } from "@/lib/db";
-import { Card, PageHeader } from "@/components/ui";
+import { PageHeader, Panel } from "@/components/platform/ui";
 import { PlanRowActions } from "@/components/plan-forms";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +40,7 @@ export default async function EditPlanPage({
       />
 
       <div className="max-w-3xl">
-        <Card>
+        <Panel>
           <div className="pt-2">
             <PlanRowActions
               plan={{
@@ -68,7 +68,7 @@ export default async function EditPlanPage({
               }}
             />
           </div>
-        </Card>
+        </Panel>
       </div>
     </>
   );

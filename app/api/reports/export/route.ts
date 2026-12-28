@@ -29,6 +29,11 @@ import { json } from "@/lib/http";
 import { limit, BUDGETS } from "@/lib/rate-limit";
 import { toCsv } from "@/lib/analytics/advanced";
 import { getAdvancedReports, type AdvancedReports } from "@/lib/reports-advanced";
+import {
+  buildSimpleReport,
+  SIMPLE_REPORTS,
+  type SimpleReportName,
+} from "@/lib/console/reports";
 
 export const dynamic = "force-dynamic";
 
@@ -53,15 +58,21 @@ export async function GET(request: Request) {
   if (!auth.ok) return json({ error: auth.error }, { status: auth.status });
 
   const requested = new URL(request.url).searchParams.get("report") ?? "";
-  if (!(REPORTS as readonly string[]).includes(requested)) {
+  const isSimple = (SIMPLE_REPORTS as readonly string[]).includes(requested);
+  if (!isSimple && !(REPORTS as readonly string[]).includes(requested)) {
     return json(
-      { error: `Pass ?report=<one of: ${REPORTS.join(", ")}>.` },
+      {
+        error: `Pass ?report=<one of: ${[...SIMPLE_REPORTS, ...REPORTS].join(", ")}>.`,
+      },
       { status: 400 },
     );
   }
 
-  const reports = await getAdvancedReports(auth.session);
-  const { headers, rows } = build(requested as ReportName, reports);
+  // The simple reports power the Reports page downloads. The older advanced
+  // reports stay callable for existing spreadsheet links.
+  const { headers, rows } = isSimple
+    ? await buildSimpleReport(auth.session, requested as SimpleReportName)
+    : build(requested as ReportName, await getAdvancedReports(auth.session));
 
   const csv = toCsv(headers, rows);
 

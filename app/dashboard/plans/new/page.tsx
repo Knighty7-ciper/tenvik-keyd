@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { DEFAULT_PLAN_DEFAULTS } from "@/lib/settings";
-import { Card, PageHeader } from "@/components/ui";
+import { PageHeader, Panel } from "@/components/platform/ui";
 import { PlanCreateForm } from "@/components/plan-forms";
 
 export const dynamic = "force-dynamic";
@@ -28,13 +28,13 @@ export default async function NewPlanPage() {
         description="Define the offer and the service. Tenvik handles network identity and ISP policy."
       />
       <div className="max-w-3xl">
-        <Card>
+        <Panel>
           <div className="pt-2">
             <PlanCreateForm
               defaultValidityDays={DEFAULT_PLAN_DEFAULTS.defaultValidityDays}
             />
           </div>
-        </Card>
+        </Panel>
       </div>
     </>
   );

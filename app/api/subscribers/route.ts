@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { json } from "@/lib/http";
 import { z } from "zod";
-import { apiStaff } from "@/lib/auth";
+import { apiPermission, apiStaff } from "@/lib/auth";
+import { can } from "@/lib/routes";
 import { audit, auditContext } from "@/lib/audit";
 import { withTenant } from "@/lib/db";
 import { advancePeriod } from "@/lib/billing/proration";
@@ -62,6 +63,9 @@ export async function GET(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   }
+  if (!can(session.role, "manageSubscribers") && !can(session.role, "viewBilling")) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
 
   const url = new URL(req.url);
   const requested = Number(url.searchParams.get("limit") ?? 100);
@@ -81,10 +85,11 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const session = await apiStaff();
-  if (!session) {
-    return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  const auth = await apiPermission("manageSubscribers");
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const session = auth.session;
 
   const allowance = await enforceSubscriberAllowance(session.tenantId);
   if (allowance.state === "over") {

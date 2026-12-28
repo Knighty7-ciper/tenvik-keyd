@@ -102,7 +102,7 @@ export async function GET(
       }
       const username = target.routerUsername ?? process.env.ROUTEROS_USER ?? null;
       const password = target.routerPassword ?? process.env.ROUTEROS_PASSWORD ?? null;
-      if (!username || !password) {
+      if (!username || password === null) {
         return { id: target.id, name: target.name, ok: false, error: "no RouterOS credentials", session: null };
       }
       const client = new (await import("@/lib/network/routeros")).RouterOsClient({

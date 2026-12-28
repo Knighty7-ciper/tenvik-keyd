@@ -6,6 +6,7 @@
  * code path that reads business data without it.
  */
 
+import type { Prisma } from "@prisma/client";
 import { getPrisma, withTenant } from "./db";
 import { buildOverview, toSubscriptionSnapshot } from "./analytics";
 import { effectiveVoucherStatus } from "./billing/vouchers";
@@ -114,9 +115,75 @@ export async function listPlans(session: StaffSession) {
   );
 }
 
-export async function listSubscribers(session: StaffSession, limit = 100) {
+export interface SubscriberListFilters {
+  q?: string;
+  status?: string;
+  siteId?: string;
+  accessType?: string;
+  billing?: string;
+  /** Exact subscription ids, used when a computed metric picks the rows. */
+  ids?: string[];
+}
+
+/**
+ * The subscriber list, filtered in the database.
+ *
+ * The search runs in SQL so an older subscriber outside the newest page is
+ * still found. Status, site, connection type and staff/billable follow the
+ * same rule. The caller still limits how many rows are returned.
+ */
+export async function listSubscribers(
+  session: StaffSession,
+  limit = 100,
+  filters: SubscriberListFilters = {},
+) {
+  const needle = filters.q?.trim();
+  const status = filters.status;
+  const where: Prisma.SubscriptionWhereInput = {
+    tenantId: session.tenantId,
+    ...(status && status !== "all"
+      ? status === "trial"
+        ? { isTrial: true }
+        : status === "active"
+          ? { status: "active", isTrial: false }
+          : { status }
+      : {}),
+    ...(filters.siteId && filters.siteId !== "all"
+      ? { siteId: filters.siteId }
+      : {}),
+    ...(filters.accessType && filters.accessType !== "all"
+      ? { accessType: filters.accessType }
+      : {}),
+    ...(filters.billing === "staff"
+      ? { customer: { isStaff: true } }
+      : filters.billing === "billable"
+        ? { customer: { isStaff: false } }
+        : {}),
+    ...(filters.ids ? { id: { in: filters.ids } } : {}),
+    ...(needle
+      ? {
+          OR: [
+            { radiusUsername: { contains: needle, mode: "insensitive" } },
+            {
+              customer: {
+                OR: [
+                  { fullName: { contains: needle, mode: "insensitive" } },
+                  { accountNumber: { contains: needle, mode: "insensitive" } },
+                  { phone: { contains: needle } },
+                  { location: { contains: needle, mode: "insensitive" } },
+                ],
+              },
+            },
+            { plan: { name: { contains: needle, mode: "insensitive" } } },
+            { site: { name: { contains: needle, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+
   return withTenant(session.tenantId, (tx) =>
     tx.subscription.findMany({
+      where,
       take: limit,
       orderBy: { updatedAt: "desc" },
       include: {
@@ -145,7 +212,11 @@ export async function subscriberFacts(session: StaffSession) {
 
     const [subs, sessions, live, payments] = await Promise.all([
       tx.subscription.findMany({
-        include: { customer: true, plan: true },
+        include: {
+          customer: true,
+          plan: true,
+          site: { select: { id: true, name: true } },
+        },
         orderBy: { radiusUsername: "asc" },
       }),
       // The session history, rolled up per subscriber.
@@ -213,6 +284,16 @@ export async function subscriberFacts(session: StaffSession) {
         id: s.id,
         accountNumber: s.customer.accountNumber,
         name: s.customer.fullName,
+        phone: s.customer.phone,
+        location: s.customer.location,
+        isStaff: s.customer.isStaff,
+        radiusUsername: s.radiusUsername,
+        planName: s.plan.name,
+        siteId: s.siteId,
+        siteName: s.site?.name ?? null,
+        accessType: s.accessType,
+        suspendReason: s.suspendReason,
+        trialEndsAt: s.trialEndsAt,
         status: s.status,
         isTrial: s.isTrial,
         createdAt: s.createdAt,
@@ -280,7 +361,7 @@ export async function subscriberSales(session: StaffSession) {
 export async function getSubscriber(session: StaffSession, id: string) {
   return withTenant(session.tenantId, (tx) =>
     tx.subscription.findFirst({
-      where: { id },
+      where: { id, tenantId: session.tenantId },
       include: {
         customer: true,
         plan: true,
@@ -368,6 +449,7 @@ export async function listIpPools(session: StaffSession) {
 export async function listTickets(session: StaffSession) {
   return withTenant(session.tenantId, (tx) =>
     tx.ticket.findMany({
+      where: { tenantId: session.tenantId },
       orderBy: { createdAt: "desc" },
       include: { customer: true },
     }),

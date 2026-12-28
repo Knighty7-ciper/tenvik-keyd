@@ -4,27 +4,173 @@ import { listPlans } from "@/lib/data";
 import { formatMoney } from "@/lib/analytics";
 import { priceForSalesChannel } from "@/lib/plans/pricing";
 import {
-  Badge,
+  DataTable,
   EmptyState,
   PageHeader,
-  Table,
-} from "@/components/ui";
+  Panel,
+  StatusPill,
+  type DataTableColumn,
+} from "@/components/platform/ui";
+import { shellTokens } from "@/lib/platform/tokens";
 
 export const dynamic = "force-dynamic";
 
-const ACTION_LINK =
-  "inline-flex items-center gap-1.5 rounded-panel bg-emerald-500 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-600";
+type PlanRow = Awaited<ReturnType<typeof listPlans>>[number];
+
+const ACTION_LINK = `${shellTokens.buttonPrimary} font-medium`;
 
 export default async function PlansPage() {
   const session = await requireStaff("/dashboard/plans");
   const plans = await listPlans(session);
 
+  const columns: Array<DataTableColumn<PlanRow>> = [
+    {
+      key: "package",
+      header: "Package",
+      render: (plan) => (
+        <div className="min-w-0">
+          <Link
+            href={`/dashboard/plans/${plan.id}`}
+            className="block truncate text-[14px] font-semibold text-platform-ink hover:text-platform-accent"
+          >
+            {plan.name}
+          </Link>
+          <div className="mt-0.5 truncate font-mono text-[11px] text-platform-faint">
+            {plan.slug}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "price",
+      header: "Price",
+      render: (plan) => {
+        const displayedPriceMinor = plan.recurringEnabled
+          ? plan.priceMinor
+          : priceForSalesChannel(plan, "prepaid");
+        return (
+          <div className="whitespace-nowrap">
+            <div className="text-[13px] font-medium tabular-nums text-platform-ink">
+              {displayedPriceMinor === 0n
+                ? "Free"
+                : formatMoney(displayedPriceMinor)}
+            </div>
+            <div className="mt-0.5 text-[11px] text-platform-faint">
+              {plan.recurringEnabled ? "per month" : "prepaid"}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "speed",
+      header: "Speed",
+      hideBelow: "md",
+      render: (plan) => {
+        const down = plan.downloadKbps
+          ? `${(plan.downloadKbps / 1000).toFixed(0)} Mbps`
+          : "—";
+        const up = plan.uploadKbps
+          ? `${(plan.uploadKbps / 1000).toFixed(0)} Mbps`
+          : "—";
+        return (
+          <div className="whitespace-nowrap text-[13px] text-platform-muted">
+            <div>↓ {down}</div>
+            <div className="text-platform-faint">↑ {up}</div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "allowance",
+      header: "Allowance",
+      hideBelow: "lg",
+      render: (plan) => (
+        <span className="whitespace-nowrap text-[13px] text-platform-muted">
+          {plan.dataCapBytes
+            ? `${Number(plan.dataCapBytes / (1024n * 1024n * 1024n))} GB`
+            : "Unlimited"}
+        </span>
+      ),
+    },
+    {
+      key: "sales",
+      header: "Sales",
+      hideBelow: "lg",
+      render: (plan) => {
+        const sales = [
+          ...(plan.recurringEnabled ? ["Recurring"] : []),
+          ...(plan.prepaidEnabled ? ["Prepaid"] : []),
+        ].join(" · ");
+        return (
+          <span className="whitespace-nowrap text-[13px] text-platform-muted">
+            {sales || "—"}
+          </span>
+        );
+      },
+    },
+    {
+      key: "access",
+      header: "Access",
+      hideBelow: "xl",
+      render: (plan) => {
+        const access = [
+          ...(plan.supportsPppoe ? ["PPPoE"] : []),
+          ...(plan.supportsHotspot ? ["HotSpot"] : []),
+        ].join(" · ");
+        return (
+          <span className="whitespace-nowrap text-[13px] text-platform-muted">
+            {access || "—"}
+          </span>
+        );
+      },
+    },
+    {
+      key: "users",
+      header: "Users",
+      align: "right",
+      render: (plan) => (
+        <div className="whitespace-nowrap">
+          <div className="text-[13px] font-medium tabular-nums text-platform-ink">
+            {plan._count.subscriptions}
+          </div>
+          <div className="mt-0.5 text-[11px] text-platform-faint">
+            {plan._count.vouchers} voucher
+            {plan._count.vouchers === 1 ? "" : "s"}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (plan) => (
+        <StatusPill tone={plan.isActive ? "ok" : "neutral"}>
+          {plan.isActive ? "On sale" : "Withdrawn"}
+        </StatusPill>
+      ),
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (plan) => (
+        <Link
+          href={`/dashboard/plans/${plan.id}`}
+          className="inline-flex items-center rounded-lg border border-platform-line bg-platform-panel px-2.5 py-1 text-[12.5px] font-medium text-platform-ink transition-colors hover:border-platform-accent/50 hover:bg-platform-accent/[0.04]"
+        >
+          Edit
+        </Link>
+      ),
+    },
+  ];
+
   return (
     <>
       <PageHeader
-        title="Service catalogue"
-        description="The packages you sell, what they cost, and how customers connect."
-        action={
+        title="Packages"
+        description="The data packages you sell, their prices and speeds."
+        actions={
           <Link href="/dashboard/plans/new" className={ACTION_LINK}>
             <span aria-hidden className="text-base leading-none">
               +
@@ -35,126 +181,30 @@ export default async function PlansPage() {
       />
 
       {plans.length === 0 ? (
-        <section className="border-t border-zinc-800">
+        <Panel>
           <EmptyState
-            message="No packages yet. Create one to start selling."
+            title="No packages yet"
+            message="Create one to start selling."
             action={
               <Link href="/dashboard/plans/new" className={ACTION_LINK}>
                 Create the first package
               </Link>
             }
           />
-        </section>
+        </Panel>
       ) : (
-        <section className="border-t border-zinc-800">
-          <Table
-            headers={[
-              "Package",
-              "Price",
-              "Speed",
-              "Allowance",
-              "Sales",
-              "Access",
-              "Users",
-              "Status",
-              "",
-            ]}
-            columns={[
-              {},
-              {},
-              { hideBelow: "md" },
-              { hideBelow: "lg" },
-              { hideBelow: "lg" },
-              { hideBelow: "xl" },
-              { align: "right" },
-              {},
-              { align: "right" },
-            ]}
-          >
-            {plans.map((p) => {
-              const down = p.downloadKbps
-                ? `${(p.downloadKbps / 1000).toFixed(0)} Mbps`
-                : "—";
-              const up = p.uploadKbps
-                ? `${(p.uploadKbps / 1000).toFixed(0)} Mbps`
-                : "—";
-              const sales = [
-                ...(p.recurringEnabled ? ["Recurring"] : []),
-                ...(p.prepaidEnabled ? ["Prepaid"] : []),
-              ].join(" · ");
-              const access = [
-                ...(p.supportsPppoe ? ["PPPoE"] : []),
-                ...(p.supportsHotspot ? ["HotSpot"] : []),
-              ].join(" · ");
-              const displayedPriceMinor = p.recurringEnabled
-                ? p.priceMinor
-                : priceForSalesChannel(p, "prepaid");
-
-              return (
-                <tr key={p.id} className="align-top">
-                  <td className="px-3 py-3">
-                    <Link
-                      href={`/dashboard/plans/${p.id}`}
-                      className="block truncate text-[14px] font-semibold text-zinc-100 hover:text-emerald-400"
-                    >
-                      {p.name}
-                    </Link>
-                    <div className="mt-0.5 truncate font-mono text-[11px] text-zinc-500">
-                      {p.slug}
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3">
-                    <div className="text-[13px] font-medium text-zinc-100 tabular">
-                      {displayedPriceMinor === 0n
-                        ? "Free"
-                        : formatMoney(displayedPriceMinor)}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-zinc-500">
-                      {p.recurringEnabled ? "per month" : "prepaid"}
-                    </div>
-                  </td>
-                  <td className="hidden whitespace-nowrap px-3 py-3 text-[13px] text-zinc-300 md:table-cell">
-                    <div>↓ {down}</div>
-                    <div className="text-zinc-500">↑ {up}</div>
-                  </td>
-                  <td className="hidden whitespace-nowrap px-3 py-3 text-[13px] text-zinc-300 lg:table-cell">
-                    {p.dataCapBytes
-                      ? `${Number(p.dataCapBytes / (1024n * 1024n * 1024n))} GB`
-                      : "Unlimited"}
-                  </td>
-                  <td className="hidden whitespace-nowrap px-3 py-3 text-[13px] text-zinc-300 lg:table-cell">
-                    {sales || "—"}
-                  </td>
-                  <td className="hidden whitespace-nowrap px-3 py-3 text-[13px] text-zinc-300 xl:table-cell">
-                    {access || "—"}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right">
-                    <div className="text-[13px] font-medium text-zinc-100 tabular">
-                      {p._count.subscriptions}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-zinc-500">
-                      {p._count.vouchers} voucher
-                      {p._count.vouchers === 1 ? "" : "s"}
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3">
-                    <Badge value={p.isActive ? "active" : "cancelled"}>
-                      {p.isActive ? "On sale" : "Withdrawn"}
-                    </Badge>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right">
-                    <Link
-                      href={`/dashboard/plans/${p.id}`}
-                      className="inline-flex items-center rounded-panel border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[12.5px] font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:text-zinc-50"
-                    >
-                      Edit
-                    </Link>
-                  </td>
-                </tr>
-              );
-            })}
-          </Table>
-        </section>
+        <Panel
+          title={`All packages (${plans.length})`}
+          description="Open a package to edit it, push it to routers or withdraw it from sale."
+          bodyClassName="px-0 pb-2 sm:px-0 sm:pb-2"
+        >
+          <DataTable
+            columns={columns}
+            rows={plans}
+            rowKey={(plan) => plan.id}
+            caption="Packages"
+          />
+        </Panel>
       )}
     </>
   );

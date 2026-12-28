@@ -1,27 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { platformFocusRing } from "@/lib/platform/tokens";
 
 /**
- * The moves on one work order.
+ * The moves on one visit.
  *
- * The buttons offered are the moves the platform will accept from where the
- * order is now, and the rules for that live in lib/work-orders.ts — the
- * page and the route read the same list, so a button that is offered is a
- * button that works.
- *
- * A finished order has no buttons on it. It is finished: the visit
- * happened, and the platform does not move it again.
+ * The buttons offered are the moves the platform accepts from where the
+ * visit is now, so an offered button works. A finished visit has no move
+ * buttons. A visit that is still open can be given to a technician.
  */
 export function WorkOrderActions({
   workOrderId,
   moves,
+  canAssign,
   staff,
   currentAssignee,
 }: {
   workOrderId: string;
   moves: string[];
+  canAssign: boolean;
   staff: Array<{ id: string; fullName: string; role: string }>;
   currentAssignee: string | null;
 }) {
@@ -31,8 +30,12 @@ export function WorkOrderActions({
   const [error, setError] = useState<string | null>(null);
   const [assignee, setAssignee] = useState(currentAssignee ?? "");
 
-  if (moves.length === 0) {
-    return <span className="text-[11px] text-zinc-600">—</span>;
+  useEffect(() => {
+    setAssignee(currentAssignee ?? "");
+  }, [currentAssignee]);
+
+  if (moves.length === 0 && !canAssign) {
+    return <span className="text-[12px] text-platform-faint">Finished</span>;
   }
 
   async function act(action: string) {
@@ -56,7 +59,7 @@ export function WorkOrderActions({
         return;
       }
 
-      setMessage(data.detail ?? "Done.");
+      setMessage(data.detail ?? "Saved.");
       router.refresh();
     } catch {
       setError("Could not reach the platform.");
@@ -65,47 +68,67 @@ export function WorkOrderActions({
     }
   }
 
+  const smallButton =
+    "inline-flex h-8 shrink-0 items-center justify-center rounded-lg border px-2.5 text-[12px] font-medium transition-colors disabled:opacity-50";
+
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5">
-      {moves.includes("assign") ? (
-        <select
-          value={assignee}
-          onChange={(event) => setAssignee(event.target.value)}
-          aria-label="Assign this work order"
-          className="rounded-panel border border-zinc-800 bg-zinc-950 px-2 py-1 text-[12px] text-zinc-300"
-        >
-          <option value="">Unassigned</option>
-          {staff.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.fullName}
-            </option>
-          ))}
-        </select>
+    <div className="flex flex-col items-start gap-2 md:items-end">
+      {canAssign ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            value={assignee}
+            onChange={(event) => setAssignee(event.target.value)}
+            aria-label="Assign this visit"
+            disabled={busy}
+            className="h-8 max-w-[160px] rounded-lg border border-platform-line bg-platform-panel px-2 text-[12px] text-platform-ink outline-none focus:border-platform-accent"
+          >
+            <option value="">Not assigned</option>
+            {staff.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.fullName}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={busy || !assignee}
+            onClick={() => void act("assign")}
+            className={`${smallButton} border-platform-line bg-platform-panel text-platform-ink hover:border-platform-accent/60 ${platformFocusRing}`}
+          >
+            Assign
+          </button>
+        </div>
       ) : null}
 
-      {moves.map((move) => (
-        <button
-          key={move}
-          type="button"
-          disabled={busy || (move === "assign" && !assignee)}
-          onClick={() => act(move)}
-          className={
-            move === "cancel"
-              ? "rounded-panel border border-rose-500/40 bg-transparent px-2.5 py-1 text-[12px] font-medium text-rose-600 transition-colors hover:bg-rose-500/10 disabled:opacity-50"
-              : "rounded-panel border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[12px] font-medium text-zinc-200 transition-colors hover:border-emerald-500/40 hover:text-emerald-400 disabled:opacity-50"
-          }
-        >
-          {label(move)}
-        </button>
-      ))}
+      {moves.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {moves.map((move) => (
+            <button
+              key={move}
+              type="button"
+              disabled={busy}
+              onClick={() => void act(move)}
+              className={`${smallButton} ${platformFocusRing} ${
+                move === "cancel"
+                  ? "border-platform-line bg-platform-panel text-platform-danger hover:border-platform-danger/50 hover:bg-platform-danger/10"
+                  : move === "complete"
+                    ? "border-platform-ok/45 bg-platform-ok/10 text-platform-ok hover:bg-platform-ok/15"
+                    : "border-platform-accent/45 bg-platform-accent/10 text-platform-accent hover:bg-platform-accent/15"
+              }`}
+            >
+              {busy ? "Saving…" : label(move)}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {message ? (
-        <span className="w-full text-right text-[11.5px] text-emerald-400">
+        <span role="status" className="text-[11.5px] text-platform-ok">
           {message}
         </span>
       ) : null}
       {error ? (
-        <span className="w-full text-right text-[11.5px] text-rose-500">
+        <span role="alert" className="max-w-[220px] text-[11.5px] text-platform-danger">
           {error}
         </span>
       ) : null}
@@ -113,19 +136,16 @@ export function WorkOrderActions({
   );
 }
 
-/** The word on the button. */
 function label(move: string): string {
   switch (move) {
-    case "assign":
-      return "Assign";
     case "dispatch":
-      return "Dispatch";
+      return "Send technician";
     case "start":
-      return "Start";
+      return "Start work";
     case "complete":
-      return "Complete";
+      return "Mark complete";
     case "cancel":
-      return "Cancel";
+      return "Cancel visit";
     default:
       return move;
   }

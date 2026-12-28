@@ -107,7 +107,7 @@ async function syncRouter(
     device.routerPassword ??
     (device.routerUsername ? null : (process.env.ROUTEROS_PASSWORD ?? null));
 
-  if (!username || !storedPassword) {
+  if (!username || storedPassword === null) {
     await recordUsagePollFailure(
       tenantId, device.id, "No RouterOS credentials are configured.",
     );
@@ -136,7 +136,7 @@ async function syncRouter(
     return { outcome: "unknown", error, facts: null };
   }
 
-  if (!password) {
+  if (password === null) {
     await recordUsagePollFailure(
       tenantId, device.id, "No RouterOS credentials are configured.",
     );

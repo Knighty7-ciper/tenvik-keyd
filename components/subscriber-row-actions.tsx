@@ -2,18 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { platformFocusRing } from "@/lib/platform/tokens";
 
 /**
- * The quick actions on a row of the subscriber list.
+ * Pause and resume, straight from the list or the subscriber header.
  *
- * Pause and re-enable, from the list, without opening the profile. Those
- * are the two an operator needs when a customer rings and the account is
- * on the first page of results.
- *
- * A pause is the operator's decision and it survives a payment. A
- * suspension for non-payment is undone by the customer paying — and the
- * row says which one it is, so nobody re-enables a line the platform took
- * away for a reason that has not been fixed.
+ * A pause is the operator's decision and survives a payment. A line the
+ * platform suspended for non-payment comes back when the customer pays, so
+ * this button does not offer to undo that.
  */
 export function SubscriberRowActions({
   subscriptionId,
@@ -26,23 +22,15 @@ export function SubscriberRowActions({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 
   const isPaused = status === "suspended" && suspendReason === "operator_pause";
-
-  // A line the platform suspended for non-payment comes back when the
-  // customer pays. Re-enabling it by hand before they pay would undo the
-  // dunning decision — so the button is not offered.
   const canResume = isPaused;
-
-  // Pausing an active line, or taking a line the platform suspended into
-  // the operator's own hands. An operator-paused line is already paused,
-  // so it is not offered again.
   const canPause =
     !isPaused &&
     (status === "active" || status === "grace" || status === "suspended");
 
-  async function act(action: string) {
+  async function act(action: "pause" | "resume") {
     setBusy(true);
     setMessage(null);
 
@@ -57,42 +45,54 @@ export function SubscriberRowActions({
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setMessage(data.error ?? "That did not work.");
+        setMessage({ text: data.error ?? "That did not work.", error: true });
         return;
       }
 
-      setMessage(action === "pause" ? "Paused" : "Re-enabled");
+      setMessage({
+        text: action === "pause" ? "Paused" : "Re-enabled",
+        error: false,
+      });
       router.refresh();
     } catch {
-      setMessage("Could not reach the platform.");
+      setMessage({ text: "Could not reach the platform.", error: true });
     } finally {
       setBusy(false);
     }
   }
 
   if (status === "cancelled") {
-    return <span className="text-[11px] text-zinc-600">—</span>;
+    return <span className="text-[12px] text-platform-faint">Cancelled</span>;
   }
 
+  if (!canPause && !canResume) {
+    return null;
+  }
+
+  const buttonClass = `inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-platform-line bg-platform-panel px-3 text-[12px] font-medium transition-colors disabled:opacity-50 ${platformFocusRing}`;
+
   return (
-    <div className="flex items-center justify-end gap-1">
+    <div className="flex flex-wrap items-center justify-end gap-2">
       {message ? (
-        <span className="text-[12px] text-zinc-500">{message}</span>
+        <span
+          role={message.error ? "alert" : "status"}
+          className={`text-[11.5px] ${
+            message.error ? "text-platform-danger" : "text-platform-muted"
+          }`}
+        >
+          {message.text}
+        </span>
       ) : null}
 
       {canPause ? (
         <button
           type="button"
           disabled={busy}
-          onClick={() => act("pause")}
+          onClick={() => void act("pause")}
           aria-label="Pause this subscriber"
-          title="Pause this subscriber"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-panel border border-transparent text-zinc-500 transition-colors hover:border-zinc-800 hover:bg-zinc-800/60 hover:text-zinc-100 disabled:opacity-40"
+          className={`${buttonClass} text-platform-muted hover:border-platform-warn/50 hover:text-platform-warn`}
         >
-          <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden>
-            <rect x="4" y="3" width="3" height="10" rx="1" />
-            <rect x="9" y="3" width="3" height="10" rx="1" />
-          </svg>
+          {busy ? "Pausing…" : "Pause"}
         </button>
       ) : null}
 
@@ -100,14 +100,11 @@ export function SubscriberRowActions({
         <button
           type="button"
           disabled={busy}
-          onClick={() => act("resume")}
+          onClick={() => void act("resume")}
           aria-label="Re-enable this subscriber"
-          title="Re-enable this subscriber"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-panel border border-transparent text-zinc-500 transition-colors hover:border-zinc-800 hover:bg-zinc-800/60 hover:text-emerald-400 disabled:opacity-40"
+          className={`${buttonClass} text-platform-ink hover:border-platform-ok/60 hover:text-platform-ok`}
         >
-          <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden>
-            <path d="M5 3.2v9.6a.6.6 0 0 0 .92.5l7.2-4.8a.6.6 0 0 0 0-1l-7.2-4.8A.6.6 0 0 0 5 3.2Z" />
-          </svg>
+          {busy ? "Resuming…" : "Resume"}
         </button>
       ) : null}
     </div>

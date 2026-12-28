@@ -33,7 +33,7 @@ const emptyDraft: RouterDraft = {
   name: "",
   nasName: "",
   siteId: "",
-  routerUsername: "",
+  routerUsername: "admin",
   routerPassword: "",
   apiPort: "8728",
 };

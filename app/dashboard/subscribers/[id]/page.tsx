@@ -1,49 +1,84 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
-import { getSubscriber } from "@/lib/data";
+import { can } from "@/lib/routes";
+import { getSubscriber, listPlans, listSites } from "@/lib/data";
 import { withTenant } from "@/lib/db";
-import { listPlans, listSites } from "@/lib/data";
 import { formatMoney } from "@/lib/analytics";
 import { trialDaysRemaining } from "@/lib/billing/trial";
 import { projectPlanToAttributes } from "@/lib/radius/provisioner";
-import { Card, Table, Badge } from "@/components/ui";
 import { SubscriberEditForm } from "@/components/subscriber-edit-form";
 import { RadiusReadBack } from "@/components/radius-readback";
-import { PanelProblem } from "@/components/panel-status";
-import { loadTogether } from "@/lib/safe-load";
+import { load, loadTogether } from "@/lib/safe-load";
 import { SubscriberConnection } from "@/components/subscriber-connection";
 import { DetailTabs } from "@/components/console/detail-tabs";
 import { SubscriberActionsMenu } from "@/components/console/subscriber-actions-menu";
 import { PlanDialog } from "@/components/console/plan-dialog";
 import { DangerZone } from "@/components/console/danger-zone";
 import { parseDetailTab } from "@/lib/console/tabs";
-import { formatExpiry } from "@/lib/console/format";
-import { loadAccessAccounts, loadAccountOptions, formatBytes } from "@/lib/access-accounts";
+import {
+  accessTypeLabel,
+  describeSubscriberStatus,
+  formatDay,
+  formatExpiry,
+} from "@/lib/console/format";
+import {
+  loadAccessAccounts,
+  loadAccountOptions,
+  formatBytes,
+} from "@/lib/access-accounts";
 import { AccessAccountActions } from "@/components/access-account-actions";
 import { AccessAccountCreateForm } from "@/components/access-account-create-form";
+import {
+  DataTable,
+  EmptyState,
+  Panel,
+  StatusPill,
+} from "@/components/platform/ui";
+import {
+  platformFocusRing,
+  shellTokens,
+  type StatusTone,
+} from "@/lib/platform/tokens";
 
 export const dynamic = "force-dynamic";
+
+const INVOICE_STATUS: Record<string, { label: string; tone: StatusTone }> = {
+  paid: { label: "Paid", tone: "ok" },
+  open: { label: "Unpaid", tone: "info" },
+  overdue: { label: "Overdue", tone: "danger" },
+  draft: { label: "Draft", tone: "neutral" },
+  void: { label: "Void", tone: "neutral" },
+};
+
+const PAYMENT_STATUS: Record<string, { label: string; tone: StatusTone }> = {
+  success: { label: "Paid", tone: "ok" },
+  pending: { label: "Pending", tone: "warn" },
+  initiated: { label: "Started", tone: "warn" },
+  failed: { label: "Failed", tone: "danger" },
+  reversed: { label: "Reversed", tone: "danger" },
+};
+
+function titleCase(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function statusInfo(status: string, labels: Record<string, { label: string; tone: StatusTone }>) {
+  return (
+    labels[status] ?? {
+      label: titleCase(status.replace(/_/g, " ")),
+      tone: "neutral" as StatusTone,
+    }
+  );
+}
 
 /**
  * One subscriber's account.
  *
- * This is the screen an operator is on when a customer rings: "my internet
- * is down", "I paid but I am still locked out", "I overpaid last month".
- * Every one of those questions is answered here, and every action that
- * could follow is on the same page.
- *
- * WHAT IS ON IT
- * -------------
- *   Header    — who they are, what they are on, what they owe, and the two
- *               actions an operator reaches for, in one line.
- *   Tabs      — Overview (who and what), Billing (what they owe), Network
- *               (what the routers know), Edit (what can be changed).
- *
- * The page used to be ten cards stacked down the screen, with the same
- * data repeated in three of them — the name appeared in the header, in
- * "Account" and in "First / last". The tabs are the fix: each thing is in
- * one place, and the reader scrolls only when they mean to.
+ * The screen an operator opens when a customer calls: who they are, what
+ * they are on, what they owe, what the router knows and what can be
+ * changed. Tabs keep each answer in one place. Edit and account-changing
+ * actions only appear for staff who can manage subscribers.
  */
 export default async function SubscriberDetailPage({
   params,
@@ -57,6 +92,16 @@ export default async function SubscriberDetailPage({
   const activeTab = parseDetailTab(tab);
 
   const session = await requireStaff(`/dashboard/subscribers/${id}`);
+
+  // A malformed id cannot match a row, and Prisma rejects it before the
+  // query runs. Treat it as a missing subscriber instead of a broken page.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    notFound();
+  }
+
+  const canManage = can(session.role, "manageSubscribers");
+  const canViewBilling = can(session.role, "viewBilling");
+
   const loaded = await loadTogether([
     getSubscriber(session, id),
     listPlans(session),
@@ -65,59 +110,143 @@ export default async function SubscriberDetailPage({
     loadAccountOptions(session.tenantId),
   ] as const);
 
+  const backLink = (
+    <Link
+      href="/dashboard/subscribers"
+      className={`inline-flex items-center gap-1 text-[13px] font-medium text-platform-muted hover:text-platform-ink ${platformFocusRing}`}
+    >
+      <span aria-hidden>←</span> Subscribers
+    </Link>
+  );
+
   if (!loaded.ok) {
-    return <PanelProblem label="Subscriber" />;
+    return (
+      <div className="space-y-4">
+        {backLink}
+        <Panel title="Could not load this subscriber">
+          <EmptyState
+            title="Live data is unavailable"
+            message="Reload the page to try again."
+            action={
+              <a
+                href={`/dashboard/subscribers/${id}`}
+                className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+              >
+                Reload
+              </a>
+            }
+          />
+        </Panel>
+      </div>
+    );
   }
 
   const [sub, plans, sites, accessAccounts, accountOptions] = loaded.value;
 
   if (!sub) notFound();
-  const accessAccount = accessAccounts.find((account) => account.id === sub.id && account.accessType === sub.accessType) ?? null;
+  const accessAccount =
+    accessAccounts.find(
+      (account) => account.id === sub.id && account.accessType === sub.accessType,
+    ) ?? null;
   const canRevealAccessPassword = session.role === "admin" || session.role === "manager";
 
-  // The money: what is owed, what is overpaid, and the payments with the
-  // split of each one.
-  const money = await loadTogether([
-    withTenant(
-    session.tenantId,
-    async (tx) => {
-      const [payments, invoices, allocations, site] = await Promise.all([
-        tx.paymentIntent.findMany({
-          where: { customerId: sub.customerId },
-          orderBy: { createdAt: "desc" },
-          take: 20,
-        }),
-        tx.invoice.findMany({
-          where: { customerId: sub.customerId },
-          orderBy: { issuedAt: "desc" },
-          take: 10,
-        }),
-        tx.paymentAllocation.findMany({
-          where: { customerId: sub.customerId },
-          orderBy: { createdAt: "desc" },
-          take: 50,
-          include: { invoice: { select: { number: true } } },
-        }),
+  const [siteRead, billingRead] = await Promise.all([
+    load(
+      withTenant(session.tenantId, (tx) =>
         sub.siteId
           ? tx.site.findFirst({
               where: { id: sub.siteId, tenantId: session.tenantId },
             })
           : Promise.resolve(null),
-      ]);
-      return [payments, invoices, allocations, site] as const;
-    },
+      ),
     ),
-  ] as const);
+    canViewBilling
+      ? load(
+          withTenant(session.tenantId, async (tx) => {
+            const [payments, invoices, allocations, outstanding, invoiceCounts] =
+              await Promise.all([
+                tx.paymentIntent.findMany({
+                  where: { tenantId: session.tenantId, customerId: sub.customerId },
+                  orderBy: { createdAt: "desc" },
+                  take: 20,
+                }),
+                tx.invoice.findMany({
+                  where: { tenantId: session.tenantId, customerId: sub.customerId },
+                  orderBy: { issuedAt: "desc" },
+                  take: 10,
+                }),
+                tx.paymentAllocation.findMany({
+                  where: { tenantId: session.tenantId, customerId: sub.customerId },
+                  orderBy: { createdAt: "desc" },
+                  take: 50,
+                  include: { invoice: { select: { number: true } } },
+                }),
+                tx.invoice.aggregate({
+                  where: {
+                    tenantId: session.tenantId,
+                    customerId: sub.customerId,
+                    status: { in: ["open", "overdue"] },
+                  },
+                  _sum: { totalMinor: true, amountPaidMinor: true },
+                }),
+                tx.invoice.groupBy({
+                  by: ["status"],
+                  where: {
+                    tenantId: session.tenantId,
+                    customerId: sub.customerId,
+                    status: { notIn: ["draft", "void"] },
+                  },
+                  _count: { _all: true },
+                }),
+              ]);
+            return {
+              payments,
+              invoices,
+              allocations,
+              outstandingMinor:
+                (outstanding._sum.totalMinor ?? 0n) -
+                (outstanding._sum.amountPaidMinor ?? 0n),
+              invoiceCounts,
+            };
+          }),
+        )
+      : Promise.resolve({ ok: true as const, value: null }),
+  ]);
 
-  if (!money.ok) {
-    return <PanelProblem label="Subscriber" />;
+  if (!siteRead.ok || !billingRead.ok) {
+    return (
+      <div className="space-y-4">
+        {backLink}
+        <Panel title="Could not load this subscriber">
+          <EmptyState
+            title="Live data is unavailable"
+            message="Reload the page to try again."
+            action={
+              <a
+                href={`/dashboard/subscribers/${id}`}
+                className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+              >
+                Reload
+              </a>
+            }
+          />
+        </Panel>
+      </div>
+    );
   }
 
-  const [[payments, invoices, allocations, site]] = money.value;
-
-  const outstanding = invoices
-    .filter((i) => i.status === "open" || i.status === "overdue")
-    .reduce((sum, i) => sum + (i.totalMinor - i.amountPaidMinor), 0n);
+  const site = siteRead.value;
+  const payments = billingRead.value?.payments ?? [];
+  const invoices = billingRead.value?.invoices ?? [];
+  const allocations = billingRead.value?.allocations ?? [];
+  const invoiceCounts = billingRead.value?.invoiceCounts ?? [];
+  const outstanding = billingRead.value?.outstandingMinor ?? 0n;
+  const invoicePaidCount =
+    invoiceCounts.find((group) => group.status === "paid")?._count._all ?? 0;
+  const invoiceTotalCount = invoiceCounts.reduce(
+    (sum, group) => sum + group._count._all,
+    0,
+  );
 
   const credit = sub.customer.creditBalanceMinor;
 
@@ -132,14 +261,18 @@ export default async function SubscriberDetailPage({
 
   const trialDays = sub.trialEndsAt ? trialDaysRemaining(sub.trialEndsAt) : null;
   const expiry = formatExpiry(sub.currentPeriodEnd);
+  const status = describeSubscriberStatus({
+    status: sub.status,
+    isTrial: sub.isTrial,
+    suspendReason: sub.suspendReason,
+    trialDays,
+  });
 
-  // The days since the service went live — "how long have we had them".
   const daysSinceInstall = Math.max(
     0,
     Math.floor((Date.now() - sub.installedAt.getTime()) / 86400000),
   );
 
-  // The split of a payment, keyed by the payment it came from.
   const allocationsByPayment = new Map<string, typeof allocations>();
   for (const allocation of allocations) {
     const list = allocationsByPayment.get(allocation.paymentIntentId) ?? [];
@@ -147,56 +280,90 @@ export default async function SubscriberDetailPage({
     allocationsByPayment.set(allocation.paymentIntentId, list);
   }
 
-  const statusLabel = sub.isTrial
-    ? "Trial"
-    : sub.suspendReason === "operator_pause"
-      ? "Paused"
-      : sub.status.replace(/_/g, " ");
+  const paymentRows = payments.map((payment) => {
+    const slices = allocationsByPayment.get(payment.id) ?? [];
+    const applied = slices
+      .filter((slice) => slice.kind === "invoice")
+      .map((slice) =>
+        slice.invoice?.number
+          ? `${slice.invoice.number} (${formatMoney(slice.amountMinor)})`
+          : null,
+      )
+      .filter((value): value is string => value !== null);
+    const creditSlice = slices.find((slice) => slice.kind === "credit");
+    const state = statusInfo(payment.status, PAYMENT_STATUS);
+    return {
+      id: payment.id,
+      amountMinor: payment.amountMinor,
+      appliedText:
+        applied.length > 0
+          ? applied.join(", ")
+          : slices.length === 0
+            ? "Not applied yet"
+            : "—",
+      creditMinor: creditSlice?.amountMinor ?? null,
+      statusLabel: state.label,
+      statusTone: state.tone,
+      receipt: payment.mpesaReceiptNumber ?? "—",
+      date: formatDay(payment.settledAt ?? payment.createdAt),
+    };
+  });
+
+  const connectionType = sub.connectionType
+    ? titleCase(sub.connectionType.replace(/_/g, " "))
+    : "Not set";
+  const paidUntil = formatDay(sub.currentPeriodEnd);
 
   return (
-    <>
-      <header className="mb-5">
-        <div className="mb-3">
-          <Link
-            href="/dashboard/subscribers"
-            className="text-[13px] text-zinc-500 hover:text-zinc-100"
-          >
-            ← All users
-          </Link>
-        </div>
+    <div className="space-y-5">
+      <header>
+        {backLink}
 
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="mt-2.5 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-display text-[26px] font-semibold leading-[1.1] tracking-[-0.03em] text-zinc-50 sm:text-[32px]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-platform-ink sm:text-[28px]">
                 {sub.customer.fullName}
               </h1>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-medium text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                {statusLabel}
-              </span>
+              <StatusPill tone={status.tone}>{status.label}</StatusPill>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-zinc-500">
-              <span className="font-mono text-[12.5px] text-zinc-400">
-                {sub.customer.accountNumber}
-              </span>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-platform-muted">
+              <span className="font-mono text-[12.5px]">{sub.customer.accountNumber}</span>
               <span>{sub.plan.name}</span>
-              <span>Paid until {expiry.label}</span>
               <span>
-                Owes{" "}
-                <span
-                  className={
-                    outstanding > 0n ? "text-amber-500" : "text-zinc-400"
-                  }
-                >
-                  {outstanding > 0n ? formatMoney(outstanding) : "nothing"}
-                </span>
+                Paid until {paidUntil}
+                {expiry.tone !== "neutral" ? (
+                  <span
+                    className={
+                      expiry.tone === "bad"
+                        ? " font-medium text-platform-danger"
+                        : " font-medium text-platform-warn"
+                    }
+                  >
+                    {" "}
+                    · {titleCase(expiry.label)}
+                  </span>
+                ) : null}
               </span>
+              {canViewBilling ? (
+                <span>
+                  Owes{" "}
+                  <span
+                    className={
+                      outstanding > 0n
+                        ? "font-medium text-platform-warn"
+                        : "text-platform-ink"
+                    }
+                  >
+                    {outstanding > 0n ? formatMoney(outstanding) : "nothing"}
+                  </span>
+                </span>
+              ) : null}
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2">
             <SubscriberActionsMenu
               subscriptionId={sub.id}
               status={sub.status}
@@ -205,13 +372,14 @@ export default async function SubscriberDetailPage({
               accountNumber={sub.customer.accountNumber}
               currentPeriodEnd={sub.currentPeriodEnd.toISOString()}
               canRenew={["admin", "manager", "accountant"].includes(session.role)}
+              canManage={canManage}
               isTrial={sub.isTrial}
             />
           </div>
         </div>
 
         {sub.customer.isStaff ? (
-          <p className="mt-4 rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 text-[12.5px] text-zinc-500">
+          <p className="mt-3 inline-flex rounded-lg border border-platform-line bg-platform-elevated px-3 py-1.5 text-[12.5px] text-platform-muted">
             Staff account — on the network, not billed.
           </p>
         ) : null}
@@ -219,402 +387,442 @@ export default async function SubscriberDetailPage({
         {renewed ? (
           <p
             role="status"
-            className={`mt-4 rounded-panel border px-3 py-2 text-[12.5px] ${
+            className={`mt-3 rounded-xl border px-3.5 py-2.5 text-[13px] ${
               renewed === "1"
-                ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-300"
-                : "border-rose-500/30 bg-rose-500/5 text-rose-300"
+                ? "border-platform-ok/35 bg-platform-ok/10 text-platform-ok"
+                : "border-platform-danger/35 bg-platform-danger/10 text-platform-danger"
             }`}
           >
             {renewed === "1"
-              ? "Subscription renewed and the new invoice was issued."
+              ? "Subscription renewed and the new bill was issued."
               : message ?? "The subscription could not be renewed."}
           </p>
         ) : null}
 
         <div className="mt-5">
-          <DetailTabs id={sub.id} active={activeTab} />
+          <DetailTabs
+            id={sub.id}
+            active={activeTab}
+            canEdit={canManage}
+            canViewBilling={canViewBilling}
+          />
         </div>
       </header>
 
       {activeTab === "overview" ? (
-        <div className="grid items-start gap-3 lg:grid-cols-3">
-          <Card title="Account">
-            <dl className="space-y-2 text-sm">
-              <Row
-                label="Account number"
-                value={sub.customer.accountNumber}
-                mono
-              />
-              <Row label="Phone" value={sub.customer.phone ?? "—"} />
-              <Row label="Email" value={sub.customer.email ?? "—"} />
-              <Row label="Location" value={sub.customer.location ?? "—"} />
-              <Row
-                label="Coordinates"
-                value={
-                  sub.customer.latitude !== null &&
-                  sub.customer.longitude !== null
-                    ? `${sub.customer.latitude.toFixed(4)}, ${sub.customer.longitude.toFixed(4)}`
-                    : "—"
-                }
-                mono
-              />
-              <Row label="Site" value={site ? site.name : "not set"} />
-              <Row label="KRA PIN" value={sub.customer.kraPin ?? "not set"} mono />
-              <Row
-                label="Billed"
-                value={sub.customer.isStaff ? "no — staff" : "yes, monthly"}
-              />
-            </dl>
-          </Card>
-
-          <Card title="Service">
-            <dl className="space-y-2 text-sm">
-              <Row
-                label="Package"
-                value={
-                  <span className="flex items-center justify-end gap-3">
-                    {sub.plan.name}
-                  </span>
-                }
-              />
-              <Row
-                label="Price"
-                value={
-                  sub.plan.priceMinor === 0n
-                    ? "Free"
-                    : `${formatMoney(sub.plan.priceMinor)} / month`
-                }
-              />
-              <Row
-                label="Paid until"
-                value={
-                  // Outside the warning window the label IS the date, so
-                  // showing both would print the date twice.
-                  expiry.tone === "neutral"
-                    ? sub.currentPeriodEnd.toISOString().slice(0, 10)
-                    : `${sub.currentPeriodEnd.toISOString().slice(0, 10)} (${expiry.label})`
-                }
-              />
-              <Row
-                label="Installed"
-                value={`${sub.installedAt.toISOString().slice(0, 10)} (${daysSinceInstall}d ago)`}
-              />
-              <Row label="Auto-renew" value={sub.autoRenew ? "yes" : "no"} />
-              {trialDays !== null ? (
+        <>
+          <div
+            className={`grid items-start gap-4 ${
+              canViewBilling ? "lg:grid-cols-3" : "lg:grid-cols-2"
+            }`}
+          >
+            <Panel title="Customer">
+              <dl className="space-y-2.5">
+                <Row label="Account number" value={sub.customer.accountNumber} mono />
+                <Row label="Phone" value={sub.customer.phone ?? "—"} />
+                <Row label="Email" value={sub.customer.email ?? "—"} />
+                <Row label="Location" value={sub.customer.location ?? "—"} />
                 <Row
-                  label="Trial ends"
-                  value={`${sub.trialEndsAt!.toISOString().slice(0, 10)} (${trialDays < 0 ? "ended" : `${trialDays}d left`})`}
+                  label="Coordinates"
+                  value={
+                    sub.customer.latitude !== null && sub.customer.longitude !== null
+                      ? `${sub.customer.latitude.toFixed(4)}, ${sub.customer.longitude.toFixed(4)}`
+                      : "—"
+                  }
+                  mono
                 />
-              ) : null}
-              <Row
-                label="Connected"
-                value={
-                  sub.connectionType
-                    ? sub.connectionType.replace(/_/g, " ")
-                    : "not set"
-                }
-              />
-            </dl>
-          </Card>
+                <Row label="Site" value={site ? site.name : "Not set"} />
+                <Row label="KRA PIN" value={sub.customer.kraPin ?? "Not set"} mono />
+                <Row
+                  label="Billing"
+                  value={sub.customer.isStaff ? "Not billed (staff)" : "Monthly bill"}
+                />
+              </dl>
+            </Panel>
 
-          <Card title="Money" description="What they owe and what they have paid">
-            <dl className="space-y-2 text-sm">
-              <Row
-                label="Owes"
-                value={
-                  outstanding > 0n ? (
-                    <span className="text-amber-500">{formatMoney(outstanding)}</span>
-                  ) : (
-                    <span className="text-emerald-400">nothing</span>
-                  )
-                }
-              />
-              <Row
-                label="Credit"
-                value={
-                  credit > 0n ? (
-                    <span className="text-emerald-400">{formatMoney(credit)}</span>
-                  ) : (
-                    "—"
-                  )
-                }
-              />
-              {credit > 0n ? (
-                <p className="pt-1 text-[12px] text-zinc-500">
-                  Held as credit. Applied to the next invoice.
-                </p>
-              ) : null}
-              <Row
-                label="Invoices"
-                value={`${invoices.filter((i) => i.status === "paid").length} paid of ${invoices.length}`}
-              />
-            </dl>
-          </Card>
-        </div>
+            <Panel title="Internet plan">
+              <dl className="space-y-2.5">
+                <Row label="Package" value={sub.plan.name} />
+                <Row
+                  label="Price"
+                  value={
+                    sub.plan.priceMinor === 0n
+                      ? "Free"
+                      : `${formatMoney(sub.plan.priceMinor)} a month`
+                  }
+                />
+                <Row
+                  label="Paid until"
+                  value={
+                    expiry.tone === "neutral"
+                      ? paidUntil
+                      : `${paidUntil} (${expiry.label})`
+                  }
+                />
+                <Row
+                  label="Installed"
+                  value={
+                    daysSinceInstall === 0
+                      ? `${formatDay(sub.installedAt)} (today)`
+                      : `${formatDay(sub.installedAt)} (${daysSinceInstall} days ago)`
+                  }
+                />
+                <Row label="Auto-renew" value={sub.autoRenew ? "Yes" : "No"} />
+                {trialDays !== null ? (
+                  <Row
+                    label="Trial ends"
+                    value={`${formatDay(sub.trialEndsAt!)} (${
+                      trialDays < 0 ? "ended" : `${trialDays} days left`
+                    })`}
+                  />
+                ) : null}
+                <Row label="Connection" value={`${accessTypeLabel(sub.accessType)} · ${connectionType}`} />
+              </dl>
+            </Panel>
+
+            {canViewBilling ? (
+              <Panel title="Money">
+                <dl className="space-y-2.5">
+                  <Row
+                    label="Owes"
+                    value={
+                      outstanding > 0n ? (
+                        <span className="font-medium text-platform-warn">
+                          {formatMoney(outstanding)}
+                        </span>
+                      ) : (
+                        <span className="text-platform-ok">Nothing</span>
+                      )
+                    }
+                  />
+                  <Row
+                    label="Credit balance"
+                    value={
+                      credit > 0n ? (
+                        <span className="text-platform-ok">{formatMoney(credit)}</span>
+                      ) : (
+                        "—"
+                      )
+                    }
+                  />
+                  {credit > 0n ? (
+                    <p className="text-[12px] text-platform-muted">
+                      Kept as credit and used on the next bill.
+                    </p>
+                  ) : null}
+                  <Row
+                    label="Bills"
+                    value={`${invoicePaidCount} paid of ${invoiceTotalCount}`}
+                  />
+                </dl>
+              </Panel>
+            ) : null}
+          </div>
+
+          {canManage ? (
+            <DangerZone
+              subscriptionId={sub.id}
+              accountNumber={sub.customer.accountNumber}
+            />
+          ) : null}
+        </>
       ) : null}
 
-      {activeTab === "billing" ? (
-        <div className="grid gap-3 lg:grid-cols-2">
-          <Card title="Bills">
-            {invoices.length === 0 ? (
-              <p className="py-6 text-center text-sm text-zinc-500">
-                No invoices yet.
-              </p>
-            ) : (
-              <Table
-                headers={["Number", "Total", "Paid", "Status", "Issued"]}
-                columns={[
-                  {},
-                  { align: "right", numeric: true },
-                  { align: "right", numeric: true },
-                  {},
-                  {},
-                ]}
-              >
-                {invoices.map((invoice) => (
-                  <tr key={invoice.id} className="transition-colors hover:bg-zinc-800/25">
-                    <td className="px-3 py-2.5 font-mono text-[12.5px] text-zinc-200">
-                      {invoice.number}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular text-zinc-300">
-                      {formatMoney(invoice.totalMinor)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular text-zinc-400">
+      {activeTab === "billing" && !canViewBilling ? (
+        <Panel>
+          <EmptyState
+            title="Bills are not available for your role"
+            message="Ask an administrator or accountant for billing details."
+          />
+        </Panel>
+      ) : null}
+
+      {activeTab === "billing" && canViewBilling ? (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <Panel title="Bills">
+            <DataTable
+              dense
+              caption="Bills for this customer"
+              rowKey={(row) => row.id}
+              rows={invoices}
+              empty="No bills yet."
+              columns={[
+                {
+                  key: "number",
+                  header: "Number",
+                  render: (invoice) => (
+                    <span className="font-mono text-[12px]">{invoice.number}</span>
+                  ),
+                },
+                {
+                  key: "total",
+                  header: "Total",
+                  numeric: true,
+                  render: (invoice) => formatMoney(invoice.totalMinor),
+                },
+                {
+                  key: "paid",
+                  header: "Paid",
+                  numeric: true,
+                  render: (invoice) => (
+                    <span className="text-platform-muted">
                       {formatMoney(invoice.amountPaidMinor)}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <Badge value={invoice.status} />
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-[12px] text-zinc-500">
-                      {invoice.issuedAt.toISOString().slice(0, 10)}
-                    </td>
-                  </tr>
-                ))}
-              </Table>
-            )}
-          </Card>
+                    </span>
+                  ),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (invoice) => {
+                    const state = statusInfo(invoice.status, INVOICE_STATUS);
+                    return <StatusPill tone={state.tone}>{state.label}</StatusPill>;
+                  },
+                },
+                {
+                  key: "issued",
+                  header: "Issued",
+                  render: (invoice) => (
+                    <span className="whitespace-nowrap text-platform-muted">
+                      {formatDay(invoice.issuedAt)}
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </Panel>
 
-          <Card
-            title="Payments"
-            description="What each payment settled, and what it left behind"
-          >
-            {payments.length === 0 ? (
-              <p className="py-6 text-center text-sm text-zinc-500">
-                No payment attempts yet.
-              </p>
-            ) : (
-              <Table
-                headers={["Amount", "Applied to", "Status", "Receipt", "Date"]}
-                columns={[
-                  { align: "right", numeric: true },
-                  {},
-                  {},
-                  {},
-                  {},
-                ]}
-              >
-                {payments.map((payment) => {
-                  const slices = allocationsByPayment.get(payment.id) ?? [];
-                  const applied = slices
-                    .filter((s) => s.kind === "invoice")
-                    .map((s) =>
-                      s.invoice?.number
-                        ? `${s.invoice.number} (${formatMoney(s.amountMinor)})`
-                        : null,
-                    )
-                    .filter((v): v is string => v !== null);
-                  const creditSlice = slices.find((s) => s.kind === "credit");
-
-                  return (
-                    <tr key={payment.id} className="transition-colors hover:bg-zinc-800/25">
-                      <td className="px-3 py-2.5 text-right tabular text-zinc-200">
-                        {formatMoney(payment.amountMinor)}
-                      </td>
-                      <td className="px-3 py-2.5 text-zinc-400">
-                        {applied.length > 0 ? (
-                          applied.join(", ")
-                        ) : slices.length === 0 ? (
-                          <span className="text-zinc-600">not yet applied</span>
-                        ) : (
-                          <span className="text-zinc-600">—</span>
-                        )}
-                        {creditSlice ? (
-                          <span className="block text-[12px] text-zinc-500">
-                            {formatMoney(creditSlice.amountMinor)} held as credit
-                          </span>
-                        ) : null}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <Badge value={payment.status} />
-                      </td>
-                      <td className="px-3 py-2.5 font-mono text-[12px] text-zinc-500">
-                        {payment.mpesaReceiptNumber ?? "—"}
-                      </td>
-                      <td className="px-3 py-2.5 font-mono text-[12px] text-zinc-500">
-                        {payment.createdAt.toISOString().slice(0, 10)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </Table>
-            )}
-          </Card>
+          <Panel title="Payments">
+            <DataTable
+              dense
+              caption="Payments from this customer"
+              rowKey={(row) => row.id}
+              rows={paymentRows}
+              empty="No payments yet."
+              columns={[
+                {
+                  key: "amount",
+                  header: "Amount",
+                  numeric: true,
+                  render: (row) => formatMoney(row.amountMinor),
+                },
+                {
+                  key: "applied",
+                  header: "Used for",
+                  render: (row) => (
+                    <div className="min-w-0">
+                      <div className={row.appliedText === "Not applied yet" ? "text-platform-faint" : "text-platform-ink"}>
+                        {row.appliedText}
+                      </div>
+                      {row.creditMinor !== null ? (
+                        <div className="mt-0.5 text-[11.5px] text-platform-muted">
+                          {formatMoney(row.creditMinor)} kept as credit
+                        </div>
+                      ) : null}
+                    </div>
+                  ),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (row) => (
+                    <StatusPill tone={row.statusTone}>{row.statusLabel}</StatusPill>
+                  ),
+                },
+                {
+                  key: "receipt",
+                  header: "Receipt",
+                  render: (row) => (
+                    <span className="font-mono text-[11.5px] text-platform-muted">
+                      {row.receipt}
+                    </span>
+                  ),
+                },
+                {
+                  key: "date",
+                  header: "Date",
+                  render: (row) => (
+                    <span className="whitespace-nowrap text-platform-muted">{row.date}</span>
+                  ),
+                },
+              ]}
+            />
+          </Panel>
         </div>
       ) : null}
 
       {activeTab === "network" ? (
-        <div className="grid gap-3 lg:grid-cols-2">
-          <Card
-            title="RADIUS projection"
-            description="What the network will be told"
-          >
-            <Table headers={["Attribute", "Value"]}>
-              {attrs.map((a) => (
-                <tr key={a.attribute}>
-                  <td className="px-3 py-2 font-mono text-[11.5px] text-zinc-400">
-                    {a.attribute}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-[11.5px] text-emerald-400">
-                    {a.value}
-                  </td>
-                </tr>
-              ))}
-              <tr>
-                <td className="px-3 py-2 font-mono text-[11.5px] text-zinc-400">
-                  Session-Timeout
-                </td>
-                <td className="px-3 py-2 font-mono text-[11.5px] text-zinc-500">
-                  per plan
-                </td>
-              </tr>
-            </Table>
-          </Card>
-
-          <Card
-            title="What FreeRADIUS holds"
-            description="Read the account back and compare it"
-          >
-            <RadiusReadBack subscriptionId={sub.id} />
-          </Card>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <SubscriberConnection subscriptionId={sub.id} />
 
           {accessAccount ? (
-            <Card
-              title={sub.accessType === "hotspot" ? "Hotspot login" : "PPPoE login"}
-              description="Credential state, usage, provisioning and actions for this user's network login"
+            <Panel
+              title={sub.accessType === "hotspot" ? "Hotspot login" : "Internet login"}
+              description="Username, status and actions for this customer's login."
             >
-              <div className="mb-4 grid gap-3 text-xs text-zinc-400 sm:grid-cols-3">
-                <div><span className="text-zinc-600">Username</span><div className="mt-1 font-mono text-zinc-100">{accessAccount.username}</div></div>
-                <div><span className="text-zinc-600">Network state</span><div className="mt-1 text-zinc-100">{accessAccount.status}</div></div>
-                <div><span className="text-zinc-600">Traffic</span><div className="mt-1 text-zinc-100">{accessAccount.sessions} sessions · {formatBytes(accessAccount.bytesIn)} in / {formatBytes(accessAccount.bytesOut)} out</div></div>
-              </div>
-              {session.role === "accountant" ? (
-                <p className="text-xs text-zinc-500">Credential actions are restricted to network operators.</p>
+              <dl className="mb-4 grid gap-3 sm:grid-cols-3">
+                <div className="min-w-0">
+                  <dt className="text-[12px] text-platform-faint">Username</dt>
+                  <dd className="mt-0.5 truncate font-mono text-[12.5px] text-platform-ink">
+                    {accessAccount.username}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-[12px] text-platform-faint">Status</dt>
+                  <dd className="mt-0.5 text-[13px] text-platform-ink">
+                    {titleCase(accessAccount.status)}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-[12px] text-platform-faint">Usage</dt>
+                  <dd className="mt-0.5 text-[12.5px] text-platform-ink">
+                    {accessAccount.sessions} sessions · {formatBytes(accessAccount.bytesIn + accessAccount.bytesOut)}
+                  </dd>
+                </div>
+              </dl>
+              {canManage ? (
+                <div className="border-t border-platform-line pt-2">
+                  <AccessAccountActions
+                    accountId={accessAccount.id}
+                    username={accessAccount.username}
+                    status={accessAccount.status}
+                    hasPassword={accessAccount.hasPassword}
+                    canReveal={canRevealAccessPassword}
+                  />
+                </div>
               ) : (
-                <AccessAccountActions
-                  accountId={accessAccount.id}
-                  username={accessAccount.username}
-                  status={accessAccount.status}
-                  hasPassword={accessAccount.hasPassword}
-                  canReveal={canRevealAccessPassword}
-                />
+                <p className="text-[12.5px] text-platform-muted">
+                  Only staff who manage subscribers can change this login.
+                </p>
               )}
-            </Card>
-          ) : session.role === "accountant" ? (
-            <Card title="Network login" description="Credential management is restricted to network operators.">
-              <p className="text-xs text-zinc-500">No network login is attached to this user yet.</p>
-            </Card>
-          ) : (
-            <Card title="Create network login" description="Attach PPPoE or Hotspot credentials to this user.">
+            </Panel>
+          ) : canManage ? (
+            <Panel
+              title="Internet login"
+              description="Give this customer a login for the network."
+            >
               <AccessAccountCreateForm
                 fixedAccessType={sub.accessType === "hotspot" ? "hotspot" : "pppoe"}
-                subscribers={accountOptions.subscribers.filter((item) => item.id === sub.id && item.accessType === sub.accessType)}
+                subscribers={accountOptions.subscribers.filter(
+                  (item) => item.id === sub.id && item.accessType === sub.accessType,
+                )}
                 routers={accountOptions.routers}
               />
-            </Card>
+            </Panel>
+          ) : (
+            <Panel title="Internet login">
+              <EmptyState message="No internet login is attached to this customer yet." />
+            </Panel>
           )}
 
-          <SubscriberConnection subscriptionId={sub.id} />
+          <Panel
+            title="Plan settings for the router"
+            description="The speed and data limits this package sends to the network."
+          >
+            <dl className="divide-y divide-platform-line text-[12.5px]">
+              {attrs.map((attribute) => (
+                <div
+                  key={attribute.attribute}
+                  className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                >
+                  <dt className="font-mono text-platform-muted">{attribute.attribute}</dt>
+                  <dd className="text-right font-mono text-platform-ink">{attribute.value}</dd>
+                </div>
+              ))}
+              <div className="flex items-start justify-between gap-3 py-2 last:pb-0">
+                <dt className="font-mono text-platform-muted">Session-Timeout</dt>
+                <dd className="text-right font-mono text-platform-muted">per package</dd>
+              </div>
+            </dl>
+          </Panel>
+
+          <Panel
+            title="Router copy check"
+            description="Read the account back and compare it with the package."
+          >
+            <RadiusReadBack subscriptionId={sub.id} />
+          </Panel>
         </div>
       ) : null}
 
       {activeTab === "edit" ? (
-        <div className="grid gap-3 lg:grid-cols-2">
-          <Card title="Edit the details" description="Name, contact, site and username">
-            <SubscriberEditForm
-              subscriptionId={sub.id}
-              accountNumber={sub.customer.accountNumber}
-              customer={{
-                firstName: sub.customer.firstName,
-                lastName: sub.customer.lastName,
-                fullName: sub.customer.fullName,
-                phone: sub.customer.phone,
-                email: sub.customer.email,
-                location: sub.customer.location,
-                latitude: sub.customer.latitude,
-                longitude: sub.customer.longitude,
-                kraPin: sub.customer.kraPin,
-              }}
-              subscription={{
-                radiusUsername: sub.radiusUsername,
-                authAuthority: sub.authAuthority,
-                resolvedAuthAuthority: sub.radiusProvision?.resolvedAuthAuthority ?? null,
-                accountingSource: sub.radiusProvision?.accountingSource ?? null,
-                provisionState: sub.radiusProvision?.state ?? null,
-                provisionAppliedAt: sub.radiusProvision?.appliedAt ?? null,
-                siteId: sub.siteId,
-                connectionType: sub.connectionType,
-              }}
-              sites={sites.map((s) => ({
-                id: s.id,
-                name: s.name,
-                region: s.region,
-              }))}
-            />
-          </Card>
-
-          <Card title="Change plan" description="Prorated immediately or at period end">
-            <p className="text-[13px] text-zinc-500">
-              This account is on{" "}
-              <span className="text-zinc-200">{sub.plan.name}</span> at{" "}
-              <span className="tabular text-zinc-200">
-                {sub.plan.priceMinor === 0n
-                  ? "no charge"
-                  : `${formatMoney(sub.plan.priceMinor)} / month`}
-              </span>
-              .
-            </p>
-            <div className="mt-3">
-              <PlanDialog
+        canManage ? (
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            <Panel
+              title="Customer and connection details"
+              description="Name, contact, site and internet username."
+            >
+              <SubscriberEditForm
                 subscriptionId={sub.id}
-                currentPlanId={sub.planId}
-                plans={plans.map((p) => ({
-                  id: p.id,
-                  name: p.name,
-                  priceMinor: p.priceMinor,
+                accountNumber={sub.customer.accountNumber}
+                customer={{
+                  firstName: sub.customer.firstName,
+                  lastName: sub.customer.lastName,
+                  fullName: sub.customer.fullName,
+                  phone: sub.customer.phone,
+                  email: sub.customer.email,
+                  location: sub.customer.location,
+                  latitude: sub.customer.latitude,
+                  longitude: sub.customer.longitude,
+                  kraPin: sub.customer.kraPin,
+                }}
+                subscription={{
+                  radiusUsername: sub.radiusUsername,
+                  authAuthority: sub.authAuthority,
+                  resolvedAuthAuthority: sub.radiusProvision?.resolvedAuthAuthority ?? null,
+                  accountingSource: sub.radiusProvision?.accountingSource ?? null,
+                  provisionState: sub.radiusProvision?.state ?? null,
+                  provisionAppliedAt: sub.radiusProvision?.appliedAt ?? null,
+                  siteId: sub.siteId,
+                  connectionType: sub.connectionType,
+                }}
+                sites={sites.map((entry) => ({
+                  id: entry.id,
+                  name: entry.name,
+                  region: entry.region,
                 }))}
               />
-            </div>
-          </Card>
-        </div>
-      ) : null}
+            </Panel>
 
-      {activeTab === "overview" ? (
-        <DangerZone
-          subscriptionId={sub.id}
-          accountNumber={sub.customer.accountNumber}
-        />
+            <Panel
+              title="Package"
+              description="Move to another package now or at the end of the paid period."
+            >
+              <p className="text-[13px] text-platform-muted">
+                This account is on{" "}
+                <span className="font-medium text-platform-ink">{sub.plan.name}</span> at{" "}
+                <span className="tabular-nums text-platform-ink">
+                  {sub.plan.priceMinor === 0n
+                    ? "no charge"
+                    : `${formatMoney(sub.plan.priceMinor)} a month`}
+                </span>
+                .
+              </p>
+              <div className="mt-3">
+                <PlanDialog
+                  subscriptionId={sub.id}
+                  currentPlanId={sub.planId}
+                  plans={plans.map((plan) => ({
+                    id: plan.id,
+                    name: plan.name,
+                    priceMinor: plan.priceMinor,
+                  }))}
+                />
+              </div>
+            </Panel>
+          </div>
+        ) : (
+          <Panel>
+            <EmptyState
+              title="View only"
+              message="Only staff who manage subscribers can edit this account."
+            />
+          </Panel>
+        )
       ) : null}
-    </>
+    </div>
   );
 }
 
-/**
- * A label and a value.
- *
- * The old helper set the monospaced face on EVERY value, which is why the
- * subscriber's name, phone and email all read as terminal output. Mono is
- * now opt-in, and is used only where the value is an identifier.
- */
 function Row({
   label,
   value,
@@ -622,15 +830,14 @@ function Row({
 }: {
   label: string;
   value: React.ReactNode;
-  /** Mono is for identifiers — account numbers, PINs, coordinates. */
   mono?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="shrink-0 text-[13px] text-zinc-500">{label}</dt>
+    <div className="flex items-start justify-between gap-3">
+      <dt className="shrink-0 text-[12.5px] text-platform-muted">{label}</dt>
       <dd
-        className={`truncate text-[13.5px] text-zinc-200 ${
-          mono ? "font-mono text-[12.5px]" : ""
+        className={`min-w-0 truncate text-right text-[13px] text-platform-ink ${
+          mono ? "font-mono text-[12px]" : ""
         }`}
       >
         {value}

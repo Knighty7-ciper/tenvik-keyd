@@ -114,7 +114,7 @@ export async function POST(req: Request) {
   // that was registered before the platform stored them.
   const username = target.routerUsername ?? process.env.ROUTEROS_USER ?? null;
   const password = target.routerPassword ?? process.env.ROUTEROS_PASSWORD ?? null;
-  if (!username || !password) {
+  if (!username || password === null) {
     return json(
       {
         error:

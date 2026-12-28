@@ -1,7 +1,7 @@
 import { requireStaff } from "@/lib/auth";
 import { withTenant } from "@/lib/db";
 import { formatMoney } from "@/lib/analytics";
-import { Card, Table, Badge, PageHeader, EmptyState, StatStrip } from "@/components/ui";
+import { Card, Table, Badge, SectionHeading, EmptyState, StatStrip } from "@/components/ui";
 
 export async function InvoicesSection() {
   const session = await requireStaff("/dashboard/invoices");
@@ -31,7 +31,10 @@ export async function InvoicesSection() {
 
   return (
     <>
-      <PageHeader title="Invoices" description="Bills raised, payments applied and balances still due." />
+      <SectionHeading className="mb-1">Invoices</SectionHeading>
+      <p className="mb-4 text-[13px] text-platform-muted">
+        Bills raised, payments applied and balances still due.
+      </p>
 
       <StatStrip
         className="mb-7"

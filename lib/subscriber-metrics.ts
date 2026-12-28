@@ -47,6 +47,16 @@ export interface SubscriberFacts {
   id: string;
   accountNumber: string;
   name: string;
+  phone: string | null;
+  location: string | null;
+  isStaff: boolean;
+  radiusUsername: string;
+  planName: string;
+  siteId: string | null;
+  siteName: string | null;
+  accessType: string;
+  suspendReason: string | null;
+  trialEndsAt: Date | null;
   /** The subscription's own status: active, grace, trial, suspended, expired, cancelled. */
   status: string;
   isTrial: boolean;

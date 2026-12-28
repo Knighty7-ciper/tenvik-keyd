@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 const ICONS: Record<string, ReactNode> = {
-  "/dashboard": <><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></>,
+  "/dashboard": <><path d="M3.5 10.5 12 3.5l8.5 7" /><path d="M5.5 9.5V20h13V9.5" /><path d="M9.5 20v-5h5v5" /></>,
   "/dashboard/reports": <><path d="M4 19.5V12m5 7.5V5m5 14.5v-9m5 9V8" /><path d="m3 8 5-3 5 4 7-5" /></>,
   "/dashboard/analytics": <><path d="M3.5 19.5h17" /><path d="m5 15 4-4 3 2 6-7" /><path d="M18 6h-4m4 0v4" /></>,
   "/dashboard/subscribers": <><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20" /><circle cx="9.5" cy="7.5" r="3.5" /><path d="M17 11a3.5 3.5 0 0 0 0-7m4 16v-1.5a4 4 0 0 0-3-3.87" /></>,

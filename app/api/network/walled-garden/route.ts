@@ -93,7 +93,7 @@ export async function GET(request: Request) {
     device.routerUsername,
   );
 
-  if (!username || !password) {
+  if (!username || password === null) {
     return json(
       {
         desired,
@@ -222,7 +222,7 @@ export async function POST(request: Request) {
     device.routerUsername,
   );
 
-  if (!username || !password) {
+  if (!username || password === null) {
     return json(
       {
         error: "no_credentials",

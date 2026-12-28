@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/platform/ui";
 import { IpPoolsPanel } from "@/components/network-operations/ip-pools-panel";
 import { RouterAccountsPanel } from "@/components/network-operations/router-accounts-panel";
 import { ProvisioningPanel } from "@/components/network-operations/provisioning-panel";
@@ -16,7 +17,13 @@ type View = (typeof VIEWS)[number]["id"];
 export default async function NetworkOperationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; pool?: string; error?: string; added?: string; allocated?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    pool?: string;
+    error?: string;
+    added?: string;
+    allocated?: string;
+  }>;
 }) {
   const params = await searchParams;
   const requested = params.view;
@@ -26,11 +33,15 @@ export default async function NetworkOperationsPage({
 
   return (
     <>
-      <header className="mb-5">
-        <h1 className="mt-0 font-display text-[26px] font-semibold tracking-[-.035em] text-zinc-100">Addressing & provisioning</h1>
-      </header>
+      <PageHeader
+        title="Addressing & provisioning"
+        description="IP pools, router accounts and what the platform has projected to each router."
+      />
 
-      <nav aria-label="Network operations sections" className="mb-5 flex flex-wrap gap-1 border-b border-zinc-800">
+      <nav
+        aria-label="Network operations sections"
+        className="mb-5 flex flex-wrap gap-1 border-b border-platform-line"
+      >
         {VIEWS.map((item) => {
           const active = item.id === view;
           return (
@@ -38,7 +49,11 @@ export default async function NetworkOperationsPage({
               key={item.id}
               href={`/dashboard/network-operations?view=${item.id}`}
               aria-current={active ? "page" : undefined}
-              className={`-mb-px border-b-2 px-3 py-3 text-[12.5px] font-medium transition-colors ${active ? "border-emerald-400 text-zinc-100" : "border-transparent text-zinc-500 hover:text-zinc-200"}`}
+              className={`-mb-px border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors ${
+                active
+                  ? "border-platform-accent text-platform-ink"
+                  : "border-transparent text-platform-muted hover:text-platform-ink"
+              }`}
             >
               {item.label}
             </Link>
@@ -48,12 +63,14 @@ export default async function NetworkOperationsPage({
 
       <div className="min-w-0">
         {view === "addressing" ? (
-          <IpPoolsPanel searchParams={Promise.resolve({
-            pool: params.pool,
-            error: params.error,
-            added: params.added,
-            allocated: params.allocated,
-          })} />
+          <IpPoolsPanel
+            searchParams={Promise.resolve({
+              pool: params.pool,
+              error: params.error,
+              added: params.added,
+              allocated: params.allocated,
+            })}
+          />
         ) : view === "router-accounts" ? (
           <RouterAccountsPanel />
         ) : (

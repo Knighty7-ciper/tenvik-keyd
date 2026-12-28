@@ -118,9 +118,8 @@ export default function HomePage() {
       >
         <div className="mt-10 grid gap-8 rounded-2xl border border-site-hair bg-site-panel/50 p-6 md:grid-cols-[180px_1fr] md:items-center md:p-8">
           <div
-            role="img"
-            aria-label="Portrait placeholder for Bridget Daniels Mumbi"
-            className="flex aspect-square w-full max-w-[180px] items-center justify-center rounded-xl border border-dashed border-site-rule bg-site-raised font-display text-4xl font-semibold tracking-tight text-site-faint"
+            aria-hidden="true"
+            className="flex aspect-square w-full max-w-[180px] items-center justify-center rounded-2xl border border-site-hair bg-site-raised font-display text-4xl font-semibold tracking-tight text-site-ink"
           >
             BDM
           </div>
@@ -131,9 +130,6 @@ export default function HomePage() {
             </h3>
             <p className="mt-3 max-w-[58ch] text-[15.5px] leading-relaxed text-site-muted">
               Bridget leads Tenvik’s content and contributes to product development. She helps shape how we explain the product and how the platform grows.
-            </p>
-            <p className="mt-4 text-xs text-site-faint">
-              Team portrait to be added.
             </p>
           </div>
         </div>

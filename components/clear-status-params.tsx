@@ -8,10 +8,15 @@ export function ClearStatusParams() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    if (searchParams.has("sent") || searchParams.has("error")) {
+    if (
+      searchParams.has("sent") ||
+      searchParams.has("error") ||
+      searchParams.has("read")
+    ) {
       const params = new URLSearchParams(searchParams.toString());
       params.delete("sent");
       params.delete("error");
+      params.delete("read");
       const query = params.toString();
       router.replace(`${window.location.pathname}${query ? `?${query}` : ""}`, {
         scroll: false,
