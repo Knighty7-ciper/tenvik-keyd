@@ -196,7 +196,7 @@ export default async function UsagePage({
             <div className="text-[11px] font-medium uppercase tracking-wide text-platform-faint">
               {stat.label}
             </div>
-            <div className="mt-1 text-[22px] font-medium leading-none tabular text-platform-ink">
+            <div className="mt-1 text-[22px] font-medium leading-none tabular-nums text-platform-ink">
               {stat.value}
             </div>
             <div className="mt-1.5 text-[12px] text-platform-muted">{stat.hint}</div>
@@ -321,7 +321,7 @@ export default async function UsagePage({
                 header: "Used",
                 align: "right",
                 render: (row: FairUseRow) => (
-                  <span className="font-mono text-[11px] text-platform-muted tabular">
+                  <span className="font-mono text-[11px] text-platform-muted tabular-nums">
                     {row.usedBytes === null ? (
                       <span className="font-sans text-platform-faint">not measured</span>
                     ) : (
@@ -345,7 +345,7 @@ export default async function UsagePage({
                 align: "right",
                 hideBelow: "sm",
                 render: (row: FairUseRow) => (
-                  <span className="font-mono text-[11px] text-platform-muted tabular">
+                  <span className="font-mono text-[11px] text-platform-muted tabular-nums">
                     {row.capBytes > 0n ? (
                       formatBytes(row.capBytes)
                     ) : (
@@ -359,7 +359,7 @@ export default async function UsagePage({
                 header: "Left",
                 align: "right",
                 render: (row: FairUseRow) => (
-                  <span className="font-mono text-[11px] tabular">
+                  <span className="font-mono text-[11px] tabular-nums">
                     {row.remainingBytes === null ? (
                       <span className="font-sans text-platform-faint">—</span>
                     ) : row.remainingBytes < 0n ? (
@@ -522,7 +522,7 @@ export default async function UsagePage({
               ].map((figure) => (
                 <div key={figure.label}>
                   <div className="text-[13px] text-platform-faint">{figure.label}</div>
-                  <div className="mt-1 text-[22px] font-medium leading-none tabular text-platform-ink">
+                  <div className="mt-1 text-[22px] font-medium leading-none tabular-nums text-platform-ink">
                     {figure.value}
                   </div>
                   <div className="mt-1.5 text-[12px] text-platform-faint">
@@ -557,7 +557,7 @@ export default async function UsagePage({
                 header: "Subscribers",
                 align: "right",
                 render: (plan: (typeof board.plans)[number]) => (
-                  <span className="font-mono text-platform-muted tabular">{plan.subscribers}</span>
+                  <span className="font-mono text-platform-muted tabular-nums">{plan.subscribers}</span>
                 ),
               },
               {
@@ -566,7 +566,7 @@ export default async function UsagePage({
                 align: "right",
                 hideBelow: "sm",
                 render: (plan: (typeof board.plans)[number]) => (
-                  <span className="font-mono text-platform-faint tabular">{plan.trials}</span>
+                  <span className="font-mono text-platform-faint tabular-nums">{plan.trials}</span>
                 ),
               },
               {
@@ -574,7 +574,7 @@ export default async function UsagePage({
                 header: "Used",
                 align: "right",
                 render: (plan: (typeof board.plans)[number]) => (
-                  <span className="font-mono text-platform-muted tabular">
+                  <span className="font-mono text-platform-muted tabular-nums">
                     {plan.measured === 0 ? (
                       <span className="font-sans text-platform-faint">not measured yet</span>
                     ) : (
@@ -596,7 +596,7 @@ export default async function UsagePage({
                 align: "right",
                 hideBelow: "md",
                 render: (plan: (typeof board.plans)[number]) => (
-                  <span className="font-mono text-platform-faint tabular">
+                  <span className="font-mono text-platform-faint tabular-nums">
                     {plan.capBytes > 0n ? (
                       formatBytes(plan.capBytes)
                     ) : (
@@ -610,7 +610,7 @@ export default async function UsagePage({
                 header: "Revenue / month",
                 align: "right",
                 render: (plan: (typeof board.plans)[number]) => (
-                  <span className="font-mono text-platform-ink tabular">
+                  <span className="font-mono text-platform-ink tabular-nums">
                     {formatMoneyShort(plan.revenueMinor)}
                   </span>
                 ),
@@ -679,7 +679,7 @@ export default async function UsagePage({
                   header: "Cut to",
                   align: "right",
                   render: (throttle: (typeof throttleLog.records)[number]) => (
-                    <span className="font-mono text-[11px] text-platform-ink tabular">
+                    <span className="font-mono text-[11px] text-platform-ink tabular-nums">
                       {throttle.kbps === null ? (
                         <span className="font-sans text-platform-faint">not recorded</span>
                       ) : (
@@ -763,7 +763,7 @@ export default async function UsagePage({
                   header: "Sessions",
                   align: "right",
                   render: (row: (typeof accessRows)[number]) => (
-                    <span className="font-mono text-platform-muted tabular">
+                    <span className="font-mono text-platform-muted tabular-nums">
                       {row.current?.sessions ?? 0}
                     </span>
                   ),
@@ -774,7 +774,7 @@ export default async function UsagePage({
                   align: "right",
                   hideBelow: "sm",
                   render: (row: (typeof accessRows)[number]) => (
-                    <span className="font-mono text-platform-muted tabular">
+                    <span className="font-mono text-platform-muted tabular-nums">
                       {formatDuration(row.current?.seconds ?? 0n)}
                     </span>
                   ),
@@ -784,7 +784,7 @@ export default async function UsagePage({
                   header: "In",
                   align: "right",
                   render: (row: (typeof accessRows)[number]) => (
-                    <span className="font-mono text-platform-muted tabular">
+                    <span className="font-mono text-platform-muted tabular-nums">
                       {formatBytes(row.current?.bytesIn ?? 0n)}
                     </span>
                   ),
@@ -794,7 +794,7 @@ export default async function UsagePage({
                   header: "Out",
                   align: "right",
                   render: (row: (typeof accessRows)[number]) => (
-                    <span className="font-mono text-platform-muted tabular">
+                    <span className="font-mono text-platform-muted tabular-nums">
                       {formatBytes(row.current?.bytesOut ?? 0n)}
                     </span>
                   ),
@@ -818,10 +818,10 @@ export default async function UsagePage({
 
             <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-platform-line pt-3 text-[12px]">
               <span className="font-medium text-platform-muted">All access types</span>
-              <span className="font-mono font-medium text-platform-ink tabular">{accessSessions}</span>
-              <span className="font-mono text-platform-muted tabular">{formatDuration(accessSeconds)}</span>
-              <span className="font-mono text-platform-muted tabular">{formatBytes(accessBytesIn)}</span>
-              <span className="font-mono text-platform-muted tabular">{formatBytes(accessBytesOut)}</span>
+              <span className="font-mono font-medium text-platform-ink tabular-nums">{accessSessions}</span>
+              <span className="font-mono text-platform-muted tabular-nums">{formatDuration(accessSeconds)}</span>
+              <span className="font-mono text-platform-muted tabular-nums">{formatBytes(accessBytesIn)}</span>
+              <span className="font-mono text-platform-muted tabular-nums">{formatBytes(accessBytesOut)}</span>
               <span>
                 {sessionDelta(
                   accessSessions,

@@ -133,7 +133,7 @@ export default async function AccountsPage({
             <div className="text-[11px] font-medium uppercase tracking-wide text-platform-faint">
               {stat.label}
             </div>
-            <div className="mt-1 text-[22px] font-medium leading-none tabular text-platform-ink">
+            <div className="mt-1 text-[22px] font-medium leading-none tabular-nums text-platform-ink">
               {stat.value}
             </div>
             <div className="mt-1.5 text-[12px] text-platform-muted">{stat.hint}</div>
@@ -353,7 +353,7 @@ export default async function AccountsPage({
                 align: "right",
                 hideBelow: "lg",
                 render: (account: (typeof shown)[number]) => (
-                  <span className="font-mono text-[11px] text-platform-muted tabular">
+                  <span className="font-mono text-[11px] text-platform-muted tabular-nums">
                     {formatBytes(account.bytesIn)} / {formatBytes(account.bytesOut)}
                   </span>
                 ),
