@@ -4,7 +4,7 @@ import { SiteShell } from "@/components/site";
 import { safeReturnTo } from "@/lib/return-to";
 
 export const metadata: Metadata = {
-  title: "Operator sign in — Tenvik",
+  title: "Operator sign in",
   description: "Sign in to the Tenvik operator console.",
 };
 

@@ -7,7 +7,7 @@ import { PlanCreateForm } from "@/components/plan-forms";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "New package — Tenvik",
+  title: "New package",
 };
 
 export default async function NewPlanPage() {

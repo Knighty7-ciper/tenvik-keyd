@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHero, Section, SiteShell } from "@/components/site";
 
 export const metadata: Metadata = {
-  title: "Privacy notice — Tenvik",
+  title: "Privacy notice",
   description:
     "What Tenvik keeps, which outside companies receive data from Tenvik, and exactly what each of them gets.",
 };

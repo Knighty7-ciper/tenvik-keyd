@@ -13,7 +13,7 @@ import { formatMoney } from "@/lib/analytics";
 import { ADDITIONAL_COSTS, PLATFORM_TIERS, GRACE_DAYS } from "@/lib/platform/plans";
 
 export const metadata: Metadata = {
-  title: "Pricing — Tenvik",
+  title: "Pricing",
   description:
     "Three plans by subscriber count: Starter to 250 subscribers, Growth to 1,500, Scale to 5,000. No per-subscriber fee. What is included, and what is not.",
 };

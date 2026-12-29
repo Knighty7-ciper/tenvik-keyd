@@ -6,7 +6,7 @@ import { safeReturnTo } from "@/lib/return-to";
 import { PLATFORM_TIERS } from "@/lib/platform/plans";
 
 export const metadata: Metadata = {
-  title: "Create your operator account — Tenvik",
+  title: "Create your operator account",
   description: "Create a Tenvik operator account and start running your ISP on it.",
 };
 

@@ -10,7 +10,7 @@ import {
 } from "@/components/site";
 
 export const metadata: Metadata = {
-  title: "Contact — Tenvik",
+  title: "Contact",
   description:
     "Send us the messy part of your billing: the disputed invoice, the paybill you reconcile by hand, the subscriber who says they paid. The form writes to our database.",
 };

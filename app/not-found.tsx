@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ColumnLines, Eyebrow, SiteButton, SiteShell } from "@/components/site";
 
 export const metadata: Metadata = {
-  title: "Not found — Tenvik",
+  title: "Not found",
   description: "That page does not exist. Here is where everything is.",
   robots: { index: false, follow: false },
 };
