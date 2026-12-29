@@ -5,18 +5,8 @@ import { useRouter } from "next/navigation";
 import { Button, Input } from "@/components/ui";
 
 /**
- * Add a webhook endpoint.
- *
- * The signing secret comes back once and only once — it is stored
- * encrypted for delivery and hashed for identification, so it cannot be
- * read back. The form says so, in the same words the key form uses,
- * because the operator who does not know that will assume there is a
- * "show me the secret" button and waste an afternoon looking for it.
- *
- * The event list is the platform's own, and it is short: every event on it
- * has a call site that emits it. A subscription to an event nothing emits
- * is a subscription that silently never fires, which is worse than an
- * absent one — absent is a question, silent is a bug report.
+ * Add a webhook endpoint. The signing secret is shown once, with a copy
+ * button; it is stored encrypted and cannot be read back.
  */
 export function IntegrationsWebhookForm({
   events,
@@ -30,17 +20,18 @@ export function IntegrationsWebhookForm({
   const [chosen, setChosen] = useState<string[]>([events[0] ?? ""]);
   const [copied, setCopied] = useState(false);
 
-  function toggle(event: string) {
+  function toggle(eventName: string) {
     setChosen((current) =>
-      current.includes(event)
-        ? current.filter((e) => e !== event)
-        : [...current, event],
+      current.includes(eventName)
+        ? current.filter((item) => item !== eventName)
+        : [...current, eventName],
     );
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
 
     if (chosen.length === 0) {
       setError("Pick at least one event for the endpoint to receive.");
@@ -68,6 +59,7 @@ export function IntegrationsWebhookForm({
 
       setSecret(data.secret);
       setCopied(false);
+      formElement.reset();
       router.refresh();
     } catch {
       setError("Could not reach the platform.");
@@ -77,12 +69,12 @@ export function IntegrationsWebhookForm({
   }
 
   async function copy() {
-    if (!secret) return;
+    if (!secret || !secret.trim()) return;
     try {
       await navigator.clipboard.writeText(secret);
       setCopied(true);
     } catch {
-      setCopied(false);
+      setError("Clipboard access was blocked. Copy the secret manually before leaving.");
     }
   }
 
@@ -90,68 +82,70 @@ export function IntegrationsWebhookForm({
     <div>
       <form onSubmit={submit} className="grid gap-3">
         <Input
-          label="Where the events go"
+          label="Destination URL"
           name="url"
           type="url"
           required
           placeholder="https://hooks.example.co.ke/tenvik"
-          hint="https only. http is accepted for localhost, because a webhook carries invoice and payment data."
+          hint="HTTPS only. The endpoint must resolve to a public address."
         />
 
         <fieldset>
-          <legend className="mb-1.5 block text-[13px] text-zinc-500">
-            What the endpoint wants
+          <legend className="mb-1.5 block text-[13px] font-medium text-platform-ink">
+            Events to send
           </legend>
-          <div className="flex flex-wrap gap-3">
-            {events.map((event) => (
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {events.map((eventName) => (
               <label
-                key={event}
-                className="flex items-center gap-1.5 text-[12.5px] text-zinc-300"
+                key={eventName}
+                className="flex items-center gap-1.5 text-[12.5px] text-platform-muted"
               >
                 <input
                   type="checkbox"
-                  checked={chosen.includes(event)}
-                  onChange={() => toggle(event)}
-                  className="rounded border-zinc-700 bg-zinc-950 text-emerald-500"
+                  checked={chosen.includes(eventName)}
+                  onChange={() => toggle(eventName)}
+                  className="h-3.5 w-3.5 rounded accent-platform-accent"
                 />
-                {event}
+                <span className="font-mono">{eventName}</span>
               </label>
             ))}
           </div>
         </fieldset>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={busy}>
-            {busy ? "Adding…" : "Add the endpoint"}
+            {busy ? "Adding…" : "Add endpoint"}
           </Button>
-          {error ? <span className="text-[12px] text-rose-500">{error}</span> : null}
+          {error ? <span className="text-[12px] text-platform-danger">{error}</span> : null}
         </div>
       </form>
 
       {secret ? (
-        <div className="mt-4 rounded-panel border border-emerald-500/30 bg-emerald-500/[0.06] px-4 py-3">
-          <p className="text-[12.5px] text-emerald-300">
-            This signing secret is shown once. It cannot be read back — a lost
-            secret is replaced, not recovered.
+        <div className="mt-4 rounded-xl border border-platform-ok/35 bg-platform-ok/10 px-4 py-3">
+          <p className="text-[12.5px] text-platform-ok">
+            Copy this signing secret now. It is shown once and cannot be read
+            back; a lost secret must be replaced.
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <code className="min-w-0 flex-1 overflow-x-auto rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-[12.5px] text-zinc-100">
+            <code className="min-w-0 flex-1 overflow-x-auto rounded-xl border border-platform-line bg-platform-panel px-3 py-2 font-mono text-[12px] text-platform-ink">
               {secret}
             </code>
             <button
               type="button"
-              onClick={copy}
-              className="shrink-0 rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 text-[12px] font-medium text-zinc-200 hover:border-emerald-500/40 hover:text-emerald-400"
+              onClick={() => void copy()}
+              className="shrink-0 rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[12px] font-medium text-platform-ink transition-colors hover:border-platform-accent/50"
             >
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <p className="mt-2 text-[12px] leading-relaxed text-zinc-500">
-            The receiver verifies each request with the header{" "}
-            <span className="font-mono text-zinc-400">X-Tenvik-Signature</span>{" "}
-            carrying <span className="font-mono text-zinc-400">t=&lt;unix&gt;,v1=&lt;hex hmac&gt;</span>,
-            over the string{" "}
-            <span className="font-mono text-zinc-400">&quot;&lt;timestamp&gt;.&lt;raw body&gt;&quot;</span>.
+          <p className="mt-2 text-[12px] leading-relaxed text-platform-muted">
+            The receiver verifies each request with{" "}
+            <span className="font-mono text-platform-ink">X-Tenvik-Signature</span>{" "}
+            carrying{" "}
+            <span className="font-mono text-platform-ink">t=&lt;unix&gt;,v1=&lt;hex hmac&gt;</span>{" "}
+            over{" "}
+            <span className="font-mono text-platform-ink">&quot;&lt;timestamp&gt;.&lt;raw body&gt;&quot;</span>.
+            Reject timestamps older than five minutes.
           </p>
         </div>
       ) : null}

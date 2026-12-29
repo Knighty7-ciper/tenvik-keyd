@@ -115,7 +115,7 @@ function CheckboxRow({
         checked={checked}
         disabled={disabled}
         onChange={onChange}
-        className="mt-0.5 h-4 w-4 shrink-0 rounded border border-platform-rule accent-emerald-500 disabled:opacity-40"
+        className="mt-0.5 h-4 w-4 shrink-0 rounded border border-platform-rule accent-platform-accent disabled:opacity-40"
       />
       <span className="min-w-0">
         <span

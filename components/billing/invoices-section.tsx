@@ -59,19 +59,19 @@ export async function InvoicesSection() {
               const remaining = outstandingFor(invoice);
               return (
                 <tr key={invoice.id}>
-                  <td className="px-3 py-2.5 font-mono text-xs text-zinc-200">
+                  <td className="px-3 py-2.5 font-mono text-xs text-platform-ink">
                     {invoice.number}
                   </td>
-                  <td className="px-3 py-2.5 text-zinc-300">
+                  <td className="px-3 py-2.5 text-platform-muted">
                     <div className="font-medium">{invoice.customer.fullName}</div>
-                    <div className="mt-1 font-mono text-[11px] text-zinc-500">
+                    <div className="mt-1 font-mono text-[11px] text-platform-faint">
                       {invoice.customer.accountNumber}
                     </div>
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-xs text-zinc-500">
+                  <td className="px-3 py-2.5 font-mono text-xs text-platform-faint">
                     {invoice.issuedAt.toISOString().slice(0, 10)}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-xs text-zinc-500">
+                  <td className="px-3 py-2.5 font-mono text-xs text-platform-faint">
                     {invoice.dueAt.toISOString().slice(0, 10)}
                   </td>
                   <td className="px-3 py-2.5">
@@ -79,13 +79,13 @@ export async function InvoicesSection() {
                       {isOverdue ? "Overdue" : invoice.status}
                     </Badge>
                     {invoice.amountPaidMinor > 0n && remaining > 0n && (
-                      <div className="mt-1 text-[11px] text-emerald-400">Part-paid</div>
+                      <div className="mt-1 text-[11px] text-platform-ok">Part-paid</div>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-xs text-zinc-400">
+                  <td className="px-3 py-2.5 font-mono text-xs text-platform-muted">
                     {formatMoney(invoice.totalMinor)}
                   </td>
-                  <td className={`px-3 py-2.5 font-mono text-xs ${remaining > 0n ? "text-amber-300" : "text-zinc-500"}`}>
+                  <td className={`px-3 py-2.5 font-mono text-xs ${remaining > 0n ? "text-platform-warn" : "text-platform-faint"}`}>
                     {formatMoney(remaining)}
                   </td>
                 </tr>

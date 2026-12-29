@@ -524,7 +524,7 @@ export const ROUTES: RouteDef[] = [
   // Network
   {
     path: "/dashboard/network-operations",
-    label: "IP pools",
+    label: "Addressing",
     group: "Network",
     access: "authenticated",
     roles: ["admin", "manager", "technician"],
@@ -904,10 +904,10 @@ const NAV_ITEM_ORDER: Record<string, number> = {
   "/dashboard/usage": 33,
   "/dashboard/equipment": 34,
   "/dashboard/reports": 40,
-  "/dashboard/setup": 50,
+  "/dashboard/system-users": 50,
   "/dashboard/settings": 51,
   "/dashboard/integrations": 52,
-  "/dashboard/system-users": 53,
+  "/dashboard/setup": 53,
 };
 
 /** Resolve a concrete URL against a dynamic route pattern. */

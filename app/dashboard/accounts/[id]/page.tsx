@@ -73,12 +73,12 @@ export default async function AccountDetailPage({
           <>
             <Link
               href="/dashboard/accounts"
-              className="text-emerald-400 underline-offset-2 hover:underline"
+              className="text-platform-ok underline-offset-2 hover:underline"
             >
               Access accounts
             </Link>
-            <span className="ml-2 text-zinc-600">/</span>
-            <span className="ml-2 text-zinc-500">{account.accessType}</span>
+            <span className="ml-2 text-platform-faint">/</span>
+            <span className="ml-2 text-platform-faint">{account.accessType}</span>
           </>
         }
         title={account.username}
@@ -88,7 +88,7 @@ export default async function AccountDetailPage({
         action={
           <Link
             href="/dashboard/accounts"
-            className="rounded-panel border border-zinc-800 px-3 py-2 text-sm text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+            className="rounded-xl border border-platform-line px-3 py-2 text-sm text-platform-muted transition-colors hover:border-platform-rule hover:text-platform-ink"
           >
             Back to the list
           </Link>
@@ -135,7 +135,7 @@ export default async function AccountDetailPage({
           description="What the platform holds, whether or not a router is reachable"
           bodyClassName="gap-0"
         >
-          <dl className="divide-y divide-zinc-800/70">
+          <dl className="divide-y divide-platform-line/70">
             <Fact label="Username" mono value={account.username} />
             <Fact
               label="Password"
@@ -216,27 +216,27 @@ export default async function AccountDetailPage({
             title="What this does to the network"
             description="The record is changed here first, then the routers are told"
           >
-            <ul className="space-y-2 text-[12.5px] leading-relaxed text-zinc-400">
+            <ul className="space-y-2 text-[12.5px] leading-relaxed text-platform-muted">
               <li>
-                <span className="text-zinc-200">Reset password</span> makes a new
+                <span className="text-platform-ink">Reset password</span> makes a new
                 password, promotes it to the radius projection and pushes the
                 account out again. The new password is shown once.
               </li>
               <li>
-                <span className="text-zinc-200">Disable</span> stops the account
+                <span className="text-platform-ink">Disable</span> stops the account
                 connecting. The subscriber keeps the plan and the bill.
               </li>
               <li>
-                <span className="text-zinc-200">Re-provision</span> sends the
+                <span className="text-platform-ink">Re-provision</span> sends the
                 account to the routers again, for a router that was replaced or
                 reset.
               </li>
               <li>
-                <span className="text-zinc-200">Delete</span> removes the
+                <span className="text-platform-ink">Delete</span> removes the
                 username and password. The subscriber, the plan and the billing
                 stay.
               </li>
-              <li className="text-zinc-500">
+              <li className="text-platform-faint">
                 None of these needs the router to be up. An action that could
                 not reach a router says so, and it is safe to run again.
               </li>
@@ -276,11 +276,11 @@ function Fact({
   mono?: boolean;
 }) {
   const toneClass =
-    tone === "good" ? "text-emerald-400" : tone === "warn" ? "text-amber-400" : "text-zinc-200";
+    tone === "good" ? "text-platform-ok" : tone === "warn" ? "text-platform-warn" : "text-platform-ink";
 
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2.5">
-      <dt className="text-[12px] text-zinc-500">{label}</dt>
+      <dt className="text-[12px] text-platform-faint">{label}</dt>
       <dd className="min-w-0 text-right">
         <span
           className={`text-[13px] ${toneClass} ${
@@ -290,7 +290,7 @@ function Fact({
           {value}
         </span>
         {detail ? (
-          <div className="text-[11px] text-zinc-500">{detail}</div>
+          <div className="text-[11px] text-platform-faint">{detail}</div>
         ) : null}
       </dd>
     </div>

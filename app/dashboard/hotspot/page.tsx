@@ -74,7 +74,7 @@ export default async function HotspotPortalPage() {
       {header}
 
       {portal === null ? (
-        <div className="mb-4 rounded-panel border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+        <div className="mb-4 rounded-xl border border-platform-warn/35 bg-platform-warn/10 px-4 py-3 text-sm text-platform-warn">
           This deployment has no public address set, so the address of the
           portal cannot be shown and M-Pesa cannot call back to confirm a
           payment. Set the public URL of this deployment and this page will

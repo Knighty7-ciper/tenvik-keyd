@@ -39,20 +39,20 @@ export function UpdateExperience({ initialBuildId }: { initialBuildId: string })
   return (
     <aside
       aria-live="polite"
-      className="fixed bottom-5 left-5 z-[100] w-[min(420px,calc(100vw-2.5rem))] rounded-2xl border border-emerald-400/25 bg-[#101713] p-4 text-white shadow-2xl shadow-black/30"
+      className="fixed bottom-5 left-5 z-[100] w-[min(420px,calc(100vw-2.5rem))] rounded-2xl border border-platform-line bg-platform-panel p-4 text-platform-ink shadow-console"
     >
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-300/10 text-lg text-emerald-300">↻</div>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-platform-accent/10 text-lg text-platform-accent">↻</div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">A new version of Tenvik is ready</p>
-          <p className="mt-1 text-xs leading-5 text-white/65">
+          <p className="mt-1 text-xs leading-5 text-platform-muted">
             Refresh to load the latest improvements. Your account and saved data stay on the server.
           </p>
           <div className="mt-3 flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="rounded-lg bg-emerald-300 px-3 py-2 text-xs font-semibold text-[#07110d] transition hover:bg-emerald-200"
+              className="rounded-lg bg-platform-accent px-3 py-2 text-xs font-semibold text-platform-accent-contrast transition hover:bg-platform-accent-strong"
             >
               Refresh now
             </button>
@@ -62,7 +62,7 @@ export function UpdateExperience({ initialBuildId }: { initialBuildId: string })
                 dismissedBuildId.current = webUpdate.buildId;
                 setWebUpdate(null);
               }}
-              className="rounded-lg px-3 py-2 text-xs font-medium text-white/70 transition hover:bg-white/10 hover:text-white"
+              className="rounded-lg px-3 py-2 text-xs font-medium text-platform-muted transition hover:bg-platform-elevated hover:text-platform-ink"
             >
               Later
             </button>

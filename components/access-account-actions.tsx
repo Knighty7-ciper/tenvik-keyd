@@ -50,9 +50,9 @@ type Result = {
 
 const SMALL_BUTTON =
   "rounded-md border px-2.5 py-1 text-[11px] transition-colors disabled:opacity-40";
-const QUIET_BUTTON = `${SMALL_BUTTON} border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100`;
-const PRIMARY_BUTTON = `${SMALL_BUTTON} border-emerald-500/40 text-emerald-300 hover:border-emerald-500/70`;
-const DANGER_BUTTON = `${SMALL_BUTTON} border-rose-500/30 text-rose-400 hover:border-rose-500/60`;
+const QUIET_BUTTON = `${SMALL_BUTTON} border-platform-line text-platform-muted hover:border-platform-rule hover:text-platform-ink`;
+const PRIMARY_BUTTON = `${SMALL_BUTTON} border-platform-ok/35 text-platform-accent hover:border-platform-accent/50/70`;
+const DANGER_BUTTON = `${SMALL_BUTTON} border-platform-danger/35 text-platform-danger hover:border-platform-danger/70`;
 
 /** What to say when the record was written and the network was not reached. */
 const NOT_REACHED =
@@ -154,24 +154,24 @@ export function AccessAccountActions({
             aria-live={result.tone === "bad" ? "assertive" : "polite"}
             className={`text-[12px] leading-relaxed ${
               result.tone === "bad"
-                ? "text-rose-400"
+                ? "text-platform-danger"
                 : result.tone === "warn"
-                  ? "text-amber-300"
-                  : "text-zinc-300"
+                  ? "text-platform-warn"
+                  : "text-platform-muted"
             }`}
           >
             {result.text}
           </p>
           {result.notes ? (
             <details className="mt-1.5">
-              <summary className="cursor-pointer text-[11px] text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline">
+              <summary className="cursor-pointer text-[11px] text-platform-faint underline-offset-2 hover:text-platform-muted hover:underline">
                 What the routers answered
               </summary>
               <ul className="mt-1.5 space-y-1">
                 {result.notes.map((note, index) => (
                   <li
                     key={index}
-                    className="font-mono text-[10.5px] leading-snug text-zinc-500"
+                    className="font-mono text-[10.5px] leading-snug text-platform-faint"
                   >
                     {note}
                   </li>
@@ -183,8 +183,8 @@ export function AccessAccountActions({
       ) : null}
 
       {password ? (
-        <div className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-2">
-          <div className="font-mono text-[13px] text-amber-100">{password}</div>
+        <div className="mb-3 rounded-md border border-platform-warn/35 bg-platform-warn/10 px-2.5 py-2">
+          <div className="font-mono text-[13px] text-platform-warn">{password}</div>
           <div className="mt-1 flex items-center gap-2">
             <button
               type="button"
@@ -196,18 +196,18 @@ export function AccessAccountActions({
                   setCopyState("failed");
                 }
               }}
-              className="rounded-panel border border-amber-500/40 px-2 py-0.5 text-[10.5px] text-amber-300 transition-colors hover:border-amber-500/70 hover:bg-amber-500/10"
+              className="rounded-xl border border-platform-warn/35 px-2 py-0.5 text-[10.5px] text-platform-warn transition-colors hover:border-platform-warn/35 hover:bg-platform-warn/10"
             >
               {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy unavailable" : "Copy it"}
             </button>
-            <span className="text-[10.5px] text-amber-300/60">
+            <span className="text-[10.5px] text-platform-warn">
               shown once — write it down
             </span>
           </div>
         </div>
       ) : null}
 
-      <div className="divide-y divide-zinc-800/60">
+      <div className="divide-y divide-platform-line/60">
         <Line
           title="New password"
           hint="Makes one, sends the account out again and shows it once."
@@ -232,7 +232,7 @@ export function AccessAccountActions({
 
         {typing ? (
           <form
-            className="flex flex-wrap items-center gap-2 bg-zinc-950/40 px-2 py-2.5"
+            className="flex flex-wrap items-center gap-2 bg-platform-surface/40 px-2 py-2.5"
             onSubmit={(event) => {
               event.preventDefault();
               if (typed.length > 0) reset(typed);
@@ -244,7 +244,7 @@ export function AccessAccountActions({
               onChange={(event) => setTyped(event.target.value)}
               placeholder="the password you want"
               aria-label="The new password for this account"
-              className="min-w-[12rem] flex-1 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 font-mono text-[12px] text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-600/60 focus-ring-console"
+              className="min-w-[12rem] flex-1 rounded-md border border-platform-line bg-platform-panel px-2 py-1 font-mono text-[12px] text-platform-ink placeholder:text-platform-faint focus:border-platform-accent focus-ring-console"
             />
             <button
               type="submit"
@@ -253,7 +253,7 @@ export function AccessAccountActions({
             >
               {busy === "reset-password" ? "Setting…" : "Set it"}
             </button>
-            <span className="text-[10.5px] text-zinc-500">Eight characters or more.</span>
+            <span className="text-[10.5px] text-platform-faint">Eight characters or more.</span>
           </form>
         ) : null}
 
@@ -358,8 +358,8 @@ function Line({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2.5">
       <div className="min-w-0">
-        <div className="text-[13px] text-zinc-200">{title}</div>
-        <div className="text-[11px] leading-snug text-zinc-500">{hint}</div>
+        <div className="text-[13px] text-platform-ink">{title}</div>
+        <div className="text-[11px] leading-snug text-platform-faint">{hint}</div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">{children}</div>
     </div>

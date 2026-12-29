@@ -246,17 +246,17 @@ export default async function UsagePage({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="submit"
-              className="rounded-panel bg-emerald-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-500"
+              className="rounded-xl bg-platform-accent px-3 py-2 text-sm font-medium text-platform-accent-contrast transition-colors hover:bg-platform-accent-strong"
             >
               Apply the filters
             </button>
             <a
               href="/dashboard/usage"
-              className="rounded-panel border border-zinc-800 px-3 py-2 text-sm text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+              className="rounded-xl border border-platform-line px-3 py-2 text-sm text-platform-muted transition-colors hover:border-platform-rule hover:text-platform-ink"
             >
               Clear
             </a>
-            <span className="text-[12px] text-zinc-500">
+            <span className="text-[12px] text-platform-faint">
               {shown.length === board.rows.length
                 ? "Every subscription on the board"
                 : `${shown.length} of ${board.rows.length} subscriptions`}
@@ -294,11 +294,11 @@ export default async function UsagePage({
             {shown.map((row) => (
               <tr key={row.subscriptionId}>
                 <td className="px-3 py-2">
-                  <span className="text-zinc-200">{row.customerName}</span>
-                  <div className="font-mono text-[10px] text-zinc-500">
+                  <span className="text-platform-ink">{row.customerName}</span>
+                  <div className="font-mono text-[10px] text-platform-faint">
                     {row.username} · {row.accountNumber}
                   </div>
-                  <div className="text-[10px] text-zinc-600">
+                  <div className="text-[10px] text-platform-faint">
                     {row.accountingSource === "radius"
                       ? "FreeRADIUS accounting"
                       : row.accountingSource === "routeros"
@@ -307,15 +307,15 @@ export default async function UsagePage({
                   </div>
                 </td>
 
-                <td className="px-3 py-2 text-zinc-400">{row.planName}</td>
+                <td className="px-3 py-2 text-platform-muted">{row.planName}</td>
 
-                <td className="px-3 py-2 font-mono text-[11px] text-zinc-300 tabular">
+                <td className="px-3 py-2 font-mono text-[11px] text-platform-muted tabular">
                   {row.usedBytes === null ? (
-                    <span className="font-sans text-zinc-600">not measured</span>
+                    <span className="font-sans text-platform-faint">not measured</span>
                   ) : (
                     <>
                       {formatBytes(row.usedBytes)}
-                      <span className="mt-0.5 block font-sans text-[10px] text-zinc-500">
+                      <span className="mt-0.5 block font-sans text-[10px] text-platform-faint">
                         {row.measurementQuality === "estimated"
                           ? "Estimated allocation"
                           : row.measurementQuality === "pending"
@@ -326,23 +326,23 @@ export default async function UsagePage({
                   )}
                 </td>
 
-                <td className="px-3 py-2 font-mono text-[11px] text-zinc-400 tabular">
+                <td className="px-3 py-2 font-mono text-[11px] text-platform-muted tabular">
                   {row.capBytes > 0n ? (
                     formatBytes(row.capBytes)
                   ) : (
-                    <span className="font-sans text-zinc-600">unlimited</span>
+                    <span className="font-sans text-platform-faint">unlimited</span>
                   )}
                 </td>
 
                 <td className="px-3 py-2 font-mono text-[11px] tabular">
                   {row.remainingBytes === null ? (
-                    <span className="font-sans text-zinc-600">—</span>
+                    <span className="font-sans text-platform-faint">—</span>
                   ) : row.remainingBytes < 0n ? (
-                    <span className="text-rose-500">
+                    <span className="text-platform-danger">
                       over by {formatBytes(-row.remainingBytes)}
                     </span>
                   ) : (
-                    <span className="text-zinc-400">
+                    <span className="text-platform-muted">
                       {formatBytes(row.remainingBytes)}
                     </span>
                   )}
@@ -350,7 +350,7 @@ export default async function UsagePage({
 
                 <td className="px-3 py-2">
                   {row.percent === null ? (
-                    <span className="text-zinc-600">—</span>
+                    <span className="text-platform-faint">—</span>
                   ) : (
                     <CapMeter percent={row.percent} />
                   )}
@@ -361,7 +361,7 @@ export default async function UsagePage({
                     <FupStateBadge state={row.state} />
                   </span>
                   {row.enforcementPaused ? (
-                    <div className="mt-0.5 text-[10px] text-amber-500">
+                    <div className="mt-0.5 text-[10px] text-platform-warn">
                       Enforcement paused · {row.measurementIssue === "source_unresolved"
                         ? "accounting source unresolved"
                         : row.measurementIssue === "source_unavailable"
@@ -375,11 +375,11 @@ export default async function UsagePage({
                             : "current-period counters pending"}
                     </div>
                   ) : row.measurementIssue === "source_unresolved" || row.measurementIssue === "source_unavailable" ? (
-                    <div className="mt-0.5 text-[10px] text-amber-500">
+                    <div className="mt-0.5 text-[10px] text-platform-warn">
                       Accounting source {row.measurementIssue === "source_unresolved" ? "unresolved" : "unavailable"}
                     </div>
                   ) : null}
-                  <div className="mt-0.5 text-[11px] text-zinc-500">
+                  <div className="mt-0.5 text-[11px] text-platform-faint">
                     {decisionDetail(row)}
                   </div>
                 </td>
@@ -388,7 +388,7 @@ export default async function UsagePage({
           </Table>
         )}
 
-        <p className="mt-3 text-[12px] text-zinc-500">
+        <p className="mt-3 text-[12px] text-platform-faint">
           {board.rows.length === 0
             ? "There is nothing on the board to read."
             : summary.measured === 0
@@ -434,7 +434,7 @@ export default async function UsagePage({
               height={190}
             />
             {traffic.estimatedDays > 0 && (
-              <p className="mt-3 text-xs text-amber-500">
+              <p className="mt-3 text-xs text-platform-warn">
                 Estimated allocation on {traffic.estimatedDays} of {traffic.windowDays} days.
                 Day-boundary splits, counter resets, gaps or incomplete observations can make
                 those daily allocations approximate; the chart does not invent exact byte
@@ -442,7 +442,7 @@ export default async function UsagePage({
               </p>
             )}
             {traffic.lastObservedAt && (
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-platform-faint">
                 Counter observations through {traffic.lastObservedAt.toLocaleString("en-KE", {
                   timeZone: "Africa/Nairobi",
                   dateStyle: "medium",
@@ -450,7 +450,7 @@ export default async function UsagePage({
                 })} EAT.
               </p>
             )}
-            <div className="mt-5 grid gap-3 border-t border-zinc-800 pt-4 sm:grid-cols-3">
+            <div className="mt-5 grid gap-3 border-t border-platform-line pt-4 sm:grid-cols-3">
               {[
                 {
                   label: "Carried in the window",
@@ -471,11 +471,11 @@ export default async function UsagePage({
                 },
               ].map((figure) => (
                 <div key={figure.label}>
-                  <div className="text-[13px] text-zinc-500">{figure.label}</div>
-                  <div className="mt-1 text-[22px] font-medium leading-none tabular text-zinc-100">
+                  <div className="text-[13px] text-platform-faint">{figure.label}</div>
+                  <div className="mt-1 text-[22px] font-medium leading-none tabular text-platform-ink">
                     {figure.value}
                   </div>
-                  <div className="mt-1.5 text-[12px] text-zinc-500">
+                  <div className="mt-1.5 text-[12px] text-platform-faint">
                     {figure.hint}
                   </div>
                 </div>
@@ -513,23 +513,23 @@ export default async function UsagePage({
           >
             {board.plans.map((plan) => (
               <tr key={plan.planId}>
-                <td className="px-3 py-2 text-zinc-300">{plan.planName}</td>
-                <td className="px-3 py-2 font-mono text-zinc-400 tabular">
+                <td className="px-3 py-2 text-platform-muted">{plan.planName}</td>
+                <td className="px-3 py-2 font-mono text-platform-muted tabular">
                   {plan.subscribers}
                 </td>
-                <td className="px-3 py-2 font-mono text-zinc-500 tabular">
+                <td className="px-3 py-2 font-mono text-platform-faint tabular">
                   {plan.trials}
                 </td>
-                <td className="px-3 py-2 font-mono text-zinc-300 tabular">
+                <td className="px-3 py-2 font-mono text-platform-muted tabular">
                   {plan.measured === 0 ? (
-                    <span className="font-sans text-zinc-600">
+                    <span className="font-sans text-platform-faint">
                       not measured yet
                     </span>
                   ) : (
                     <>
                       {formatBytes(plan.usedBytes)}
                       {plan.measured < plan.subscribers ? (
-                        <div className="font-sans text-[10px] text-zinc-600">
+                        <div className="font-sans text-[10px] text-platform-faint">
                           {plan.subscribers - plan.measured} of{" "}
                           {plan.subscribers} not measured
                         </div>
@@ -537,14 +537,14 @@ export default async function UsagePage({
                     </>
                   )}
                 </td>
-                <td className="px-3 py-2 font-mono text-zinc-500 tabular">
+                <td className="px-3 py-2 font-mono text-platform-faint tabular">
                   {plan.capBytes > 0n ? (
                     formatBytes(plan.capBytes)
                   ) : (
-                    <span className="font-sans text-zinc-600">unlimited</span>
+                    <span className="font-sans text-platform-faint">unlimited</span>
                   )}
                 </td>
-                <td className="px-3 py-2 font-mono text-zinc-200 tabular">
+                <td className="px-3 py-2 font-mono text-platform-ink tabular">
                   {formatMoneyShort(plan.revenueMinor)}
                 </td>
               </tr>
@@ -581,8 +581,8 @@ export default async function UsagePage({
               {throttleLog.records.map((throttle) => (
                 <tr key={`${throttle.subscriptionId}-${throttle.appliedAt.toISOString()}`}>
                   <td className="px-3 py-2">
-                    <span className="text-zinc-200">{throttle.customerName}</span>
-                    <div className="font-mono text-[10px] text-zinc-500">
+                    <span className="text-platform-ink">{throttle.customerName}</span>
+                    <div className="font-mono text-[10px] text-platform-faint">
                       {throttle.username} · {throttle.planName}
                     </div>
                   </td>
@@ -590,7 +590,7 @@ export default async function UsagePage({
                   <td className="px-3 py-2">
                     {throttle.sessionKey ? (
                       <>
-                        <span className="font-mono text-[11px] text-zinc-300">
+                        <span className="font-mono text-[11px] text-platform-muted">
                           {throttle.sessionKey}
                         </span>
                         <div className="mt-0.5 flex items-center gap-1.5">
@@ -598,28 +598,28 @@ export default async function UsagePage({
                             <Badge value={throttle.accessType} />
                           )}
                           {throttle.ipAddress && (
-                            <span className="font-mono text-[10px] text-zinc-500">
+                            <span className="font-mono text-[10px] text-platform-faint">
                               {throttle.ipAddress}
                             </span>
                           )}
                         </div>
                       </>
                     ) : (
-                      <span className="text-[11px] text-zinc-600">
+                      <span className="text-[11px] text-platform-faint">
                         not in the session log
                       </span>
                     )}
                   </td>
 
-                  <td className="px-3 py-2 font-mono text-[11px] text-zinc-200 tabular">
+                  <td className="px-3 py-2 font-mono text-[11px] text-platform-ink tabular">
                     {throttle.kbps === null ? (
-                      <span className="font-sans text-zinc-600">not recorded</span>
+                      <span className="font-sans text-platform-faint">not recorded</span>
                     ) : (
                       `${throttle.kbps} kbps`
                     )}
                   </td>
 
-                  <td className="px-3 py-2 text-[11px] text-zinc-400">
+                  <td className="px-3 py-2 text-[11px] text-platform-muted">
                     {throttle.appliedAt.toLocaleString("en-GB", {
                       day: "numeric",
                       month: "short",
@@ -630,7 +630,7 @@ export default async function UsagePage({
                   </td>
 
                   <td className="px-3 py-2">
-                    <div className="font-mono text-[10px] text-zinc-400">
+                    <div className="font-mono text-[10px] text-platform-muted">
                       {throttle.attributes
                         .map((attribute) => `${attribute.attribute} = ${attribute.value}`)
                         .join(", ")}
@@ -640,7 +640,7 @@ export default async function UsagePage({
               ))}
             </Table>
 
-            <p className="mt-3 text-[12px] text-zinc-500">
+            <p className="mt-3 text-[12px] text-platform-faint">
               The platform records the rate it applied and the time it applied
               it; it does not store the session id the packet carried. The
               session shown is the one the session log held for that subscriber
@@ -688,16 +688,16 @@ export default async function UsagePage({
                       {ACCESS_LABELS[row.accessType] ?? row.accessType}
                     </Badge>
                   </td>
-                  <td className="px-3 py-2 font-mono text-zinc-300 tabular">
+                  <td className="px-3 py-2 font-mono text-platform-muted tabular">
                     {row.current?.sessions ?? 0}
                   </td>
-                  <td className="px-3 py-2 font-mono text-zinc-400 tabular">
+                  <td className="px-3 py-2 font-mono text-platform-muted tabular">
                     {formatDuration(row.current?.seconds ?? 0n)}
                   </td>
-                  <td className="px-3 py-2 font-mono text-zinc-400 tabular">
+                  <td className="px-3 py-2 font-mono text-platform-muted tabular">
                     {formatBytes(row.current?.bytesIn ?? 0n)}
                   </td>
-                  <td className="px-3 py-2 font-mono text-zinc-400 tabular">
+                  <td className="px-3 py-2 font-mono text-platform-muted tabular">
                     {formatBytes(row.current?.bytesOut ?? 0n)}
                   </td>
                   <td className="px-3 py-2">
@@ -707,17 +707,17 @@ export default async function UsagePage({
               ))}
 
               <tr>
-                <td className="px-3 py-2 font-medium text-zinc-300">All access types</td>
-                <td className="px-3 py-2 font-mono font-medium text-zinc-200 tabular">
+                <td className="px-3 py-2 font-medium text-platform-muted">All access types</td>
+                <td className="px-3 py-2 font-mono font-medium text-platform-ink tabular">
                   {accessSessions}
                 </td>
-                <td className="px-3 py-2 font-mono font-medium text-zinc-300 tabular">
+                <td className="px-3 py-2 font-mono font-medium text-platform-muted tabular">
                   {formatDuration(accessSeconds)}
                 </td>
-                <td className="px-3 py-2 font-mono font-medium text-zinc-300 tabular">
+                <td className="px-3 py-2 font-mono font-medium text-platform-muted tabular">
                   {formatBytes(accessBytesIn)}
                 </td>
-                <td className="px-3 py-2 font-mono font-medium text-zinc-300 tabular">
+                <td className="px-3 py-2 font-mono font-medium text-platform-muted tabular">
                   {formatBytes(accessBytesOut)}
                 </td>
                 <td className="px-3 py-2">
@@ -732,7 +732,7 @@ export default async function UsagePage({
               </tr>
             </Table>
 
-            <p className="mt-3 text-[12px] text-zinc-500">
+            <p className="mt-3 text-[12px] text-platform-faint">
               {busiestAccess && accessBytes > 0n
                 ? `${ACCESS_LABELS[busiestAccess.accessType] ?? busiestAccess.accessType} carried ${formatBytes(
                     (busiestAccess.current?.bytesIn ?? 0n) +
@@ -818,11 +818,11 @@ function formatDuration(seconds: bigint | number): string {
  */
 function sessionDelta(current: number, before: number) {
   if (before === 0 && current === 0) {
-    return <span className="text-[11px] text-zinc-600">no change</span>;
+    return <span className="text-[11px] text-platform-faint">no change</span>;
   }
   if (before === 0) {
     return (
-      <span className="text-[11px] text-emerald-400">new in this window</span>
+      <span className="text-[11px] text-platform-ok">new in this window</span>
     );
   }
 

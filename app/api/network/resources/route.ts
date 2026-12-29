@@ -789,7 +789,7 @@ function fail(
  */
 function backTo(request: Request, params: Record<string, string>): Response {
   const referer = request.headers.get("referer");
-  const url = referer ? new URL(referer) : new URL("/dashboard/ipam", request.url);
+  const url = referer ? new URL(referer) : new URL("/dashboard/network-operations?view=addressing", request.url);
 
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);

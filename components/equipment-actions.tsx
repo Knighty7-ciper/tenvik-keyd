@@ -174,7 +174,7 @@ export function EquipmentCategorySelect({
         list="equipment-categories"
         aria-label="What this item is"
         placeholder="category"
-        className="w-full max-w-[9rem] rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-[12px] text-zinc-200 focus-ring-console focus:border-emerald-500/60 disabled:opacity-50"
+        className="w-full max-w-[9rem] rounded-md border border-platform-line bg-platform-surface px-2 py-1 text-[12px] text-platform-ink focus-ring-console focus:border-platform-accent disabled:opacity-50"
       />
       <datalist id="equipment-categories">
         {EQUIPMENT_CATEGORIES.map((option) => (
@@ -182,7 +182,7 @@ export function EquipmentCategorySelect({
         ))}
       </datalist>
       {error ? (
-        <p className="mt-1 max-w-[14rem] text-[10.5px] leading-snug text-rose-400">
+        <p className="mt-1 max-w-[14rem] text-[10.5px] leading-snug text-platform-danger">
           {error}
         </p>
       ) : null}
@@ -246,7 +246,7 @@ export function EquipmentStatusSelect({
         title={
           known ? equipmentStatusDescription(status) : "This state is not one the platform knows"
         }
-        className="w-full max-w-[8.5rem] rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-[12px] text-zinc-200 focus-ring-console focus:border-emerald-500/60 disabled:opacity-50"
+        className="w-full max-w-[8.5rem] rounded-md border border-platform-line bg-platform-surface px-2 py-1 text-[12px] text-platform-ink focus-ring-console focus:border-platform-accent disabled:opacity-50"
       >
         {!known ? <option value={status}>{status}</option> : null}
         {EQUIPMENT_STATUSES.map((option) => (
@@ -256,7 +256,7 @@ export function EquipmentStatusSelect({
         ))}
       </select>
       {error ? (
-        <p className="mt-1 max-w-[14rem] text-[10.5px] leading-snug text-rose-400">
+        <p className="mt-1 max-w-[14rem] text-[10.5px] leading-snug text-platform-danger">
           {error}
         </p>
       ) : null}
@@ -357,7 +357,7 @@ export function EquipmentRowActions({
         <button
           type="button"
           onClick={() => setPanel("edit")}
-          className="rounded-md border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+          className="rounded-md border border-platform-line px-2 py-1 text-[11px] text-platform-muted transition-colors hover:border-platform-rule hover:text-platform-ink"
         >
           Edit
         </button>
@@ -366,7 +366,7 @@ export function EquipmentRowActions({
           type="button"
           onClick={() => void retire()}
           disabled={busy !== null}
-          className="rounded-md border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-40"
+          className="rounded-md border border-platform-line px-2 py-1 text-[11px] text-platform-muted transition-colors hover:border-platform-rule hover:text-platform-ink disabled:opacity-40"
         >
           {busy === "retire" ? "Retiring…" : "Retire"}
         </button>
@@ -374,7 +374,7 @@ export function EquipmentRowActions({
         <button
           type="button"
           onClick={() => setPanel("history")}
-          className="rounded-md border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+          className="rounded-md border border-platform-line px-2 py-1 text-[11px] text-platform-muted transition-colors hover:border-platform-rule hover:text-platform-ink"
         >
           History
         </button>
@@ -383,7 +383,7 @@ export function EquipmentRowActions({
           type="button"
           onClick={() => void remove()}
           disabled={busy !== null}
-          className="rounded-md border border-rose-500/30 px-2 py-1 text-[11px] text-rose-400 transition-colors hover:border-rose-500/50 disabled:opacity-40"
+          className="rounded-md border border-platform-danger/35 px-2 py-1 text-[11px] text-platform-danger transition-colors hover:border-platform-danger/70 disabled:opacity-40"
         >
           {busy === "delete" ? "Deleting…" : "Delete"}
         </button>
@@ -392,7 +392,7 @@ export function EquipmentRowActions({
       {message ? (
         <p
           className={`max-w-[34ch] text-right text-[11px] leading-snug ${
-            message.tone === "bad" ? "text-rose-400" : "text-emerald-400"
+            message.tone === "bad" ? "text-platform-danger" : "text-platform-ok"
           }`}
         >
           {message.text}
@@ -626,19 +626,19 @@ function EquipmentEditPanel({
       </div>
 
       <label className="mt-3 block">
-        <span className="mb-1.5 block text-[13px] text-zinc-500">Notes</span>
+        <span className="mb-1.5 block text-[13px] text-platform-faint">Notes</span>
         <textarea
           name="notes"
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           rows={3}
           placeholder="Anything a technician should know about this unit."
-          className="w-full rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus-ring-console focus:border-emerald-500/60"
+          className="w-full rounded-xl border border-platform-line bg-platform-surface px-3 py-2 text-sm text-platform-ink placeholder:text-platform-faint focus-ring-console focus:border-platform-accent"
         />
       </label>
 
       {error ? (
-        <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-400">
+        <p className="mt-3 rounded-lg border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-sm text-platform-danger">
           {error}
         </p>
       ) : null}
@@ -702,17 +702,17 @@ function EquipmentHistoryPanel({
   return (
     <EquipmentPanel title={`The history of ${name}`} onClose={onClose}>
       {error ? (
-        <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-400">
+        <p className="rounded-lg border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-sm text-platform-danger">
           {error}
         </p>
       ) : null}
 
       {!movements && !error ? (
-        <p className="text-[13px] text-zinc-500">Reading the history…</p>
+        <p className="text-[13px] text-platform-faint">Reading the history…</p>
       ) : null}
 
       {movements && movements.length === 0 ? (
-        <p className="text-[13px] leading-relaxed text-zinc-500">
+        <p className="text-[13px] leading-relaxed text-platform-faint">
           This one has never moved. It was written on the register and
           nothing has happened to it since.
         </p>
@@ -723,21 +723,21 @@ function EquipmentHistoryPanel({
           {movements.map((movement) => (
             <li
               key={movement.id}
-              className="rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2"
+              className="rounded-xl border border-platform-line bg-platform-surface px-3 py-2"
             >
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[12px] text-zinc-400">
+                <span className="text-[12px] text-platform-muted">
                   {formatMovementDate(movement.movedAt)}
                 </span>
-                <span className="rounded-full border border-zinc-700 px-2 py-0.5 text-[10.5px] text-zinc-400">
+                <span className="rounded-full border border-platform-rule px-2 py-0.5 text-[10.5px] text-platform-muted">
                   {equipmentMovementLabel(movement.kind)}
                 </span>
               </div>
-              <p className="mt-1 text-[13px] leading-snug text-zinc-200">
+              <p className="mt-1 text-[13px] leading-snug text-platform-ink">
                 {movement.reason ?? "Recorded."}
               </p>
               {movement.movedByName ? (
-                <p className="mt-1 text-[11px] text-zinc-500">
+                <p className="mt-1 text-[11px] text-platform-faint">
                   by {movement.movedByName}
                 </p>
               ) : null}
@@ -790,17 +790,17 @@ function EquipmentPanel({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative flex h-full w-full max-w-xl flex-col border-l border-zinc-800 bg-zinc-900 shadow-console"
+        className="relative flex h-full w-full max-w-xl flex-col border-l border-platform-line bg-platform-panel shadow-console"
       >
-        <header className="flex items-start justify-between gap-4 border-b border-zinc-800 px-5 py-3">
-          <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em] text-zinc-100">
+        <header className="flex items-start justify-between gap-4 border-b border-platform-line px-5 py-3">
+          <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em] text-platform-ink">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-md border border-zinc-800 px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+            className="rounded-md border border-platform-line px-2 py-1 text-[11px] text-platform-muted transition-colors hover:border-platform-rule hover:text-platform-ink"
           >
             Close
           </button>

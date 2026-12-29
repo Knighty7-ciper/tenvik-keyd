@@ -103,12 +103,12 @@ export function PlanDialog({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="rounded-panel border border-emerald-500/40 px-2.5 py-1 text-[13px] font-medium text-emerald-400 transition-colors hover:border-emerald-500/70 hover:bg-emerald-500/10"
+          className="rounded-xl border border-platform-ok/35 px-2.5 py-1 text-[13px] font-medium text-platform-ok transition-colors hover:border-platform-accent/50/70 hover:bg-platform-accent-strong/10"
         >
           Change
         </button>
         {outcome.kind === "saved" ? (
-          <span role="status" className="text-[12px] text-zinc-500">
+          <span role="status" className="text-[12px] text-platform-faint">
             {outcome.message}
           </span>
         ) : null}
@@ -120,34 +120,34 @@ export function PlanDialog({
             type="button"
             aria-label="Close"
             onClick={() => setOpen(false)}
-            className="absolute inset-0 bg-zinc-950/70"
+            className="absolute inset-0 bg-platform-surface/70"
           />
           <div
             ref={ref}
             role="dialog"
             aria-modal="true"
             aria-labelledby="plan-dialog-title"
-            className="relative w-full max-w-[420px] rounded-panel border border-zinc-800 bg-zinc-900 p-5"
+            className="relative w-full max-w-[420px] rounded-xl border border-platform-line bg-platform-panel p-5"
           >
             <h2
               id="plan-dialog-title"
-              className="text-[16px] font-semibold text-zinc-50"
+              className="text-[16px] font-semibold text-platform-ink"
             >
               Change the plan
             </h2>
-            <p className="mt-1 text-[13px] text-zinc-500">
+            <p className="mt-1 text-[13px] text-platform-faint">
               Period-end changes are not prorated.
             </p>
 
             <form onSubmit={onSubmit} className="mt-4 space-y-4">
               <label className="block">
-                <span className="mb-1.5 block text-[13px] text-zinc-500">
+                <span className="mb-1.5 block text-[13px] text-platform-faint">
                   New plan
                 </span>
                 <select
                   name="planId"
                   defaultValue={currentPlanId}
-                  className="w-full rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus-ring-console"
+                  className="w-full rounded-xl border border-platform-line bg-platform-surface px-3 py-2 text-sm text-platform-ink focus-ring-console"
                 >
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -159,13 +159,13 @@ export function PlanDialog({
               </label>
 
               <label className="block">
-                <span className="mb-1.5 block text-[13px] text-zinc-500">
+                <span className="mb-1.5 block text-[13px] text-platform-faint">
                   When
                 </span>
                 <select
                   name="strategy"
                   defaultValue="period_end"
-                  className="w-full rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus-ring-console"
+                  className="w-full rounded-xl border border-platform-line bg-platform-surface px-3 py-2 text-sm text-platform-ink focus-ring-console"
                 >
                   <option value="period_end">
                     At period end (no proration)
@@ -177,7 +177,7 @@ export function PlanDialog({
               {outcome.kind === "error" ? (
                 <p
                   role="alert"
-                  className="rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[12.5px] text-rose-500"
+                  className="rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-[12.5px] text-platform-danger"
                 >
                   {outcome.message}
                 </p>
@@ -187,14 +187,14 @@ export function PlanDialog({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="rounded-panel border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-sm font-medium text-zinc-200 hover:border-zinc-700"
+                  className="rounded-xl border border-platform-line bg-platform-panel px-3.5 py-2 text-sm font-medium text-platform-ink hover:border-platform-rule"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={outcome.kind === "saving"}
-                  className="rounded-panel bg-emerald-500 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-xl bg-platform-accent px-3.5 py-2 text-sm font-medium text-platform-accent-contrast transition-colors hover:bg-platform-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {outcome.kind === "saving" ? "Applying…" : "Apply change"}
                 </button>

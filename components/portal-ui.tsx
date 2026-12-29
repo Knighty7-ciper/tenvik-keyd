@@ -69,9 +69,9 @@ export function Stat({
 }) {
   const toneClass = {
     neutral: "text-ink",
-    good: "text-emerald-600",
-    bad: "text-rose-600",
-    warn: "text-amber-600",
+    good: "text-platform-ok",
+    bad: "text-platform-danger",
+    warn: "text-platform-warn",
   }[tone];
 
   return (
@@ -86,21 +86,21 @@ export function Stat({
 }
 
 const BADGE_TONES: Record<string, string> = {
-  active: "bg-emerald-500/10 text-emerald-700 border-emerald-500/25",
-  success: "bg-emerald-500/10 text-emerald-700 border-emerald-500/25",
-  paid: "bg-emerald-500/10 text-emerald-700 border-emerald-500/25",
-  resolved: "bg-emerald-500/10 text-emerald-700 border-emerald-500/25",
+  active: "bg-platform-accent/10 text-platform-ok border-platform-ok/35",
+  success: "bg-platform-accent/10 text-platform-ok border-platform-ok/35",
+  paid: "bg-platform-accent/10 text-platform-ok border-platform-ok/35",
+  resolved: "bg-platform-accent/10 text-platform-ok border-platform-ok/35",
   unused: "bg-ink/5 text-ink-muted border-ink/15",
-  pending: "bg-amber-500/10 text-amber-700 border-amber-500/25",
-  grace: "bg-amber-500/10 text-amber-700 border-amber-500/25",
-  open: "bg-amber-500/10 text-amber-700 border-amber-500/25",
-  in_progress: "bg-amber-500/10 text-amber-700 border-amber-500/25",
-  trial: "bg-emerald-500/10 text-emerald-700 border-emerald-500/25",
-  suspended: "bg-rose-500/10 text-rose-700 border-rose-500/25",
-  failed: "bg-rose-500/10 text-rose-700 border-rose-500/25",
-  expired: "bg-rose-500/10 text-rose-700 border-rose-500/25",
-  terminated: "bg-rose-500/10 text-rose-700 border-rose-500/25",
-  overdue: "bg-rose-500/10 text-rose-700 border-rose-500/25",
+  pending: "bg-platform-warn/10 text-platform-warn border-platform-warn/35",
+  grace: "bg-platform-warn/10 text-platform-warn border-platform-warn/35",
+  open: "bg-platform-warn/10 text-platform-warn border-platform-warn/35",
+  in_progress: "bg-platform-warn/10 text-platform-warn border-platform-warn/35",
+  trial: "bg-platform-accent/10 text-platform-ok border-platform-ok/35",
+  suspended: "bg-platform-danger/10 text-platform-danger border-platform-danger/35",
+  failed: "bg-platform-danger/10 text-platform-danger border-platform-danger/35",
+  expired: "bg-platform-danger/10 text-platform-danger border-platform-danger/35",
+  terminated: "bg-platform-danger/10 text-platform-danger border-platform-danger/35",
+  overdue: "bg-platform-danger/10 text-platform-danger border-platform-danger/35",
   cancelled: "bg-ink/5 text-ink-muted border-ink/15",
   reversed: "bg-purple-500/10 text-purple-700 border-purple-500/25",
   unknown: "bg-purple-500/10 text-purple-700 border-purple-500/25",
@@ -196,12 +196,12 @@ export function Button({
   const variants = {
     primary: "bg-viridian text-white hover:bg-viridian-dark",
     secondary: "border border-hair bg-paper text-ink hover:bg-bone",
-    danger: "bg-rose-600 text-white hover:bg-rose-500",
+    danger: "bg-platform-danger text-white hover:bg-platform-danger/90",
     ghost: "text-ink-muted hover:text-ink hover:bg-bone",
   };
   return (
     <button
-      className={`inline-flex items-center justify-center gap-1.5 rounded-panel px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
       {...props}
     >
       {children}

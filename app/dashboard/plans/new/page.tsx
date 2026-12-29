@@ -18,7 +18,7 @@ export default async function NewPlanPage() {
       <div className="mb-3">
         <Link
           href="/dashboard/plans"
-          className="text-[12.5px] font-medium text-zinc-500 transition-colors hover:text-zinc-100"
+          className="text-[12.5px] font-medium text-platform-faint transition-colors hover:text-platform-ink"
         >
           ← Back to packages
         </Link>
