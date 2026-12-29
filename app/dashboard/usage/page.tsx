@@ -11,19 +11,19 @@ import { formatBytes, formatMoneyShort, plural } from "@/lib/analytics";
 import { ACCESS_LABELS, CHART_COLOURS } from "@/lib/analytics/network";
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
+import { DeltaPill } from "@/components/ui";
 import {
-  Badge,
-  Card,
-  DeltaPill,
+  DataTable,
   EmptyState,
-  Input,
   PageHeader,
-  Select,
-  StatStrip,
-  Table,
-} from "@/components/ui";
+  Panel,
+  StatusPill,
+} from "@/components/platform/ui";
 import { LineChart } from "@/components/charts";
 import { CapMeter, FupStateBadge } from "@/components/usage-fup-meter";
+
+const FIELD =
+  "rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13px] text-platform-ink placeholder:text-platform-faint outline-none transition focus:border-platform-accent focus:ring-2 focus:ring-platform-accent/15";
 
 export const dynamic = "force-dynamic";
 
@@ -160,9 +160,8 @@ export default async function UsagePage({
     <>
       {header}
 
-      <StatStrip
-        className="mb-4"
-        stats={[
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
           {
             label: "Subscribers",
             value: summary.subscribers,
@@ -173,73 +172,90 @@ export default async function UsagePage({
             value: summary.measured > 0 ? formatBytes(summary.usedBytes) : "—",
             hint:
               summary.measured > 0
-                ? `${summary.measured} metered${
-                    summary.unmeasured > 0
-                      ? `, ${summary.unmeasured} not yet measured`
-                      : ""
-                  }`
+                ? `${summary.measured} metered${summary.unmeasured > 0 ? `, ${summary.unmeasured} not yet measured` : ""}`
                 : "No usage rollups for the current period yet",
           },
           {
             label: "Over their cap",
             value: overCap,
-            tone: overCap > 0 ? "bad" : "neutral",
             hint: `${summary.throttled} throttled, ${summary.over} not throttled`,
           },
           {
             label: "Throttled",
             value: summary.throttled,
-            tone: summary.throttled > 0 ? "warn" : "neutral",
             hint:
               summary.throttled > 0
                 ? "Over their cap, and running at the throttled rate"
                 : "Nobody is running at a throttled rate",
           },
-        ]}
-      />
+        ].map((stat) => (
+          <div
+            key={stat.label}
+            className="rounded-2xl border border-platform-line bg-platform-panel p-4 shadow-console"
+          >
+            <div className="text-[11px] font-medium uppercase tracking-wide text-platform-faint">
+              {stat.label}
+            </div>
+            <div className="mt-1 text-[22px] font-medium leading-none tabular text-platform-ink">
+              {stat.value}
+            </div>
+            <div className="mt-1.5 text-[12px] text-platform-muted">{stat.hint}</div>
+          </div>
+        ))}
+      </div>
 
-      <Card
+      <Panel
         className="mb-4"
         title="Who is close to their cap"
         description="Each subscriber's usage in the period they are currently billed for, against their plan's cap. Active and grace subscriptions."
       >
         <form method="get" action="/dashboard/usage" className="mb-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Select
-              label="State"
-              name="state"
-              defaultValue={filters.state}
-              options={[
-                { value: "all", label: "Every subscriber" },
-                { value: "within", label: "Within cap" },
-                { value: "over", label: "Over cap, not throttled" },
-                { value: "throttled", label: "Throttled" },
-                { value: "unmeasured", label: "Not measured yet" },
-                { value: "unlimited", label: "Uncapped plans" },
-              ]}
-            />
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] font-medium text-platform-muted">State</span>
+              <select
+                name="state"
+                defaultValue={filters.state}
+                className={FIELD}
+              >
+                <option value="all">Every subscriber</option>
+                <option value="within">Within cap</option>
+                <option value="over">Over cap, not throttled</option>
+                <option value="throttled">Throttled</option>
+                <option value="unmeasured">Not measured yet</option>
+                <option value="unlimited">Uncapped plans</option>
+              </select>
+            </label>
 
-            <Select
-              label="Plan"
-              name="plan"
-              defaultValue={filters.planId ?? ""}
-              options={[
-                { value: "", label: "Every plan" },
-                ...board.plans.map((plan) => ({
-                  value: plan.planId,
-                  label: plan.planName,
-                })),
-              ]}
-            />
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] font-medium text-platform-muted">Plan</span>
+              <select
+                name="plan"
+                defaultValue={filters.planId ?? ""}
+                className={FIELD}
+              >
+                <option value="">Every plan</option>
+                {board.plans.map((plan) => (
+                  <option key={plan.planId} value={plan.planId}>
+                    {plan.planName}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <div className="sm:col-span-2">
-              <Input
-                label="Search"
-                name="q"
-                defaultValue={filters.search}
-                placeholder="name, username or account number"
-                hint="The name on the bill, the username they type, or the account number"
-              />
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12px] font-medium text-platform-muted">Search</span>
+                <input
+                  name="q"
+                  defaultValue={filters.search}
+                  placeholder="name, username or account number"
+                  className={FIELD}
+                />
+                <span className="text-[11px] text-platform-faint">
+                  The name on the bill, the username they type, or the account number
+                </span>
+              </label>
             </div>
           </div>
 
@@ -271,16 +287,7 @@ export default async function UsagePage({
             <EmptyState message="No subscription matches those filters. Clear them and try again." />
           )
         ) : (
-          <Table
-            headers={[
-              "Subscriber",
-              "Plan",
-              "Used",
-              "Cap",
-              "Left",
-              "Of cap",
-              "Decision",
-            ]}
+          <DataTable
             columns={[
               {},
               { hideBelow: "md" },
@@ -382,10 +389,17 @@ export default async function UsagePage({
                   <div className="mt-0.5 text-[11px] text-platform-faint">
                     {decisionDetail(row)}
                   </div>
-                </td>
-              </tr>
-            ))}
-          </Table>
+                ),
+              },
+            ]}
+            rows={shown}
+            rowKey={(row: FairUseRow) => row.subscriptionId}
+            empty={
+              board.rows.length === 0
+                ? "There are no active or grace subscriptions on this platform, so there is nobody to measure against a cap."
+                : "No subscription matches those filters."
+            }
+          />
         )}
 
         <p className="mt-3 text-[12px] text-platform-faint">
@@ -398,9 +412,9 @@ export default async function UsagePage({
             ? ` ${plural(summary.unmeasured, "subscription has", "subscriptions have")} not been metered for the current period and ${summary.unmeasured === 1 ? "is" : "are"} not counted in either figure.`
             : ""}
         </p>
-      </Card>
+      </Panel>
 
-      <Card
+      <Panel
         className="mb-4"
         title="How much is being consumed"
         description={`Daily traffic from cumulative RouterOS/FreeRADIUS counter deltas — the last ${traffic.windowDays} UTC days. Session starts are counted separately from traffic.`}
@@ -483,9 +497,9 @@ export default async function UsagePage({
             </div>
           </>
         )}
-      </Card>
+      </Panel>
 
-      <Card
+      <Panel
         className="mb-4"
         title="Who is consuming it"
         description="Each plan, the subscribers on it, what they metered in their current period, and what they are worth in a month. Revenue counts the paying subscribers only — a trial is a free month, and it earns nothing."
@@ -493,22 +507,78 @@ export default async function UsagePage({
         {board.plans.length === 0 ? (
           <EmptyState message="There are no plans on this platform yet, so there is nothing to break the usage down by." />
         ) : (
-          <Table
-            headers={[
-              "Plan",
-              "Subscribers",
-              "Trials",
-              "Used",
-              "Allowance",
-              "Revenue / month",
-            ]}
+          <DataTable
             columns={[
-              {},
-              { align: "right" },
-              { align: "right", hideBelow: "sm" },
-              { align: "right" },
-              { align: "right", hideBelow: "md" },
-              { align: "right" },
+              {
+                key: "plan",
+                header: "Plan",
+                render: (plan: (typeof board.plans)[number]) => (
+                  <span className="text-platform-muted">{plan.planName}</span>
+                ),
+              },
+              {
+                key: "subs",
+                header: "Subscribers",
+                align: "right",
+                render: (plan: (typeof board.plans)[number]) => (
+                  <span className="font-mono text-platform-muted tabular">{plan.subscribers}</span>
+                ),
+              },
+              {
+                key: "trials",
+                header: "Trials",
+                align: "right",
+                hideBelow: "sm",
+                render: (plan: (typeof board.plans)[number]) => (
+                  <span className="font-mono text-platform-faint tabular">{plan.trials}</span>
+                ),
+              },
+              {
+                key: "used",
+                header: "Used",
+                align: "right",
+                render: (plan: (typeof board.plans)[number]) => (
+                  <span className="font-mono text-platform-muted tabular">
+                    {plan.measured === 0 ? (
+                      <span className="font-sans text-platform-faint">not measured yet</span>
+                    ) : (
+                      <>
+                        {formatBytes(plan.usedBytes)}
+                        {plan.measured < plan.subscribers ? (
+                          <div className="font-sans text-[10px] text-platform-faint">
+                            {plan.subscribers - plan.measured} of {plan.subscribers} not measured
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                key: "allowance",
+                header: "Allowance",
+                align: "right",
+                hideBelow: "md",
+                render: (plan: (typeof board.plans)[number]) => (
+                  <span className="font-mono text-platform-faint tabular">
+                    {plan.capBytes > 0n ? (
+                      formatBytes(plan.capBytes)
+                    ) : (
+                      <span className="font-sans text-platform-faint">unlimited</span>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                key: "revenue",
+                header: "Revenue / month",
+                align: "right",
+                render: (plan: (typeof board.plans)[number]) => (
+                  <span className="font-mono text-platform-ink tabular">
+                    {formatMoneyShort(plan.revenueMinor)}
+                  </span>
+                ),
+              },
             ]}
           >
             {board.plans.map((plan) => (
@@ -551,9 +621,9 @@ export default async function UsagePage({
             ))}
           </Table>
         )}
-      </Card>
+      </Panel>
 
-      <Card
+      <Panel
         className="mb-4"
         title="What the throttle did"
         description="The change of authorisation the platform sent to the router: the session it was sent to, the speed it cut the connection to, and when."
@@ -562,14 +632,7 @@ export default async function UsagePage({
           <EmptyState message="No throttle has been sent. A throttle is written here when a subscriber goes over their cap while they are connected and the platform pushes the reduction to the live session." />
         ) : (
           <>
-            <Table
-              headers={[
-                "Subscriber",
-                "Session",
-                "Cut to",
-                "Applied",
-                "CoA attributes",
-              ]}
+            <DataTable
               columns={[
                 {},
                 { hideBelow: "md" },
@@ -635,10 +698,15 @@ export default async function UsagePage({
                         .map((attribute) => `${attribute.attribute} = ${attribute.value}`)
                         .join(", ")}
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </Table>
+                  ),
+                },
+              ]}
+              rows={throttleLog.records}
+              rowKey={(throttle: (typeof throttleLog.records)[number]) =>
+                `${throttle.subscriptionId}-${throttle.appliedAt.toISOString()}`
+              }
+              empty="No throttle has been sent."
+            />
 
             <p className="mt-3 text-[12px] text-platform-faint">
               The platform records the rate it applied and the time it applied
@@ -653,9 +721,9 @@ export default async function UsagePage({
             </p>
           </>
         )}
-      </Card>
+      </Panel>
 
-      <Card
+      <Panel
         title="Sessions by access type"
         description={`What each kind of access did in the last ${traffic.windowDays} days, and how it compares with the ${traffic.windowDays} days before it. "In" is what the subscriber sent; "out" is what the network sent back.`}
       >
@@ -663,28 +731,13 @@ export default async function UsagePage({
           <EmptyState message="No sessions have been recorded in this window, so there is nothing to separate PPPoE from hotspot." />
         ) : (
           <>
-            <Table
-              headers={[
-                "Access",
-                "Sessions",
-                "Session time",
-                "In",
-                "Out",
-                "vs. previous",
-              ]}
+            <DataTable
               columns={[
-                {},
-                { align: "right" },
-                { align: "right", hideBelow: "sm" },
-                { align: "right" },
-                { align: "right" },
-                { align: "right", hideBelow: "md" },
-              ]}
-            >
-              {accessRows.map((row) => (
-                <tr key={row.accessType}>
-                  <td className="px-3 py-2">
-                    <Badge value={row.accessType}>
+                {
+                  key: "access",
+                  header: "Access",
+                  render: (row: (typeof accessRows)[number]) => (
+                    <StatusPill tone="neutral">
                       {ACCESS_LABELS[row.accessType] ?? row.accessType}
                     </Badge>
                   </td>
@@ -749,7 +802,7 @@ export default async function UsagePage({
             </p>
           </>
         )}
-      </Card>
+      </Panel>
     </>
   );
 }
