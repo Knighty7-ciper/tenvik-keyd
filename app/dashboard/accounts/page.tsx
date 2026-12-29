@@ -14,16 +14,16 @@ import {
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
 import {
-  Badge,
-  Card,
+  DataTable,
   EmptyState,
-  Input,
   PageHeader,
-  Select,
-  StatStrip,
-  Table,
-} from "@/components/ui";
+  Panel,
+  StatusPill,
+} from "@/components/platform/ui";
 import { AccessAccountCreateForm } from "@/components/access-account-create-form";
+
+const FIELD =
+  "rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13px] text-platform-ink placeholder:text-platform-faint outline-none transition focus:border-platform-accent focus:ring-2 focus:ring-platform-accent/15";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +88,7 @@ export default async function AccountsPage({
     <PageHeader
       title="Access accounts"
       description="The username and password every subscriber dials in with, and what each one has been doing"
-      action={
+      actions={
         <Link
           href="/dashboard/network-operations?view=router-accounts"
           className="inline-flex h-9 items-center justify-center rounded-xl border border-platform-line bg-platform-panel px-3.5 text-[13px] font-medium text-platform-ink transition-colors hover:border-platform-accent/50 hover:bg-platform-accent/[0.04]"
@@ -117,46 +117,31 @@ export default async function AccountsPage({
     <>
       {header}
 
-      <StatStrip
-        className="mb-6 lg:!grid-cols-3 xl:!grid-cols-6"
-        stats={[
-          {
-            label: "Accounts",
-            value: summary.total,
-            hint: "Every account on this platform",
-          },
-          {
-            label: "Active",
-            value: summary.active,
-            tone: summary.active > 0 ? "good" : "neutral",
-            hint: "In service and projected",
-          },
-          {
-            label: "Disabled",
-            value: summary.disabled,
-            tone: summary.disabled > 0 ? "warn" : "neutral",
-            hint: "Switched off, or suspended",
-          },
-          {
-            label: "Never logged in",
-            value: summary.neverLoggedIn,
-            tone: summary.neverLoggedIn > 0 ? "warn" : "good",
-            hint: "Never seen on the network",
-          },
-          {
-            label: "New this week",
-            value: summary.newThisWeek,
-            hint: "Created in the last seven days",
-          },
-          {
-            label: "Total bytes",
-            value: formatBytes(summary.bytesIn + summary.bytesOut),
-            hint: "In and out, over every session",
-          },
-        ]}
-      />
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        {[
+          { label: "Accounts", value: summary.total, hint: "Every account on this platform" },
+          { label: "Active", value: summary.active, hint: "In service and projected" },
+          { label: "Disabled", value: summary.disabled, hint: "Switched off, or suspended" },
+          { label: "Never logged in", value: summary.neverLoggedIn, hint: "Never seen on the network" },
+          { label: "New this week", value: summary.newThisWeek, hint: "Created in the last seven days" },
+          { label: "Total bytes", value: formatBytes(summary.bytesIn + summary.bytesOut), hint: "In and out, over every session" },
+        ].map((stat) => (
+          <div
+            key={stat.label}
+            className="rounded-2xl border border-platform-line bg-platform-panel p-4 shadow-console"
+          >
+            <div className="text-[11px] font-medium uppercase tracking-wide text-platform-faint">
+              {stat.label}
+            </div>
+            <div className="mt-1 text-[22px] font-medium leading-none tabular text-platform-ink">
+              {stat.value}
+            </div>
+            <div className="mt-1.5 text-[12px] text-platform-muted">{stat.hint}</div>
+          </div>
+        ))}
+      </div>
 
-      <Card
+      <Panel
         className="mb-6"
         title="Find an account"
         description="The list is a link: whatever is set here is in the address bar"
@@ -164,66 +149,65 @@ export default async function AccountsPage({
       >
         <form method="get" action="/dashboard/accounts" className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Select
-              label="State"
-              name="status"
-              defaultValue={filters.status}
-              options={[
-                { value: "all", label: "Every account" },
-                { value: "active", label: "Active" },
-                { value: "disabled", label: "Disabled" },
-                { value: "expired", label: "Expired" },
-                { value: "unknown", label: "Unknown" },
-              ]}
-            />
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] font-medium text-platform-muted">State</span>
+              <select name="status" defaultValue={filters.status} className={FIELD}>
+                <option value="all">Every account</option>
+                <option value="active">Active</option>
+                <option value="disabled">Disabled</option>
+                <option value="expired">Expired</option>
+                <option value="unknown">Unknown</option>
+              </select>
+            </label>
 
-            <Select
-              label="Site"
-              name="site"
-              defaultValue={filters.siteId ?? ""}
-              options={[
-                { value: "", label: "Every site" },
-                ...options.sites.map((site) => ({
-                  value: site.id,
-                  label: site.name,
-                })),
-              ]}
-            />
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] font-medium text-platform-muted">Site</span>
+              <select name="site" defaultValue={filters.siteId ?? ""} className={FIELD}>
+                <option value="">Every site</option>
+                {options.sites.map((site) => (
+                  <option key={site.id} value={site.id}>
+                    {site.name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <Select
-              label="Plan"
-              name="plan"
-              defaultValue={filters.planId ?? ""}
-              options={[
-                { value: "", label: "Every plan" },
-                ...options.plans.map((plan) => ({
-                  value: plan.id,
-                  label: plan.name,
-                })),
-              ]}
-            />
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] font-medium text-platform-muted">Plan</span>
+              <select name="plan" defaultValue={filters.planId ?? ""} className={FIELD}>
+                <option value="">Every plan</option>
+                {options.plans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {plan.name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <Select
-              label="Access type"
-              name="accessType"
-              defaultValue={filters.accessType ?? ""}
-              options={[
-                { value: "", label: "Both kinds" },
-                { value: "pppoe", label: "PPPoE secrets" },
-                { value: "hotspot", label: "Hotspot users" },
-              ]}
-            />
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] font-medium text-platform-muted">Access type</span>
+              <select name="accessType" defaultValue={filters.accessType ?? ""} className={FIELD}>
+                <option value="">Both kinds</option>
+                <option value="pppoe">PPPoE secrets</option>
+                <option value="hotspot">Hotspot users</option>
+              </select>
+            </label>
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-[16rem] flex-1">
-              <Input
-                label="Search"
-                name="q"
-                defaultValue={filters.search}
-                placeholder="username or subscriber name"
-                hint="The username, the subscriber's name or their account number"
-              />
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12px] font-medium text-platform-muted">Search</span>
+                <input
+                  name="q"
+                  defaultValue={filters.search}
+                  placeholder="username or subscriber name"
+                  className={FIELD}
+                />
+                <span className="text-[11px] text-platform-faint">
+                  The username, the subscriber&apos;s name or their account number
+                </span>
+              </label>
             </div>
 
             <label className="flex items-center gap-3 pb-2 text-[12px] text-platform-muted">
@@ -252,9 +236,9 @@ export default async function AccountsPage({
             </Link>
           </div>
         </form>
-      </Card>
+      </Panel>
 
-      <Card
+      <Panel
         className="mb-6"
         title="Accounts"
         description={
@@ -274,98 +258,132 @@ export default async function AccountsPage({
             }
           />
         ) : (
-          <Table
-            headers={[
-              "Account",
-              "Subscriber",
-              "Plan",
-              "State",
-              "Password",
-              "Last seen",
-              "Bytes in / out",
-              "",
-            ]}
+          <DataTable
             columns={[
-              {},
-              {},
-              { hideBelow: "lg" },
-              {},
-              { hideBelow: "md" },
-              { hideBelow: "sm" },
-              { align: "right", hideBelow: "lg" },
-              { align: "right" },
-            ]}
-          >
-            {shown.map((account) => (
-              <tr key={account.id} className="group">
-                <td className="px-3 py-2.5">
-                  <Link
-                    href={`/dashboard/accounts/${account.id}`}
-                    className="font-mono text-[13px] text-platform-ink underline-offset-2 group-hover:text-platform-accent group-hover:underline"
-                  >
-                    {account.username}
-                  </Link>
-                  <div className="mt-1">
-                    <Badge value={account.accessType} />
+              {
+                key: "account",
+                header: "Account",
+                render: (account: (typeof shown)[number]) => (
+                  <div>
+                    <Link
+                      href={`/dashboard/accounts/${account.id}`}
+                      className="font-mono text-[13px] text-platform-ink underline-offset-2 hover:text-platform-accent hover:underline"
+                    >
+                      {account.username}
+                    </Link>
+                    <div className="mt-1">
+                      <StatusPill tone={account.accessType === "pppoe" ? "ok" : "warn"}>
+                        {account.accessType}
+                      </StatusPill>
+                    </div>
                   </div>
-                </td>
-
-                <td className="px-3 py-2.5">
-                  <span className="text-platform-muted">
-                    {account.subscriberName ?? "unassigned"}
+                ),
+              },
+              {
+                key: "subscriber",
+                header: "Subscriber",
+                render: (account: (typeof shown)[number]) => (
+                  <div>
+                    <span className="text-platform-muted">
+                      {account.subscriberName ?? "unassigned"}
+                    </span>
+                    <div className="font-mono text-[10px] text-platform-faint">
+                      {account.accountNumber ?? "—"}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: "plan",
+                header: "Plan",
+                hideBelow: "lg",
+                render: (account: (typeof shown)[number]) => (
+                  <span className="text-platform-muted">{account.planName}</span>
+                ),
+              },
+              {
+                key: "state",
+                header: "State",
+                render: (account: (typeof shown)[number]) => (
+                  <div>
+                    <StatusBadge status={account.status} />
+                    <ProvisionLine
+                      state={account.provisionState}
+                      error={account.provisionError}
+                    />
+                  </div>
+                ),
+              },
+              {
+                key: "password",
+                header: "Password",
+                hideBelow: "md",
+                render: (account: (typeof shown)[number]) => (
+                  <span className="text-[11px]">
+                    {account.hasPassword ? (
+                      <span className="text-platform-ok">set</span>
+                    ) : (
+                      <span className="text-platform-warn">not set</span>
+                    )}
                   </span>
-                  <div className="font-mono text-[10px] text-platform-faint">
-                    {account.accountNumber ?? "—"}
-                  </div>
-                </td>
-
-                <td className="px-3 py-2.5 text-platform-muted">{account.planName}</td>
-
-                <td className="px-3 py-2.5">
-                  <StatusBadge status={account.status} />
-                  <ProvisionLine state={account.provisionState} error={account.provisionError} />
-                </td>
-
-                <td className="px-3 py-2.5 text-[11px]">
-                  {account.hasPassword ? (
-                    <span className="text-platform-ok">set</span>
-                  ) : (
-                    <span className="text-platform-warn">not set</span>
-                  )}
-                </td>
-
-                <td className="px-3 py-2.5 text-[11px] text-platform-muted">
-                  {account.lastLoginAt ? (
-                    <>
-                      {formatAccountDate(account.lastLoginAt)}
-                      <div className="text-[10px] text-platform-faint">
-                        {account.lastSeenRouter ?? "—"}
-                      </div>
-                    </>
-                  ) : (
-                    <span className="text-platform-faint">never</span>
-                  )}
-                </td>
-
-                <td className="px-3 py-2.5 text-right font-mono text-[11px] text-platform-muted tabular">
-                  {formatBytes(account.bytesIn)} / {formatBytes(account.bytesOut)}
-                </td>
-
-                <td className="px-3 py-2.5 text-right">
+                ),
+              },
+              {
+                key: "lastSeen",
+                header: "Last seen",
+                hideBelow: "sm",
+                render: (account: (typeof shown)[number]) => (
+                  <span className="text-[11px] text-platform-muted">
+                    {account.lastLoginAt ? (
+                      <>
+                        {formatAccountDate(account.lastLoginAt)}
+                        <div className="text-[10px] text-platform-faint">
+                          {account.lastSeenRouter ?? "—"}
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-platform-faint">never</span>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                key: "bytes",
+                header: "Bytes in / out",
+                align: "right",
+                hideBelow: "lg",
+                render: (account: (typeof shown)[number]) => (
+                  <span className="font-mono text-[11px] text-platform-muted tabular">
+                    {formatBytes(account.bytesIn)} / {formatBytes(account.bytesOut)}
+                  </span>
+                ),
+              },
+              {
+                key: "open",
+                header: "",
+                align: "right",
+                render: (account: (typeof shown)[number]) => (
                   <Link
                     href={`/dashboard/accounts/${account.id}`}
                     className="whitespace-nowrap text-[11px] text-platform-muted underline-offset-2 transition-colors hover:text-platform-accent hover:underline"
                   >
                     Open
                   </Link>
-                </td>
-              </tr>
-            ))}
-          </Table>
+                ),
+              },
+            ]}
+            rows={shown}
+            rowKey={(account: (typeof shown)[number]) => account.id}
+            empty={
+              accounts.length === 0
+                ? "There are no access accounts yet. Create one below, or add an account from a subscriber."
+                : "No account matches those filters."
+            }
+          />
         )}
-      </Card>
+      </Panel>
 
-      <Card
+      <Panel
         title="Create an access account"
         description="A username, a password and a subscriber. The platform encrypts the password and provisions the account the way it does for any other subscriber."
       >
@@ -377,7 +395,7 @@ export default async function AccountsPage({
             routers={options.routers}
           />
         )}
-      </Card>
+      </Panel>
     </>
   );
 }
@@ -392,13 +410,6 @@ export default async function AccountsPage({
  * about it.
  */
 function StatusBadge({ status }: { status: AccountStatus }) {
-  const tone = {
-    active: "active",
-    disabled: "pending",
-    expired: "expired",
-    unknown: "unknown",
-  }[status];
-
   const label = {
     active: "active",
     disabled: "disabled",
@@ -406,7 +417,15 @@ function StatusBadge({ status }: { status: AccountStatus }) {
     unknown: "unknown",
   }[status];
 
-  return <Badge value={tone}>{label}</Badge>;
+  const pillTone =
+    status === "active"
+      ? "ok"
+      : status === "disabled"
+        ? "warn"
+        : status === "expired"
+          ? "danger"
+          : "neutral";
+  return <StatusPill tone={pillTone}>{label}</StatusPill>;
 }
 
 /**
