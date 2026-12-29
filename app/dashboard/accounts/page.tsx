@@ -88,7 +88,7 @@ export default async function AccountsPage({
     <PageHeader
       title="Access accounts"
       description="The username and password every subscriber dials in with, and what each one has been doing"
-      actions={
+      action={
         <Link
           href="/dashboard/network-operations?view=router-accounts"
           className="inline-flex h-9 items-center justify-center rounded-xl border border-platform-line bg-platform-panel px-3.5 text-[13px] font-medium text-platform-ink transition-colors hover:border-platform-accent/50 hover:bg-platform-accent/[0.04]"
@@ -260,109 +260,72 @@ export default async function AccountsPage({
         ) : (
           <DataTable
             columns={[
-              {
-                key: "account",
-                header: "Account",
-                render: (account: (typeof shown)[number]) => (
-                  <div>
-                    <Link
-                      href={`/dashboard/accounts/${account.id}`}
-                      className="font-mono text-[13px] text-platform-ink underline-offset-2 hover:text-platform-accent hover:underline"
-                    >
-                      {account.username}
-                    </Link>
-                    <div className="mt-1">
-                      <StatusPill tone={account.accessType === "pppoe" ? "ok" : "warn"}>
-                        {account.accessType}
-                      </StatusPill>
-                    </div>
+              {},
+              {},
+              { hideBelow: "lg" },
+              {},
+              { hideBelow: "md" },
+              { hideBelow: "sm" },
+              { align: "right", hideBelow: "lg" },
+              { align: "right" },
+            ]}
+          >
+            {shown.map((account) => (
+              <tr key={account.id} className="group">
+                <td className="px-3 py-2.5">
+                  <Link
+                    href={`/dashboard/accounts/${account.id}`}
+                    className="font-mono text-[13px] text-platform-ink underline-offset-2 group-hover:text-platform-accent group-hover:underline"
+                  >
+                    {account.username}
+                  </Link>
+                  <div className="mt-1">
+                    <Badge value={account.accessType} />
                   </div>
-                ),
-              },
-              {
-                key: "subscriber",
-                header: "Subscriber",
-                render: (account: (typeof shown)[number]) => (
-                  <div>
-                    <span className="text-platform-muted">
-                      {account.subscriberName ?? "unassigned"}
-                    </span>
-                    <div className="font-mono text-[10px] text-platform-faint">
-                      {account.accountNumber ?? "—"}
-                    </div>
+                </td>
+
+                <td className="px-3 py-2.5">
+                  <span className="text-platform-muted">
+                    {account.subscriberName ?? "unassigned"}
+                  </span>
+                  <div className="font-mono text-[10px] text-platform-faint">
+                    {account.accountNumber ?? "—"}
                   </div>
-                ),
-              },
-              {
-                key: "plan",
-                header: "Plan",
-                hideBelow: "lg",
-                render: (account: (typeof shown)[number]) => (
-                  <span className="text-platform-muted">{account.planName}</span>
-                ),
-              },
-              {
-                key: "state",
-                header: "State",
-                render: (account: (typeof shown)[number]) => (
-                  <div>
-                    <StatusBadge status={account.status} />
-                    <ProvisionLine
-                      state={account.provisionState}
-                      error={account.provisionError}
-                    />
-                  </div>
-                ),
-              },
-              {
-                key: "password",
-                header: "Password",
-                hideBelow: "md",
-                render: (account: (typeof shown)[number]) => (
-                  <span className="text-[11px]">
-                    {account.hasPassword ? (
-                      <span className="text-platform-ok">set</span>
-                    ) : (
-                      <span className="text-platform-warn">not set</span>
-                    )}
-                  </span>
-                ),
-              },
-              {
-                key: "lastSeen",
-                header: "Last seen",
-                hideBelow: "sm",
-                render: (account: (typeof shown)[number]) => (
-                  <span className="text-[11px] text-platform-muted">
-                    {account.lastLoginAt ? (
-                      <>
-                        {formatAccountDate(account.lastLoginAt)}
-                        <div className="text-[10px] text-platform-faint">
-                          {account.lastSeenRouter ?? "—"}
-                        </div>
-                      </>
-                    ) : (
-                      <span className="text-platform-faint">never</span>
-                    )}
-                  </span>
-                ),
-              },
-              {
-                key: "bytes",
-                header: "Bytes in / out",
-                align: "right",
-                hideBelow: "lg",
-                render: (account: (typeof shown)[number]) => (
-                  <span className="font-mono text-[11px] text-platform-muted tabular">
-                    {formatBytes(account.bytesIn)} / {formatBytes(account.bytesOut)}
-                  </span>
-                ),
-              },
-              {
-                key: "open",
-                header: "",
-                align: "right",
-                render: (account: (typeof shown)[number]) => (
+                </td>
+
+                <td className="px-3 py-2.5 text-platform-muted">{account.planName}</td>
+
+                <td className="px-3 py-2.5">
+                  <StatusBadge status={account.status} />
+                  <ProvisionLine state={account.provisionState} error={account.provisionError} />
+                </td>
+
+                <td className="px-3 py-2.5 text-[11px]">
+                  {account.hasPassword ? (
+                    <span className="text-platform-ok">set</span>
+                  ) : (
+                    <span className="text-platform-warn">not set</span>
+                  )}
+                </td>
+
+                <td className="px-3 py-2.5 text-[11px] text-platform-muted">
+                  {account.lastLoginAt ? (
+                    <>
+                      {formatAccountDate(account.lastLoginAt)}
+                      <div className="text-[10px] text-platform-faint">
+                        {account.lastSeenRouter ?? "—"}
+                      </div>
+                    </>
+                  ) : (
+                    <span className="text-platform-faint">never</span>
+                  )}
+                </td>
+
+                <td className="px-3 py-2.5 text-right font-mono text-[11px] text-platform-muted tabular">
+                  {formatBytes(account.bytesIn)} / {formatBytes(account.bytesOut)}
+                </td>
+
+                <td className="px-3 py-2.5 text-right">
                   <Link
                     href={`/dashboard/accounts/${account.id}`}
                     className="whitespace-nowrap text-[11px] text-platform-muted underline-offset-2 transition-colors hover:text-platform-accent hover:underline"
