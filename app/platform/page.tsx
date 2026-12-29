@@ -10,7 +10,7 @@ import {
 } from "@/components/site";
 
 export const metadata: Metadata = {
-  title: "The Tenvik platform — connected ISP operations",
+  title: "The platform — connected ISP operations",
   description:
     "Explore how Tenvik brings subscriber management, billing, payments, network operations, hotspot services and support together.",
 };

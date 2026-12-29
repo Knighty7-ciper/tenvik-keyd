@@ -5,7 +5,7 @@ import { getPortalSession } from "@/lib/portal/session";
 import { TenvikMark } from "@/components/site";
 
 export const metadata = {
-  title: "Customer portal — Tenvik",
+  title: "Customer portal",
   description:
     "Check your balance, invoices and usage, and pay a bill by M-Pesa.",
 };

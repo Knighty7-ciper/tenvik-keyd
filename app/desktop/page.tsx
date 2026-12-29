@@ -7,7 +7,7 @@ import { landingFor } from "@/lib/landing";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Welcome — Tenvik",
+  title: "Welcome",
   description: "Open your Tenvik workspace.",
   robots: { index: false, follow: false },
 };

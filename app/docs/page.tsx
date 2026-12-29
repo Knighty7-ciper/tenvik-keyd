@@ -11,7 +11,7 @@ import {
 } from "@/components/site";
 
 export const metadata: Metadata = {
-  title: "Quickstart — Tenvik",
+  title: "Quickstart",
   description:
     "Create your ISP workspace, install Tenvik once on Windows, enrol the local site runtime, and configure MikroTik through the currently supported management paths.",
 };
