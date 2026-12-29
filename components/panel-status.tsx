@@ -13,10 +13,10 @@ import { Card } from "@/components/ui";
 export function PanelProblem({ label }: { label: string }) {
   return (
     <Card title={label} className="mb-8">
-      <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[13px] leading-relaxed text-amber-200">
+      <div className="flex items-start gap-3 rounded-lg border border-platform-warn/35 bg-platform-warn/10 px-3 py-2.5 text-[13px] leading-relaxed text-platform-warn">
         <span
           aria-hidden
-          className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"
+          className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-platform-warn/10"
         />
         <span>
           This part of the page could not load just now. The rest of the app

@@ -103,10 +103,10 @@ export function SubscriberActions({
       {/* The one-line verdict on what this account is doing. */}
       {outcome.kind !== "idle" ? (
         <p
-          className={`rounded-panel border px-3 py-2 text-xs ${
+          className={`rounded-xl border px-3 py-2 text-xs ${
             outcome.kind === "ok"
-              ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-400"
-              : "border-rose-500/20 bg-rose-500/5 text-rose-400"
+              ? "border-platform-ok/35 bg-platform-accent/5 text-platform-ok"
+              : "border-platform-danger/35 bg-platform-danger/10 text-platform-danger"
           }`}
         >
           {outcome.message}
@@ -114,18 +114,18 @@ export function SubscriberActions({
       ) : null}
 
       {issuedPassword ? (
-        <div className="rounded-panel border border-amber-500/30 bg-amber-500/5 p-3">
-          <p className="text-xs text-amber-400">
+        <div className="rounded-xl border border-platform-warn/35 bg-platform-warn/10 p-3">
+          <p className="text-xs text-platform-warn">
             This password is shown once. Write it down or send it to the
             subscriber now — there is no way to read it back.
           </p>
-          <p className="mt-2 font-mono text-sm text-amber-200">
+          <p className="mt-2 font-mono text-sm text-platform-warn">
             {issuedPassword}
           </p>
           <button
             type="button"
             onClick={() => setIssuedPassword(null)}
-            className="mt-2 text-[11px] text-amber-500/70 hover:text-amber-400"
+            className="mt-2 text-[11px] text-platform-warn hover:text-platform-warn"
           >
             I have written it down
           </button>
@@ -197,13 +197,13 @@ export function SubscriberActions({
 
       {/* Why a pause survives a payment, said where the button is. */}
       {isPaused ? (
-        <p className="text-[11px] text-amber-500/80">
+        <p className="text-[11px] text-platform-warn">
           This account is paused by you. A payment will not bring it back —
           only re-enabling it will.
         </p>
       ) : null}
       {isSuspended ? (
-        <p className="text-[11px] text-amber-500/80">
+        <p className="text-[11px] text-platform-warn">
           This account is suspended for non-payment
           {suspendReason ? ` (${suspendReason.replace(/_/g, " ")})` : ""}. It
           comes back on its own when the customer pays.
@@ -211,7 +211,7 @@ export function SubscriberActions({
       ) : null}
 
       {showPassword ? (
-        <div className="rounded-panel border border-zinc-800 bg-zinc-900 p-4">
+        <div className="rounded-xl border border-platform-line bg-platform-panel p-4">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-[14rem] flex-1">
               <Input
@@ -236,9 +236,9 @@ export function SubscriberActions({
       ) : null}
 
       {/* Extend the paid period. */}
-      <div className="rounded-panel border border-zinc-800 bg-zinc-900 p-4">
-        <p className="text-xs font-medium text-zinc-300">Extend the period</p>
-        <p className="mt-1 text-[12px] text-zinc-500">
+      <div className="rounded-xl border border-platform-line bg-platform-panel p-4">
+        <p className="text-xs font-medium text-platform-muted">Extend the period</p>
+        <p className="mt-1 text-[12px] text-platform-faint">
           Gives more paid days. The billing date stays where it is — the
           period stretches, it does not move.
         </p>
@@ -258,16 +258,16 @@ export function SubscriberActions({
           >
             {busy === "extend" ? "Extending…" : "Extend"}
           </Button>
-          <span className="pb-2 text-[12px] text-zinc-500">
+          <span className="pb-2 text-[12px] text-platform-faint">
             Currently paid to {currentPeriodEnd.slice(0, 10)}
           </span>
         </div>
       </div>
 
       {/* The account number: the number they pay with. */}
-      <div className="rounded-panel border border-zinc-800 bg-zinc-900 p-4">
-        <p className="text-xs font-medium text-zinc-300">Account number</p>
-        <p className="mt-1 text-[12px] text-zinc-500">
+      <div className="rounded-xl border border-platform-line bg-platform-panel p-4">
+        <p className="text-xs font-medium text-platform-muted">Account number</p>
+        <p className="mt-1 text-[12px] text-platform-faint">
           The reference they type into the paybill. Changing it means telling
           them. The PPPoE username is not affected.
         </p>
@@ -305,9 +305,9 @@ export function SubscriberActions({
       </div>
 
       {/* Remove. Behind a confirmation, because it ends the service. */}
-      <div className="rounded-panel border border-zinc-800 bg-zinc-900 p-4">
-        <p className="text-xs font-medium text-zinc-300">Remove this account</p>
-        <p className="mt-1 text-[12px] text-zinc-500">
+      <div className="rounded-xl border border-platform-line bg-platform-panel p-4">
+        <p className="text-xs font-medium text-platform-muted">Remove this account</p>
+        <p className="mt-1 text-[12px] text-platform-faint">
           The credentials go and the subscription is cancelled. The customer,
           their invoices and their payment history are kept.
         </p>

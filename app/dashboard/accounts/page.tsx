@@ -89,12 +89,12 @@ export default async function AccountsPage({
       title="Access accounts"
       description="The username and password every subscriber dials in with, and what each one has been doing"
       action={
-        <a
-          href="/dashboard/access"
-          className="text-[12px] text-zinc-400 underline-offset-2 hover:text-zinc-100 hover:underline"
+        <Link
+          href="/dashboard/network-operations?view=router-accounts"
+          className="inline-flex h-9 items-center justify-center rounded-xl border border-platform-line bg-platform-panel px-3.5 text-[13px] font-medium text-platform-ink transition-colors hover:border-platform-accent/50 hover:bg-platform-accent/[0.04]"
         >
-          Compare against the routers
-        </a>
+          Compare with routers
+        </Link>
       }
     />
   );
@@ -226,27 +226,27 @@ export default async function AccountsPage({
               />
             </div>
 
-            <label className="flex items-center gap-3 pb-2 text-[12px] text-zinc-400">
+            <label className="flex items-center gap-3 pb-2 text-[12px] text-platform-muted">
               <input
                 type="checkbox"
                 name="never"
                 value="1"
                 defaultChecked={filters.neverLoggedIn}
-                className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-900 accent-emerald-600"
+                className="h-3.5 w-3.5 rounded border-platform-rule bg-platform-panel accent-platform-accent"
               />
               Only accounts that have never logged in
             </label>
 
             <button
               type="submit"
-              className="rounded-panel bg-emerald-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-600"
+              className="rounded-xl bg-platform-accent px-3 py-2 text-sm font-medium text-platform-accent-contrast transition-colors hover:bg-platform-accent-strong"
             >
               Apply the filters
             </button>
 
             <Link
               href="/dashboard/accounts"
-              className="rounded-panel border border-zinc-800 px-3 py-2 text-sm text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+              className="rounded-xl border border-platform-line px-3 py-2 text-sm text-platform-muted transition-colors hover:border-platform-rule hover:text-platform-ink"
             >
               Clear
             </Link>
@@ -301,7 +301,7 @@ export default async function AccountsPage({
                 <td className="px-3 py-2.5">
                   <Link
                     href={`/dashboard/accounts/${account.id}`}
-                    className="font-mono text-[13px] text-zinc-100 underline-offset-2 group-hover:text-emerald-300 group-hover:underline"
+                    className="font-mono text-[13px] text-platform-ink underline-offset-2 group-hover:text-platform-accent group-hover:underline"
                   >
                     {account.username}
                   </Link>
@@ -311,15 +311,15 @@ export default async function AccountsPage({
                 </td>
 
                 <td className="px-3 py-2.5">
-                  <span className="text-zinc-300">
+                  <span className="text-platform-muted">
                     {account.subscriberName ?? "unassigned"}
                   </span>
-                  <div className="font-mono text-[10px] text-zinc-500">
+                  <div className="font-mono text-[10px] text-platform-faint">
                     {account.accountNumber ?? "—"}
                   </div>
                 </td>
 
-                <td className="px-3 py-2.5 text-zinc-400">{account.planName}</td>
+                <td className="px-3 py-2.5 text-platform-muted">{account.planName}</td>
 
                 <td className="px-3 py-2.5">
                   <StatusBadge status={account.status} />
@@ -328,33 +328,33 @@ export default async function AccountsPage({
 
                 <td className="px-3 py-2.5 text-[11px]">
                   {account.hasPassword ? (
-                    <span className="text-emerald-400">set</span>
+                    <span className="text-platform-ok">set</span>
                   ) : (
-                    <span className="text-amber-500">not set</span>
+                    <span className="text-platform-warn">not set</span>
                   )}
                 </td>
 
-                <td className="px-3 py-2.5 text-[11px] text-zinc-400">
+                <td className="px-3 py-2.5 text-[11px] text-platform-muted">
                   {account.lastLoginAt ? (
                     <>
                       {formatAccountDate(account.lastLoginAt)}
-                      <div className="text-[10px] text-zinc-500">
+                      <div className="text-[10px] text-platform-faint">
                         {account.lastSeenRouter ?? "—"}
                       </div>
                     </>
                   ) : (
-                    <span className="text-zinc-600">never</span>
+                    <span className="text-platform-faint">never</span>
                   )}
                 </td>
 
-                <td className="px-3 py-2.5 text-right font-mono text-[11px] text-zinc-400 tabular">
+                <td className="px-3 py-2.5 text-right font-mono text-[11px] text-platform-muted tabular">
                   {formatBytes(account.bytesIn)} / {formatBytes(account.bytesOut)}
                 </td>
 
                 <td className="px-3 py-2.5 text-right">
                   <Link
                     href={`/dashboard/accounts/${account.id}`}
-                    className="whitespace-nowrap text-[11px] text-zinc-400 underline-offset-2 transition-colors hover:text-emerald-300 hover:underline"
+                    className="whitespace-nowrap text-[11px] text-platform-muted underline-offset-2 transition-colors hover:text-platform-accent hover:underline"
                   >
                     Open
                   </Link>
@@ -429,10 +429,10 @@ function ProvisionLine({
 
   const tone =
     reading.tone === "warn"
-      ? "text-amber-500/90"
+      ? "text-platform-warn"
       : reading.tone === "good"
-        ? "text-zinc-500"
-        : "text-zinc-500";
+        ? "text-platform-faint"
+        : "text-platform-faint";
 
   return <div className={`mt-1 text-[10px] ${tone}`}>{reading.label}</div>;
 }

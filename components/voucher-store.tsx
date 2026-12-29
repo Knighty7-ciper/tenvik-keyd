@@ -233,7 +233,7 @@ export function VoucherStore({
               value={validityDays}
               onChange={(e) => setValidityDays(e.target.value)}
             />
-            <p className="col-span-2 text-xs text-zinc-500">This is how long an unused code can be redeemed. The access duration comes from the selected package.</p>
+            <p className="col-span-2 text-xs text-platform-faint">This is how long an unused code can be redeemed. The access duration comes from the selected package.</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Input
@@ -251,7 +251,7 @@ export function VoucherStore({
                 value={accessType}
                 onChange={(e) => setAccessType(e.target.value as "hotspot" | "pppoe")}
               />
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-platform-faint">
                 Choose how this prepaid code will authenticate.
               </p>
             </div>
@@ -262,30 +262,30 @@ export function VoucherStore({
           </Button>
 
           {batchError && (
-            <p className="text-sm text-rose-500">{batchError}</p>
+            <p className="text-sm text-platform-danger">{batchError}</p>
           )}
 
           {codes.length > 0 && (
-            <div className="rounded-panel border border-emerald-900/40 bg-emerald-950/20 p-3">
-              <p className="mb-2 text-xs text-emerald-400">
+            <div className="rounded-xl border border-platform-ok/35 bg-platform-ok/10 p-3">
+              <p className="mb-2 text-xs text-platform-ok">
                 {codes.length} code{codes.length === 1 ? "" : "s"} generated.
                 Print or export this series now, or retrieve it from batch history.
                 {generatedBatchName ? ` · ${generatedBatchName}` : ""}
               </p>
-              <div className="grid grid-cols-2 gap-1 font-mono text-xs text-zinc-200 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-1 font-mono text-xs text-platform-ink sm:grid-cols-3">
                 {codes.map((c) => (
                   <span key={c}>{c}</span>
                 ))}
               </div>
               {voucherIds.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2 border-t border-emerald-900/40 pt-3">
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-platform-ok/35 pt-3">
                   <a
                     href={batchId
                       ? `/api/vouchers/print?format=sheet&batchId=${encodeURIComponent(batchId)}`
                       : `/api/vouchers/print?format=sheet&ids=${encodeURIComponent(voucherIds.join(","))}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center justify-center rounded-panel border border-emerald-700/50 bg-emerald-900/30 px-3 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-900/50"
+                    className="inline-flex items-center justify-center rounded-xl border border-platform-ok/35 bg-platform-ok/10 px-3 py-2 text-xs font-medium text-platform-ok hover:bg-platform-ok/10"
                   >
                     Print voucher sheet
                   </a>
@@ -295,7 +295,7 @@ export function VoucherStore({
                       : `/api/vouchers/print?format=csv&ids=${encodeURIComponent(voucherIds.join(","))}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center justify-center rounded-panel border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+                    className="inline-flex items-center justify-center rounded-xl border border-platform-rule bg-platform-panel px-3 py-2 text-xs font-medium text-platform-ink hover:bg-platform-elevated"
                   >
                     Export CSV
                   </a>
@@ -356,29 +356,29 @@ export function VoucherStore({
           </Button>
 
           {redeemError && (
-            <p className="text-sm text-rose-500">{redeemError}</p>
+            <p className="text-sm text-platform-danger">{redeemError}</p>
           )}
 
           {redeemed && (
-            <div className="rounded-panel border border-emerald-900/40 bg-emerald-950/20 p-3 text-sm">
-              <p className="text-emerald-400">Redeemed.</p>
-              <p className="mt-2 font-mono text-xs text-zinc-300">
+            <div className="rounded-xl border border-platform-ok/35 bg-platform-ok/10 p-3 text-sm">
+              <p className="text-platform-ok">Redeemed.</p>
+              <p className="mt-2 font-mono text-xs text-platform-muted">
                 account {redeemed.radiusUsername}
               </p>
-              <p className="font-mono text-xs text-zinc-300">
+              <p className="font-mono text-xs text-platform-muted">
                 password {redeemed.radiusPassword}
               </p>
-              <p className="mt-2 text-xs text-zinc-500">
+              <p className="mt-2 text-xs text-platform-faint">
                 Write the password down now. It is not shown again.
               </p>
               {redeemed.router.ok ? (
                 redeemed.router.account && (
-                  <p className="mt-2 text-xs text-emerald-400">
+                  <p className="mt-2 text-xs text-platform-ok">
                     The account is on the router.
                   </p>
                 )
               ) : (
-                <p className="mt-2 text-xs text-amber-500">
+                <p className="mt-2 text-xs text-platform-warn">
                   The account was not created on the router:{" "}
                   {redeemed.router.error}. The subscriber exists and is billed;
                   create the account from the access accounts page.

@@ -169,7 +169,7 @@ function Baseline() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-zinc-700/70"
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-platform-rule/70"
     />
   );
 }
@@ -193,7 +193,7 @@ function Gridlines({
       {ticks.map((tick) => (
         <div
           key={tick}
-          className="absolute inset-x-0 h-px bg-zinc-800/45"
+          className="absolute inset-x-0 h-px bg-platform-elevated/45"
           style={{ top: positionOf(tick) }}
         />
       ))}
@@ -231,7 +231,7 @@ function ValueAxis({
       {ticks.map((tick) => (
         <span
           key={tick}
-          className="absolute right-0 -translate-y-1/2 whitespace-nowrap text-[11px] leading-none text-zinc-500"
+          className="absolute right-0 -translate-y-1/2 whitespace-nowrap text-[11px] leading-none text-platform-faint"
           style={{ top: positionOf(tick) }}
         >
           {formatValue(tick)}
@@ -244,7 +244,7 @@ function ValueAxis({
 /** Nothing to draw. */
 function NoData({ label = "No data" }: { label?: string }) {
   return (
-    <div className="flex h-24 items-center justify-center text-xs text-zinc-500">
+    <div className="flex h-24 items-center justify-center text-xs text-platform-faint">
       {label}
     </div>
   );
@@ -302,8 +302,8 @@ export function BarChart({
     plotHeight - (tick / scaleMax) * plotHeight;
 
   const gradient = {
-    viridian: "from-emerald-700 to-emerald-400",
-    copper: "from-amber-700 to-amber-400",
+    viridian: "from-platform-accent-strong to-platform-accent",
+    copper: "from-platform-warn to-platform-warn/60",
     blue: "from-blue-800 to-blue-500",
   }[colour];
 
@@ -335,11 +335,11 @@ export function BarChart({
                   role="img"
                   aria-label={String(d[labelKey] ?? "Category") + ": " + formatValue(v)}
                   title={String(d[labelKey] ?? "") + ": " + formatValue(v)}
-                  className="group relative flex h-full flex-1 items-end justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/80"
+                  className="group relative flex h-full flex-1 items-end justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-platform-accent/30"
                 >
                   {showValues && (
                     <span
-                      className="absolute inset-x-0 text-center text-[11px] text-zinc-400"
+                      className="absolute inset-x-0 text-center text-[11px] text-platform-muted"
                       style={{ bottom: h + 4 }}
                     >
                       {formatValue(v)}
@@ -367,7 +367,7 @@ export function BarChart({
               return (
                 <div
                   key={i}
-                  className="flex-1 truncate text-center text-[12px] text-zinc-500"
+                  className="flex-1 truncate text-center text-[12px] text-platform-faint"
                 >
                   {show ? String(d[labelKey] ?? "") : ""}
                 </div>
@@ -415,14 +415,14 @@ export function HorizontalBarChart({
   const scaleMax = max > 0 ? max : 1;
 
   const gradient = {
-    viridian: "from-emerald-700 to-emerald-400",
-    copper: "from-amber-700 to-amber-400",
+    viridian: "from-platform-accent-strong to-platform-accent",
+    copper: "from-platform-warn to-platform-warn/60",
     blue: "from-blue-800 to-blue-500",
   }[colour];
 
   return (
     <div className="w-full">
-      <div className="divide-y divide-zinc-800/70">
+      <div className="divide-y divide-platform-line/70">
         {data.map((d, i) => {
           const v = Number(d[valueKey] ?? 0);
           const pct = (v / scaleMax) * 100;
@@ -433,23 +433,23 @@ export function HorizontalBarChart({
               role="img"
               aria-label={String(d[labelKey] ?? "") + ": " + formatValue(v)}
               title={String(d[labelKey] ?? "") + ": " + formatValue(v)}
-              className="group grid items-center gap-3 rounded-md py-2 outline-none transition-colors hover:bg-white/[0.02] focus-visible:ring-2 focus-visible:ring-emerald-400/80"
+              className="group grid items-center gap-3 rounded-md py-2 outline-none transition-colors hover:bg-white/[0.02] focus-visible:ring-2 focus-visible:ring-platform-accent/30"
               style={{ gridTemplateColumns: `${labelWidth}px minmax(0,1fr)` }}
             >
               <div
-                className="truncate text-[12.5px] text-zinc-400"
+                className="truncate text-[12.5px] text-platform-muted"
                 title={String(d[labelKey] ?? "")}
               >
                 {String(d[labelKey] ?? "")}
               </div>
               <div className="flex min-w-0 items-center gap-2">
-                <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-zinc-800/55 ring-1 ring-inset ring-white/[0.035]">
+                <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-platform-elevated/55 ring-1 ring-inset ring-white/[0.035]">
                   <div
                     className={`h-full rounded-full bg-gradient-to-r ${gradient} shadow-[0_0_16px_-10px_currentColor] transition-[width,filter] duration-700 ease-out group-hover:brightness-110 motion-reduce:transition-none`}
                     style={{ width: `${Math.max(pct, v > 0 ? 1.5 : 0)}%` }}
                   />
                 </div>
-                <span className="w-20 shrink-0 text-right text-[12.5px] font-semibold tabular text-zinc-300">
+                <span className="w-20 shrink-0 text-right text-[12.5px] font-semibold tabular text-platform-muted">
                   {formatValue(v)}
                 </span>
               </div>
@@ -626,7 +626,7 @@ export function LineChart({
                   x2={600}
                   y2={yFor(0)}
                   stroke="currentColor"
-                  className="text-zinc-600"
+                  className="text-platform-faint"
                   strokeWidth={1}
                   vectorEffect="non-scaling-stroke"
                 />
@@ -641,7 +641,7 @@ export function LineChart({
                   x2={600}
                   y2={yFor(tick)}
                   stroke="currentColor"
-                  className="text-zinc-800/75"
+                  className="text-platform-line"
                   strokeWidth={1}
                   vectorEffect="non-scaling-stroke"
                 />
@@ -711,7 +711,7 @@ export function LineChart({
                       role="img"
                       aria-label={pointLabel + ", " + s.label + ": " + formatValue(v)}
                       title={pointLabel + " — " + s.label + ": " + formatValue(v)}
-                      className="group absolute z-10 rounded-full ring-2 ring-zinc-900 outline-none transition-transform duration-150 hover:scale-150 focus-visible:scale-150 focus-visible:ring-2 focus-visible:ring-emerald-300 motion-reduce:transition-none"
+                      className="group absolute z-10 rounded-full ring-2 ring-platform-line outline-none transition-transform duration-150 hover:scale-150 focus-visible:scale-150 focus-visible:ring-2 focus-visible:ring-platform-accent/30 motion-reduce:transition-none"
                       style={{
                         left: `${xFor(i)}%`,
                         top: yFor(v),
@@ -743,7 +743,7 @@ export function LineChart({
               return (
                 <span
                   key={i}
-                  className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-[10px] text-zinc-500"
+                  className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-[10px] text-platform-faint"
                   style={{ left: `${xFor(i)}%` }}
                 >
                   {String(d[labelKey] ?? "")}
@@ -756,7 +756,7 @@ export function LineChart({
             {series.map((s) => (
               <div
                 key={s.key}
-                className="flex items-center gap-1.5 text-[11px] text-zinc-400"
+                className="flex items-center gap-1.5 text-[11px] text-platform-muted"
               >
                 <span
                   className="h-2 w-2 rounded-full"
@@ -802,7 +802,7 @@ export function MixStrip({
 
   return (
     <div className="w-full">
-      <div className="flex w-full overflow-hidden rounded-full bg-zinc-800/60" style={{ height }}>
+      <div className="flex w-full overflow-hidden rounded-full bg-platform-elevated/60" style={{ height }}>
         {present.map((d) => (
           <div
             key={d.label}
@@ -823,9 +823,9 @@ export function MixStrip({
               className="h-2 w-2 shrink-0 rounded-full"
               style={{ backgroundColor: d.color }}
             />
-            <dt className="min-w-0 flex-1 truncate text-zinc-400">{d.label}</dt>
-            <dd className="shrink-0 text-[13px] font-semibold tabular text-zinc-200">{d.value}</dd>
-            <dd className="w-12 shrink-0 text-right text-[12px] tabular text-zinc-500">
+            <dt className="min-w-0 flex-1 truncate text-platform-muted">{d.label}</dt>
+            <dd className="shrink-0 text-[13px] font-semibold tabular text-platform-ink">{d.value}</dd>
+            <dd className="w-12 shrink-0 text-right text-[12px] tabular text-platform-faint">
               {total > 0 ? Math.round((d.value / total) * 100) : 0}%
             </dd>
           </div>
@@ -863,7 +863,7 @@ export function DonutChart({
             r={radius}
             fill="none"
             stroke="currentColor"
-            className="text-zinc-800"
+            className="text-platform-line"
             strokeWidth={14}
           />
           {data.map((d) => {
@@ -895,8 +895,8 @@ export function DonutChart({
               className="h-2 w-2 shrink-0 rounded-full"
               style={{ backgroundColor: d.color }}
             />
-            <span className="text-zinc-400">{d.label}</span>
-            <span className="text-[12.5px] font-semibold tabular text-zinc-300">{d.value}</span>
+            <span className="text-platform-muted">{d.label}</span>
+            <span className="text-[12.5px] font-semibold tabular text-platform-muted">{d.value}</span>
           </div>
         ))}
       </div>

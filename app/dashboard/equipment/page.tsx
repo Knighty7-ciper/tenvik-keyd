@@ -91,7 +91,7 @@ export default async function EquipmentPage({
       action={
         <a
           href="#add-equipment"
-          className="inline-flex min-h-9 items-center justify-center rounded-lg bg-emerald-500 px-3 text-[12px] font-semibold text-white shadow-sm transition-colors hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+          className="inline-flex min-h-9 items-center justify-center rounded-lg bg-platform-accent px-3 text-[12px] font-semibold text-platform-accent-contrast shadow-sm transition-colors hover:bg-platform-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-platform-accent/30 focus-visible:ring-offset-2 focus-visible:ring-offset-platform-surface"
         >
           Record something new
         </a>
@@ -162,7 +162,7 @@ export default async function EquipmentPage({
           title="Some items carry a state this platform does not know"
           description="They are still on the register and still counted"
         >
-          <p className="text-[13px] leading-relaxed text-zinc-400">
+          <p className="text-[13px] leading-relaxed text-platform-muted">
             {summary.unknownStatus} {summary.unknownStatus === 1 ? "item has" : "items have"}{" "}
             a state the platform does not know. Change it with the picker on
             the row.
@@ -215,14 +215,14 @@ export default async function EquipmentPage({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="submit"
-              className="rounded-panel bg-emerald-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-500"
+              className="rounded-xl bg-platform-accent px-3 py-2 text-sm font-medium text-platform-accent-contrast transition-colors hover:bg-platform-accent-strong"
             >
               Apply the filters
             </button>
 
             <a
               href="/dashboard/equipment"
-              className="rounded-panel border border-zinc-800 px-3 py-2 text-sm text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+              className="rounded-xl border border-platform-line px-3 py-2 text-sm text-platform-muted transition-colors hover:border-platform-rule hover:text-platform-ink"
             >
               Clear
             </a>
@@ -277,9 +277,9 @@ export default async function EquipmentPage({
             {shown.map((item) => (
               <tr key={item.id}>
                 <td className="px-3 py-2">
-                  <span className="font-mono text-zinc-200">{item.name}</span>
+                  <span className="font-mono text-platform-ink">{item.name}</span>
                   {item.ipAddress ? (
-                    <div className="mt-0.5 font-mono text-[10.5px] text-zinc-500">
+                    <div className="mt-0.5 font-mono text-[10.5px] text-platform-faint">
                       {item.ipAddress}
                     </div>
                   ) : null}
@@ -292,19 +292,19 @@ export default async function EquipmentPage({
                   />
                 </td>
 
-                <td className="px-3 py-2 text-zinc-400">{item.vendor ?? "—"}</td>
+                <td className="px-3 py-2 text-platform-muted">{item.vendor ?? "—"}</td>
 
-                <td className="px-3 py-2 text-zinc-400">{item.model ?? "—"}</td>
+                <td className="px-3 py-2 text-platform-muted">{item.model ?? "—"}</td>
 
-                <td className="px-3 py-2 font-mono text-zinc-500">
+                <td className="px-3 py-2 font-mono text-platform-faint">
                   {item.serialNumber ?? "—"}
                 </td>
 
-                <td className="px-3 py-2 text-zinc-400">{item.location ?? "—"}</td>
+                <td className="px-3 py-2 text-platform-muted">{item.location ?? "—"}</td>
 
-                <td className="px-3 py-2 text-zinc-400">
+                <td className="px-3 py-2 text-platform-muted">
                   {item.customerName ?? (
-                    <span className="text-zinc-600">in stock</span>
+                    <span className="text-platform-faint">in stock</span>
                   )}
                 </td>
 
@@ -312,14 +312,14 @@ export default async function EquipmentPage({
                   <EquipmentStatusSelect itemId={item.id} status={item.status} />
                 </td>
 
-                <td className="px-3 py-2 text-[11.5px] text-zinc-500">
+                <td className="px-3 py-2 text-[11.5px] text-platform-faint">
                   {item.movements === 0 ? (
-                    <span className="text-zinc-600">never moved</span>
+                    <span className="text-platform-faint">never moved</span>
                   ) : (
                     <>
                       {item.movements}{" "}
                       {item.movements === 1 ? "movement" : "movements"}
-                      <div className="text-[10.5px] text-zinc-600">
+                      <div className="text-[10.5px] text-platform-faint">
                         {item.lastMovementAt
                           ? `last ${item.lastMovementAt.toLocaleDateString("en-GB", {
                               day: "numeric",
@@ -370,17 +370,17 @@ export default async function EquipmentPage({
       <section className="mt-5">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100">Movement history</h2>
-            <p className="mt-1 text-xs text-zinc-500">
+            <h2 className="text-sm font-semibold text-platform-ink">Movement history</h2>
+            <p className="mt-1 text-xs text-platform-faint">
               {warehouse.lastMovementAt
                 ? `${warehouse.movements} recorded movements · last ${warehouse.lastMovementAt.toISOString().slice(0, 16).replace("T", " ")}`
                 : `${warehouse.movements} recorded movements`}
             </p>
           </div>
-          <span className="text-xs text-zinc-500">Latest 100 movements</span>
+          <span className="text-xs text-platform-faint">Latest 100 movements</span>
         </div>
         {movements.length === 0 ? (
-          <p className="border-t border-zinc-800 py-5 text-sm text-zinc-500">Nothing has moved yet.</p>
+          <p className="border-t border-platform-line py-5 text-sm text-platform-faint">Nothing has moved yet.</p>
         ) : (
           <Table
             headers={["When", "Item", "Movement", "From", "To", "By", "Reason"]}
@@ -395,26 +395,26 @@ export default async function EquipmentPage({
             ]}
           >
             {movements.map((movement) => (
-              <tr key={movement.id} className="transition-colors hover:bg-zinc-800/25">
-                <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[12px] text-zinc-500">
+              <tr key={movement.id} className="transition-colors hover:bg-platform-elevated/25">
+                <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[12px] text-platform-faint">
                   {movement.movedAt.toISOString().slice(0, 16).replace("T", " ")}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-zinc-200">
+                <td className="whitespace-nowrap px-3 py-2.5 text-platform-ink">
                   {movement.equipmentName}
                 </td>
                 <td className="px-3 py-2.5">
-                  <span className="text-xs text-zinc-300">{movement.kind.replace(/_/g, " ")}</span>
+                  <span className="text-xs text-platform-muted">{movement.kind.replace(/_/g, " ")}</span>
                 </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-zinc-500">
+                <td className="whitespace-nowrap px-3 py-2.5 text-platform-faint">
                   {movement.fromCustomerName ?? "—"}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-zinc-400">
+                <td className="whitespace-nowrap px-3 py-2.5 text-platform-muted">
                   {movement.toCustomerName ?? "—"}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-zinc-500">
+                <td className="whitespace-nowrap px-3 py-2.5 text-platform-faint">
                   {movement.movedByName ?? "—"}
                 </td>
-                <td className="max-w-[28ch] truncate px-3 py-2.5 text-[12px] text-zinc-500">
+                <td className="max-w-[28ch] truncate px-3 py-2.5 text-[12px] text-platform-faint">
                   {movement.reason ?? "—"}
                 </td>
               </tr>

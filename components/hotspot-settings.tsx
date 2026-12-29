@@ -182,7 +182,7 @@ export function HotspotSettings({
   return (
     <div className="space-y-4">
       {error && (
-        <p className="rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+        <p className="rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
           {error}
         </p>
       )}
@@ -195,7 +195,7 @@ export function HotspotSettings({
         description="Where a customer lands when they join the wifi, and what a router redirects to"
       >
         <div className="flex flex-wrap items-center gap-3">
-          <code className="min-w-0 truncate rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 font-mono text-xs text-zinc-200">
+          <code className="min-w-0 truncate rounded-xl border border-platform-line bg-platform-panel px-3 py-2 font-mono text-xs text-platform-ink">
             {portalUrl}
           </code>
           <Button variant="secondary" onClick={copyAddress}>
@@ -203,12 +203,12 @@ export function HotspotSettings({
           </Button>
           <a
             href={portalUrl}
-            className="text-xs font-medium text-emerald-400 hover:text-emerald-300"
+            className="text-xs font-medium text-platform-ok hover:text-platform-accent"
           >
             Open it →
           </a>
         </div>
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-xs text-platform-faint">
           MikroTik adds &ldquo;/login&rdquo; to it and the platform answers
           there, so this is the only address to give a router.
         </p>
@@ -264,14 +264,14 @@ export function HotspotSettings({
           />
         </div>
 
-        <label className="mt-3 flex items-center gap-2 text-xs text-zinc-400">
+        <label className="mt-3 flex items-center gap-2 text-xs text-platform-muted">
           <input
             type="checkbox"
             checked={form.showPackages}
             onChange={(event) =>
               setForm({ ...form, showPackages: event.target.checked })
             }
-            className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 text-emerald-600"
+            className="h-4 w-4 rounded border-platform-rule bg-platform-panel text-platform-ok"
           />
           Offer packages on the portal
         </label>
@@ -280,12 +280,12 @@ export function HotspotSettings({
           <Button onClick={saveBranding} disabled={saving}>
             {saving ? "Saving…" : "Save"}
           </Button>
-          {saved && <span className="text-xs text-emerald-400">{saved}</span>}
+          {saved && <span className="text-xs text-platform-ok">{saved}</span>}
         </div>
 
         {/* This preview uses the same header and package cards as the public portal. */}
-        <div className="mt-5 rounded-panel border border-zinc-800 bg-zinc-950 p-4">
-          <p className="mb-3 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+        <div className="mt-5 rounded-xl border border-platform-line bg-platform-surface p-4">
+          <p className="mb-3 text-[11px] font-medium uppercase tracking-wide text-platform-faint">
             Live customer preview
           </p>
           <HotspotPortalPreview
@@ -328,11 +328,11 @@ export function HotspotSettings({
           {plans.map((plan) => (
             <li
               key={plan.id}
-              className="flex items-center justify-between gap-3 rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2.5"
+              className="flex items-center justify-between gap-3 rounded-xl border border-platform-line bg-platform-panel px-3 py-2.5"
             >
               <div>
-                <div className="text-sm text-zinc-200">{plan.name}</div>
-                <div className="font-mono text-[12px] text-zinc-500">
+                <div className="text-sm text-platform-ink">{plan.name}</div>
+                <div className="font-mono text-[12px] text-platform-faint">
                   KES {Number(plan.priceMinor) / 100}
                 </div>
               </div>
@@ -353,7 +353,7 @@ export function HotspotSettings({
       {/* The routers. */}
       <Card title="Point a router at it">
         {routers.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-platform-faint">
             No router is registered yet.
           </p>
         ) : (
@@ -361,11 +361,11 @@ export function HotspotSettings({
             {routers.map((device) => (
               <li
                 key={device.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2.5"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-platform-line bg-platform-panel px-3 py-2.5"
               >
                 <div>
-                  <div className="text-sm text-zinc-200">{device.name}</div>
-                  <div className="font-mono text-[12px] text-zinc-500">
+                  <div className="text-sm text-platform-ink">{device.name}</div>
+                  <div className="font-mono text-[12px] text-platform-faint">
                     {device.host}
                     {device.hotspotPortal ? " · portal on" : ""}
                   </div>
@@ -386,21 +386,21 @@ export function HotspotSettings({
         )}
 
         {report && (
-          <div className="mt-4 rounded-panel border border-zinc-800 bg-zinc-950 p-3">
-            <p className="text-xs font-medium text-zinc-200">
+          <div className="mt-4 rounded-xl border border-platform-line bg-platform-surface p-3">
+            <p className="text-xs font-medium text-platform-ink">
               {report.router} — {report.ok ? "done" : "not finished"}
             </p>
             <ul className="mt-2 space-y-1">
               {report.lines.map((line, index) => (
-                <li key={index} className="text-[11px] text-zinc-400">
+                <li key={index} className="text-[11px] text-platform-muted">
                   {line}
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-zinc-600">
+            <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-platform-faint">
               Or run these yourself
             </p>
-            <pre className="mt-1.5 overflow-x-auto rounded-md bg-zinc-900 p-2 font-mono text-[10.5px] leading-relaxed text-zinc-400">
+            <pre className="mt-1.5 overflow-x-auto rounded-md bg-platform-panel p-2 font-mono text-[10.5px] leading-relaxed text-platform-muted">
               {report.commands.join("\n")}
             </pre>
           </div>
@@ -518,18 +518,18 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
   return (
     <Card title="Set the hotspot up on the router">
       {error && (
-        <p className="mb-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+        <p className="mb-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
           {error}
         </p>
       )}
 
       {routers.length === 0 ? (
-        <p className="text-sm text-zinc-500">No router is registered yet. Add one on the network page first.</p>
+        <p className="text-sm text-platform-faint">No router is registered yet. Add one on the network page first.</p>
       ) : (
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <label className="block">
-              <span className="mb-1 block text-[13px] text-zinc-500">Router</span>
+              <span className="mb-1 block text-[13px] text-platform-faint">Router</span>
               <select
                 value={routerId}
                 onChange={(event) => {
@@ -537,7 +537,7 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
                   setLive(null);
                   setReport(null);
                 }}
-                className="w-full rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus-ring-console focus:border-emerald-600/60"
+                className="w-full rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-sm text-platform-ink focus-ring-console focus:border-platform-accent"
               >
                 {routers.map((row) => (
                   <option key={row.id} value={row.id}>
@@ -554,11 +554,11 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
           </div>
 
           {live && (
-            <div className="rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-[12px] text-zinc-400">
+            <div className="rounded-xl border border-platform-line bg-platform-panel px-3 py-2.5 text-[12px] text-platform-muted">
               {live.servers.length > 0 ? (
                 <p>
                   Hotspot on this router:{" "}
-                  <span className="text-zinc-200">
+                  <span className="text-platform-ink">
                     {live.servers.map((row) => `${row.name ?? "unnamed"} on ${row.interface ?? "?"}`).join(", ")}
                   </span>
                   {" · "}
@@ -567,7 +567,7 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
               ) : (
                 <p>No hotspot server on this router yet.</p>
               )}
-              <p className="mt-1 text-zinc-500">
+              <p className="mt-1 text-platform-faint">
                 {live.interfaces.length} interface{live.interfaces.length === 1 ? "" : "s"} ·{" "}
                 {live.profiles.length} profile{live.profiles.length === 1 ? "" : "s"} ·{" "}
                 {live.pools.length} address pool{live.pools.length === 1 ? "" : "s"}
@@ -578,11 +578,11 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
           {live && (
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block">
-                <span className="mb-1 block text-[13px] text-zinc-500">Customer interface</span>
+                <span className="mb-1 block text-[13px] text-platform-faint">Customer interface</span>
                 <select
                   value={interfaceName}
                   onChange={(event) => setInterfaceName(event.target.value)}
-                  className="w-full rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus-ring-console focus:border-emerald-600/60"
+                  className="w-full rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-sm text-platform-ink focus-ring-console focus:border-platform-accent"
                 >
                   <option value="">Choose…</option>
                   {live.interfaces.map((row) => (
@@ -612,25 +612,25 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
               <Button onClick={createHotspot} disabled={busy || !interfaceName}>
                 {busy ? "Writing to the router…" : "Create the hotspot"}
               </Button>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-platform-faint">
                 Runs on the live router. It changes nothing that is already there.
               </p>
             </div>
           )}
 
           {report && (
-            <div className="rounded-panel border border-zinc-800 bg-zinc-950 p-3">
-              <p className="text-xs font-medium text-zinc-200">
+            <div className="rounded-xl border border-platform-line bg-platform-surface p-3">
+              <p className="text-xs font-medium text-platform-ink">
                 {report.ok ? "The router is configured." : "Not finished."}
               </p>
               {report.ok && (
-                <p className="mt-1 text-[11px] text-zinc-500">
+                <p className="mt-1 text-[11px] text-platform-faint">
                   Next: point the router at the portal, below. That is what serves this page to a customer.
                 </p>
               )}
               <ul className="mt-2 space-y-1">
                 {report.lines.map((line, index) => (
-                  <li key={index} className="text-[11px] text-zinc-400">
+                  <li key={index} className="text-[11px] text-platform-muted">
                     {line}
                   </li>
                 ))}
@@ -656,12 +656,12 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[13px] text-zinc-500">{label}</span>
+      <span className="mb-1 block text-[13px] text-platform-faint">{label}</span>
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus-ring-console placeholder:text-zinc-500 focus:border-emerald-600/60"
+        className="w-full rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-sm text-platform-ink focus-ring-console placeholder:text-platform-faint focus:border-platform-accent"
       />
     </label>
   );

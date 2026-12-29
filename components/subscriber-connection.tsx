@@ -112,61 +112,61 @@ export function SubscriberConnection({ subscriptionId }: { subscriptionId: strin
   return (
     <Card title="Live connection" description="This customer's session on the router. Updates every 30 seconds.">
       {connected === null ? (
-        <p className="text-xs text-zinc-500">Checking…</p>
+        <p className="text-xs text-platform-faint">Checking…</p>
       ) : connected ? (
         <>
         <dl className="space-y-2 text-sm">
           <div className="flex items-center justify-between gap-3">
-            <dt className="shrink-0 text-[13px] text-zinc-500">Status</dt>
-            <dd className="text-[13.5px] text-emerald-400">Connected</dd>
+            <dt className="shrink-0 text-[13px] text-platform-faint">Status</dt>
+            <dd className="text-[13.5px] text-platform-ok">Connected</dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="shrink-0 text-[13px] text-zinc-500">IP address</dt>
-            <dd className="font-mono text-[12.5px] text-zinc-200">{session?.ipAddress ?? "—"}</dd>
+            <dt className="shrink-0 text-[13px] text-platform-faint">IP address</dt>
+            <dd className="font-mono text-[12.5px] text-platform-ink">{session?.ipAddress ?? "—"}</dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="shrink-0 text-[13px] text-zinc-500">MAC</dt>
-            <dd className="font-mono text-[12.5px] text-zinc-200">{session?.macAddress ?? "—"}</dd>
+            <dt className="shrink-0 text-[13px] text-platform-faint">MAC</dt>
+            <dd className="font-mono text-[12.5px] text-platform-ink">{session?.macAddress ?? "—"}</dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="shrink-0 text-[13px] text-zinc-500">Login type</dt>
-            <dd className="text-[13.5px] text-zinc-200">{session?.accessType === "hotspot" ? "Hotspot" : session?.accessType === "pppoe" ? "Home (PPPoE)" : "—"}</dd>
+            <dt className="shrink-0 text-[13px] text-platform-faint">Login type</dt>
+            <dd className="text-[13.5px] text-platform-ink">{session?.accessType === "hotspot" ? "Hotspot" : session?.accessType === "pppoe" ? "Home (PPPoE)" : "—"}</dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="shrink-0 text-[13px] text-zinc-500">Uptime</dt>
-            <dd className="font-mono text-[12.5px] text-zinc-200">
+            <dt className="shrink-0 text-[13px] text-platform-faint">Uptime</dt>
+            <dd className="font-mono text-[12.5px] text-platform-ink">
               {session ? formatUptime(session.uptimeSeconds) : "—"}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="shrink-0 text-[13px] text-zinc-500">Downloaded</dt>
-            <dd className="font-mono text-[12.5px] text-zinc-200">
+            <dt className="shrink-0 text-[13px] text-platform-faint">Downloaded</dt>
+            <dd className="font-mono text-[12.5px] text-platform-ink">
               {session ? formatBytes(session.bytesIn) : "—"}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="shrink-0 text-[13px] text-zinc-500">Uploaded</dt>
-            <dd className="font-mono text-[12.5px] text-zinc-200">
+            <dt className="shrink-0 text-[13px] text-platform-faint">Uploaded</dt>
+            <dd className="font-mono text-[12.5px] text-platform-ink">
               {session ? formatBytes(session.bytesOut) : "—"}
             </dd>
           </div>
         </dl>
-        <div className="mt-3 border-t border-zinc-800 pt-3">
-          <p className="mb-2 text-[12px] font-semibold text-zinc-400">Today&apos;s usage</p>
+        <div className="mt-3 border-t border-platform-line pt-3">
+          <p className="mb-2 text-[12px] font-semibold text-platform-muted">Today&apos;s usage</p>
           <dl className="space-y-2 text-sm">
             <div className="flex items-center justify-between gap-3">
-              <dt className="shrink-0 text-[13px] text-zinc-500">Downloaded</dt>
-              <dd className="font-mono text-[12.5px] text-zinc-200">{formatBytes(todayBytesIn)}</dd>
+              <dt className="shrink-0 text-[13px] text-platform-faint">Downloaded</dt>
+              <dd className="font-mono text-[12.5px] text-platform-ink">{formatBytes(todayBytesIn)}</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="shrink-0 text-[13px] text-zinc-500">Uploaded</dt>
-              <dd className="font-mono text-[12.5px] text-zinc-200">{formatBytes(todayBytesOut)}</dd>
+              <dt className="shrink-0 text-[13px] text-platform-faint">Uploaded</dt>
+              <dd className="font-mono text-[12.5px] text-platform-ink">{formatBytes(todayBytesOut)}</dd>
             </div>
           </dl>
         </div>
         </>
       ) : (
-        <p className="text-xs text-zinc-500">Not connected right now.</p>
+        <p className="text-xs text-platform-faint">Not connected right now.</p>
       )}
       <div className="mt-4 flex items-center gap-2">
         <Button variant="secondary" onClick={() => void load()} disabled={busy}>
@@ -177,12 +177,12 @@ export function SubscriberConnection({ subscriptionId }: { subscriptionId: strin
         </Button>
       </div>
       {lastChecked ? (
-        <p className="mt-2 text-[11px] text-zinc-600">
+        <p className="mt-2 text-[11px] text-platform-faint">
           Last checked {lastChecked.toLocaleTimeString()}
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="mt-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+        <p role="alert" className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
           {error}
         </p>
       ) : null}

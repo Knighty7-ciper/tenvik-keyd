@@ -104,8 +104,8 @@ function PlanFields({
   return (
     <div className="space-y-5">
       <section>
-        <h3 className="text-[13px] font-semibold text-zinc-200">Package identity</h3>
-        <p className="mt-1 text-[12px] text-zinc-500">The product name and description customers recognise.</p>
+        <h3 className="text-[13px] font-semibold text-platform-ink">Package identity</h3>
+        <p className="mt-1 text-[12px] text-platform-faint">The product name and description customers recognise.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Input
             label="Package name"
@@ -149,31 +149,31 @@ function PlanFields({
         </div>
       </section>
 
-      <section className="border-t border-zinc-800 pt-4">
-        <h3 className="text-[13px] font-semibold text-zinc-200">How can customers buy it?</h3>
-        <p className="mt-1 text-[12px] text-zinc-500">These are sales options, not network login methods.</p>
+      <section className="border-t border-platform-line pt-4">
+        <h3 className="text-[13px] font-semibold text-platform-ink">How can customers buy it?</h3>
+        <p className="mt-1 text-[12px] text-platform-faint">These are sales options, not network login methods.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <label className="flex items-start gap-2 rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-[13px] text-zinc-300">
+          <label className="flex items-start gap-2 rounded-lg border border-platform-line bg-platform-surface p-3 text-[13px] text-platform-muted">
             <input
               type="checkbox"
               name="recurringEnabled"
               checked={recurringEnabled}
               onChange={(event) => setRecurringEnabled(event.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 accent-emerald-600"
+              className="mt-0.5 h-3.5 w-3.5 accent-platform-accent"
             />
             <input type="hidden" name="recurringEnabled" value="off" />
-            <span><strong className="block font-medium text-zinc-100">Monthly recurring subscription</strong><span className="text-[11px] text-zinc-500">A billed service with a monthly renewal period.</span></span>
+            <span><strong className="block font-medium text-platform-ink">Monthly recurring subscription</strong><span className="text-[11px] text-platform-faint">A billed service with a monthly renewal period.</span></span>
           </label>
-          <label className="flex items-start gap-2 rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-[13px] text-zinc-300">
+          <label className="flex items-start gap-2 rounded-lg border border-platform-line bg-platform-surface p-3 text-[13px] text-platform-muted">
             <input
               type="checkbox"
               name="prepaidEnabled"
               checked={prepaidEnabled}
               onChange={(event) => setPrepaidEnabled(event.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 accent-emerald-600"
+              className="mt-0.5 h-3.5 w-3.5 accent-platform-accent"
             />
             <input type="hidden" name="prepaidEnabled" value="off" />
-            <span><strong className="block font-medium text-zinc-100">Prepaid access</strong><span className="text-[11px] text-zinc-500">A voucher or one-off purchase with validity.</span></span>
+            <span><strong className="block font-medium text-platform-ink">Prepaid access</strong><span className="text-[11px] text-platform-faint">A voucher or one-off purchase with validity.</span></span>
           </label>
         </div>
         {prepaidEnabled && supportsHotspot && (
@@ -190,28 +190,28 @@ function PlanFields({
         )}
       </section>
 
-      <section className="border-t border-zinc-800 pt-4">
-        <h3 className="text-[13px] font-semibold text-zinc-200">Where can it connect?</h3>
-        <p className="mt-1 text-[12px] text-zinc-500">Choose the access methods this service supports. This is independent of how it is sold.</p>
+      <section className="border-t border-platform-line pt-4">
+        <h3 className="text-[13px] font-semibold text-platform-ink">Where can it connect?</h3>
+        <p className="mt-1 text-[12px] text-platform-faint">Choose the access methods this service supports. This is independent of how it is sold.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <label className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-[13px] text-zinc-300">
+          <label className="flex items-center gap-2 rounded-lg border border-platform-line bg-platform-surface p-3 text-[13px] text-platform-muted">
             <input
               type="checkbox"
               name="supportsPppoe"
               checked={supportsPppoe}
               onChange={(event) => setSupportsPppoe(event.target.checked)}
-              className="h-3.5 w-3.5 accent-emerald-600"
+              className="h-3.5 w-3.5 accent-platform-accent"
             />
             <input type="hidden" name="supportsPppoe" value="off" />
             PPPoE
           </label>
-          <label className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-[13px] text-zinc-300">
+          <label className="flex items-center gap-2 rounded-lg border border-platform-line bg-platform-surface p-3 text-[13px] text-platform-muted">
             <input
               type="checkbox"
               name="supportsHotspot"
               checked={supportsHotspot}
               onChange={(event) => setSupportsHotspot(event.target.checked)}
-              className="h-3.5 w-3.5 accent-emerald-600"
+              className="h-3.5 w-3.5 accent-platform-accent"
             />
             <input type="hidden" name="supportsHotspot" value="off" />
             HotSpot
@@ -219,9 +219,9 @@ function PlanFields({
         </div>
       </section>
 
-      <section className="border-t border-zinc-800 pt-4">
-        <h3 className="text-[13px] font-semibold text-zinc-200">Internet service</h3>
-        <p className="mt-1 text-[12px] text-zinc-500">The service level shared by every subscriber on this package.</p>
+      <section className="border-t border-platform-line pt-4">
+        <h3 className="text-[13px] font-semibold text-platform-ink">Internet service</h3>
+        <p className="mt-1 text-[12px] text-platform-faint">The service level shared by every subscriber on this package.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Input
             label="Download speed (kbps)"
@@ -258,16 +258,16 @@ function PlanFields({
         </div>
       </section>
 
-      <section className="border-t border-zinc-800 pt-4">
-        <h3 className="text-[13px] font-semibold text-zinc-200">Customer portal</h3>
-        <label className="mt-3 flex items-center gap-2 text-[13px] text-zinc-300">
+      <section className="border-t border-platform-line pt-4">
+        <h3 className="text-[13px] font-semibold text-platform-ink">Customer portal</h3>
+        <label className="mt-3 flex items-center gap-2 text-[13px] text-platform-muted">
           <input
             type="checkbox"
             name="isHotspot"
             value="on"
             defaultChecked={plan?.isHotspot ?? false}
             disabled={!supportsHotspot || !prepaidEnabled}
-            className="h-3.5 w-3.5 accent-emerald-600"
+            className="h-3.5 w-3.5 accent-platform-accent"
           />
           Show this package on the HotSpot customer portal
           <input type="hidden" name="isHotspot" value="off" />
@@ -275,13 +275,13 @@ function PlanFields({
       </section>
 
       {showActive && (
-        <section className="border-t border-zinc-800 pt-4">
-          <label className="flex items-center gap-2 text-[13px] text-zinc-300">
+        <section className="border-t border-platform-line pt-4">
+          <label className="flex items-center gap-2 text-[13px] text-platform-muted">
             <input
               type="checkbox"
               name="isActive"
               defaultChecked={plan?.isActive ?? true}
-              className="h-3.5 w-3.5 accent-emerald-600"
+              className="h-3.5 w-3.5 accent-platform-accent"
             />
             Available for new sales
           </label>
@@ -306,13 +306,13 @@ export function PlanCreateForm({
       <PlanFields key={resetToken} defaultValidityDays={defaultValidityDays} />
 
       {state.kind === "error" && (
-        <p className="mt-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+        <p className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
           {state.message}
         </p>
       )}
 
       {state.kind === "saved" && (
-        <p className="mt-3 rounded-panel border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
+        <p className="mt-3 rounded-xl border border-platform-ok/35 bg-platform-accent/10 px-3 py-2 text-xs text-platform-ok">
           {state.message} Push it to the routers below so the network knows
           the speed.
         </p>
@@ -424,13 +424,13 @@ export function PlanRowActions({ plan }: { plan: PlanFormValues }) {
         <PlanFields plan={plan} showActive />
 
         {state.kind === "error" && (
-          <p className="mt-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+          <p className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
             {state.message}
           </p>
         )}
 
         {state.kind === "saved" && (
-          <p className="mt-3 rounded-panel border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
+          <p className="mt-3 rounded-xl border border-platform-ok/35 bg-platform-accent/10 px-3 py-2 text-xs text-platform-ok">
             Saved. Push it to the routers so the network enforces the speed.
           </p>
         )}
@@ -458,19 +458,19 @@ export function PlanRowActions({ plan }: { plan: PlanFormValues }) {
         </div>
 
         {removal.kind === "error" && (
-          <p role="alert" className="mt-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+          <p role="alert" className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
             {removal.message}
           </p>
         )}
 
         {push.kind === "done" && (
-          <p className="mt-3 rounded-panel border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
+          <p className="mt-3 rounded-xl border border-platform-ok/35 bg-platform-accent/10 px-3 py-2 text-xs text-platform-ok">
             {push.message}
           </p>
         )}
 
         {push.kind === "error" && (
-          <p className="mt-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+          <p className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
             {push.message}
           </p>
         )}

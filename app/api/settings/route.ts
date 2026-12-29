@@ -29,6 +29,7 @@ import {
   type SettingsSection,
 } from "@/lib/settings";
 import { audit, auditContext } from "@/lib/audit";
+import { MAX_LOGO_LENGTH, safeLogoUrl } from "@/lib/branding";
 
 export const dynamic = "force-dynamic";
 
@@ -160,7 +161,49 @@ export async function POST(request: Request) {
     );
   }
 
-  const values = body.values as Record<string, unknown>;
+  let values = body.values as Record<string, unknown>;
+  if (body.section === "branding") {
+    const limits: Record<string, number> = {
+      companyName: 80,
+      tagline: 140,
+      footer: 240,
+      supportEmail: 160,
+      supportPhone: 40,
+      address: 200,
+      kraPin: 20,
+      invoicePrefix: 12,
+    };
+    const clean: Record<string, unknown> = {};
+    for (const [key, limit] of Object.entries(limits)) {
+      if (values[key] === undefined) continue;
+      if (typeof values[key] !== "string") {
+        return json({ error: `${key} must be text.` }, { status: 400 });
+      }
+      const text = String(values[key]).trim();
+      if (text.length > limit) {
+        return json({ error: `${key} is too long. Keep it under ${limit} characters.` }, { status: 400 });
+      }
+      clean[key] = text;
+    }
+    if (typeof clean.supportEmail === "string" && clean.supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.supportEmail)) {
+      return json({ error: "Enter a valid support email address." }, { status: 400 });
+    }
+    if (values.logoUrl !== undefined) {
+      if (values.logoUrl === null || values.logoUrl === "") {
+        clean.logoUrl = "";
+      } else {
+        if (typeof values.logoUrl !== "string" || values.logoUrl.length > MAX_LOGO_LENGTH) {
+          return json({ error: "The logo is too large. Use an image under 200 KB." }, { status: 400 });
+        }
+        const logoUrl = safeLogoUrl(values.logoUrl);
+        if (!logoUrl) {
+          return json({ error: "The logo must be a valid image or https address." }, { status: 400 });
+        }
+        clean.logoUrl = logoUrl;
+      }
+    }
+    values = clean;
+  }
   if (body.section === "fair_use") {
     const access = values.access;
     const action = values.action;

@@ -156,7 +156,7 @@ export function AccessAccountCreateForm({
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
             onClick={() => setShowPassword((visible) => !visible)}
-            className="mt-7 rounded-panel border border-zinc-800 px-2.5 py-2 text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+            className="mt-7 rounded-xl border border-platform-line px-2.5 py-2 text-platform-muted transition-colors hover:border-platform-rule hover:text-platform-ink"
           >
             {showPassword ? (
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
@@ -187,11 +187,11 @@ export function AccessAccountCreateForm({
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-zinc-800/60 pt-3">
+      <div className="flex flex-wrap items-center gap-3 border-t border-platform-line/60 pt-3">
         <Button type="submit" disabled={busy || !subscriptionId}>
           {busy ? "Creating…" : "Create the account"}
         </Button>
-        <span className="text-[11px] text-zinc-500">
+        <span className="text-[11px] text-platform-faint">
           {subscriptionId
             ? "The password is shown once, after it is set."
             : "Choose a subscriber first."}
@@ -202,7 +202,7 @@ export function AccessAccountCreateForm({
         <p
           role="alert"
           aria-live="assertive"
-          className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-400"
+          className="rounded-lg border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-sm text-platform-danger"
         >
           {error}
         </p>
@@ -212,12 +212,12 @@ export function AccessAccountCreateForm({
         <div
           role="status"
           aria-live="polite"
-          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5"
+          className="rounded-lg border border-platform-warn/35 bg-platform-warn/10 px-3 py-2.5"
         >
-          <div className="text-sm text-amber-200">
+          <div className="text-sm text-platform-warn">
             {created.username} was created.
           </div>
-          <div className="mt-1 font-mono text-sm text-amber-100">
+          <div className="mt-1 font-mono text-sm text-platform-warn">
             {created.password}
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-3">
@@ -231,7 +231,7 @@ export function AccessAccountCreateForm({
                   setCopyState("failed");
                 }
               }}
-              className="rounded-panel border border-amber-500/40 px-2 py-0.5 text-[11px] text-amber-400/90 transition-colors hover:border-amber-500/70 hover:bg-amber-500/10"
+              className="rounded-xl border border-platform-warn/35 px-2 py-0.5 text-[11px] text-platform-warn transition-colors hover:border-platform-warn/35 hover:bg-platform-warn/10"
             >
               {copyState === "copied"
                 ? "Copied"
@@ -239,15 +239,15 @@ export function AccessAccountCreateForm({
                   ? "Copy unavailable"
                   : "Copy the password"}
             </button>
-            <span className="text-[11px] text-amber-400/70">
+            <span className="text-[11px] text-platform-warn">
               shown once — write it down or send it to the subscriber
             </span>
           </div>
           {created.detail ? (
-            <p className="mt-1.5 text-[11px] text-amber-200/80">{created.detail}</p>
+            <p className="mt-1.5 text-[11px] text-platform-warn">{created.detail}</p>
           ) : null}
           {created.routers.length > 0 ? (
-            <p className="mt-1 text-[11px] text-amber-200/70">
+            <p className="mt-1 text-[11px] text-platform-warn">
               {created.routers.join(" · ")}
             </p>
           ) : null}

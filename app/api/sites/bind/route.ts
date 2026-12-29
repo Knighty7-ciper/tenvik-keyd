@@ -115,7 +115,7 @@ export async function POST(request: Request) {
   if ("error" in result) {
     return seeOther(
       new URL(
-        `/dashboard/sites/manage?error=${encodeURIComponent(result.error)}`,
+        `/dashboard/sites?error=${encodeURIComponent(result.error)}`,
         request.url,
       ),
     );
@@ -130,6 +130,6 @@ export async function POST(request: Request) {
   );
 
   return seeOther(
-    new URL("/dashboard/sites/manage?saved=1", request.url),
+    new URL("/dashboard/sites?saved=1", request.url),
   );
 }

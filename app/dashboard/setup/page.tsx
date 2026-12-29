@@ -3,7 +3,8 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { readSetupState } from "@/lib/console/setup-state";
 import { ConnectFlow } from "@/components/console/connect-flow";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/platform/ui";
+import { platformFocusRing, shellTokens } from "@/lib/platform/tokens";
 
 export const dynamic = "force-dynamic";
 
@@ -20,24 +21,24 @@ export default async function SetupPage() {
   const state = await readSetupState(session.tenantId);
 
   return (
-    <>
+    <div className="space-y-5">
       <PageHeader
-        title="Connect"
+        title="Setup guide"
         description={
           state.act === "done"
             ? "Everything is on the network."
             : "Connect, then choose PPPoE or hotspot."
         }
-        action={
+        actions={
           <Link
             href="/dashboard/network"
-            className="text-xs font-medium text-emerald-400 hover:text-emerald-300"
+            className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
           >
-            Network
+            Routers
           </Link>
         }
       />
       <ConnectFlow initial={state} />
-    </>
+    </div>
   );
 }

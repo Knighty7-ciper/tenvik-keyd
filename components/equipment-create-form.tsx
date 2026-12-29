@@ -214,14 +214,14 @@ export function EquipmentCreateForm({
       </div>
 
       <label className="block">
-        <span className="mb-1.5 block text-[13px] text-zinc-500">Notes</span>
+        <span className="mb-1.5 block text-[13px] text-platform-faint">Notes</span>
         <textarea
           name="notes"
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           rows={2}
           placeholder="Anything a technician should know about this unit."
-          className="w-full rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus-ring-console focus:border-emerald-500/60"
+          className="w-full rounded-xl border border-platform-line bg-platform-surface px-3 py-2 text-sm text-platform-ink placeholder:text-platform-faint focus-ring-console focus:border-platform-accent"
         />
       </label>
 
@@ -231,14 +231,14 @@ export function EquipmentCreateForm({
         </Button>
 
         {created ? (
-          <span className="text-[13px] text-emerald-400">
+          <span className="text-[13px] text-platform-ok">
             {created} was written on the register.
           </span>
         ) : null}
       </div>
 
       {error ? (
-        <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-400">
+        <p className="rounded-lg border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-sm text-platform-danger">
           {error}
         </p>
       ) : null}

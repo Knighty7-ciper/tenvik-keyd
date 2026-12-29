@@ -159,7 +159,7 @@ async function updateSite(
     !(request.headers.get("content-type") ?? "").includes("application/json")
   ) {
     return seeOther(
-      new URL("/dashboard/sites/manage?saved=1", request.url),
+      new URL("/dashboard/sites?saved=1", request.url),
     );
   }
 

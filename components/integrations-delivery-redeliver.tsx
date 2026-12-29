@@ -4,16 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 /**
- * Deliver one webhook again, by hand.
- *
- * Offered on the deliveries that failed, because the operator who has just
- * fixed their receiver wants to know now whether the fix worked — not after
- * the retry backoff has run out, and not at all on a deployment where
- * nothing is driving the queue.
- *
- * The delivery is the same row, with another attempt and another response
- * code. No second event is created, so the receiver does not have to be
- * idempotent for the platform's sake.
+ * Deliver one failed webhook again, by hand.
  */
 export function IntegrationsDeliveryRedeliver({
   deliveryId,
@@ -56,18 +47,18 @@ export function IntegrationsDeliveryRedeliver({
       <button
         type="button"
         disabled={busy}
-        onClick={redeliver}
-        className="rounded-panel border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[12px] font-medium text-zinc-200 transition-colors hover:border-emerald-500/40 hover:text-emerald-400 disabled:opacity-50"
+        onClick={() => void redeliver()}
+        className="rounded-lg border border-platform-line bg-platform-panel px-2.5 py-1 text-[12px] font-medium text-platform-ink transition-colors hover:border-platform-accent/50 disabled:opacity-50"
       >
         {busy ? "…" : "Deliver again"}
       </button>
       {message ? (
-        <span className="max-w-[30ch] text-right text-[11.5px] text-emerald-400">
+        <span className="max-w-[30ch] text-right text-[11.5px] text-platform-ok">
           {message}
         </span>
       ) : null}
       {error ? (
-        <span className="max-w-[30ch] text-right text-[11.5px] text-rose-500">
+        <span className="max-w-[30ch] text-right text-[11.5px] text-platform-danger">
           {error}
         </span>
       ) : null}

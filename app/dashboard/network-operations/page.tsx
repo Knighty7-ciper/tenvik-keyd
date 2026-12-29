@@ -34,13 +34,13 @@ export default async function NetworkOperationsPage({
   return (
     <>
       <PageHeader
-        title="Addressing & provisioning"
+        title="Addressing"
         description="IP pools, router accounts and what the platform has projected to each router."
       />
 
       <nav
-        aria-label="Network operations sections"
-        className="mb-5 flex flex-wrap gap-1 border-b border-platform-line"
+        aria-label="Addressing sections"
+        className="mb-5 flex flex-wrap gap-1.5"
       >
         {VIEWS.map((item) => {
           const active = item.id === view;
@@ -49,10 +49,10 @@ export default async function NetworkOperationsPage({
               key={item.id}
               href={`/dashboard/network-operations?view=${item.id}`}
               aria-current={active ? "page" : undefined}
-              className={`-mb-px border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors ${
+              className={`inline-flex min-h-9 items-center rounded-xl border px-3.5 text-[13px] font-medium transition-colors ${
                 active
-                  ? "border-platform-accent text-platform-ink"
-                  : "border-transparent text-platform-muted hover:text-platform-ink"
+                  ? "border-platform-accent bg-platform-accent/10 text-platform-accent"
+                  : "border-platform-line bg-platform-panel text-platform-muted hover:border-platform-rule hover:text-platform-ink"
               }`}
             >
               {item.label}

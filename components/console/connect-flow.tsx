@@ -58,12 +58,12 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
   if (state.act === "done") {
     return (
       <div className="mx-auto max-w-2xl">
-        <div className="rounded-panel border border-emerald-500/30 bg-zinc-900 p-6 shadow-console">
-          <p className="text-[12px] font-medium text-emerald-400">Live</p>
-          <h2 className="mt-1 font-display text-[26px] font-semibold leading-tight tracking-[-0.02em] text-zinc-50">
+        <div className="rounded-xl border border-platform-ok/35 bg-platform-panel p-6 shadow-console">
+          <p className="text-[12px] font-medium text-platform-ok">Live</p>
+          <h2 className="mt-1 font-display text-[26px] font-semibold leading-tight tracking-[-0.02em] text-platform-ink">
             You are connected
           </h2>
-          <dl className="mt-5 grid gap-3 border-t border-zinc-800 pt-5 sm:grid-cols-3">
+          <dl className="mt-5 grid gap-3 border-t border-platform-line pt-5 sm:grid-cols-3">
             <Fact label="Sites" value={String(state.evidence.sites)} />
             <Fact label="Routers" value={String(state.evidence.routers)} />
             <Fact
@@ -74,13 +74,13 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link
               href="/dashboard"
-              className="rounded-panel bg-emerald-500 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-emerald-600"
+              className="rounded-xl bg-platform-accent px-4 py-2 text-[13px] font-semibold text-platform-accent-contrast transition hover:bg-platform-accent-strong"
             >
               Open the dashboard
             </Link>
             <Link
               href="/dashboard/hotspot"
-              className="text-[13px] text-zinc-400 transition hover:text-emerald-400"
+              className="text-[13px] text-platform-muted transition hover:text-platform-accent"
             >
               Look at your hotspot page
             </Link>
@@ -103,10 +103,10 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
             <span
               className={`h-1 flex-1 rounded-full ${
                 step.done
-                  ? "bg-emerald-500"
+                  ? "bg-platform-accent"
                   : step.key === state.act
-                    ? "bg-amber-400"
-                    : "bg-zinc-800"
+                    ? "bg-platform-warn/40"
+                    : "bg-platform-elevated"
               }`}
             />
             <span className="sr-only">
@@ -124,22 +124,22 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
           state={router.done ? "done" : state.act === "router" ? "open" : "waiting"}
         >
           {router.done ? (
-            <p className="text-[13px] text-zinc-400">
+            <p className="text-[13px] text-platform-muted">
               {router.detail}
-              <span className="ml-2 text-emerald-400">verified</span>
+              <span className="ml-2 text-platform-ok">verified</span>
             </p>
           ) : (
             <div className="space-y-4">
-              <p className="text-[12.5px] leading-5 text-zinc-500">
-                Bring the MikroTik onto the network, then let Tenvik find it.
+              <p className="text-[12.5px] leading-5 text-platform-faint">
+                Add the router, then put it at a site so subscribers can use it.
               </p>
               <ol className="space-y-2.5">
-                <NumberedStep done={state.evidence.routers > 0} label="Find the equipment">
+                <NumberedStep done={state.evidence.routers > 0} label="Add a router">
                   {state.evidence.routers > 0 ? (
                     <>{state.evidence.routers} registered</>
                   ) : (
                     <PathLink href="/dashboard/network">
-                      Find the equipment
+                      Open routers
                     </PathLink>
                   )}
                 </NumberedStep>
@@ -148,10 +148,12 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
                   done={state.evidence.routers > 0 && state.evidence.sites > 0}
                   label="Add it to a site"
                 >
-                  {state.evidence.sites > 0 ? (
+                  {state.evidence.sites > 0 && state.evidence.routers > 0 ? (
                     <>{state.evidence.sites} site(s)</>
+                  ) : state.evidence.sites > 0 ? (
+                    <PathLink href="/dashboard/network">Assign the router to a site</PathLink>
                   ) : (
-                    <PathLink href="/dashboard/network">Create a site</PathLink>
+                    <PathLink href="/dashboard/sites">Create a site</PathLink>
                   )}
                 </NumberedStep>
 
@@ -159,7 +161,7 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
               </ol>
 
               {state.evidence.provisioned > 0 ? (
-                <p className="text-[12.5px] text-zinc-500">
+                <p className="text-[12.5px] text-platform-faint">
                   {state.evidence.provisioned} account(s) written and read back
                   {state.evidence.failed > 0
                     ? `, ${state.evidence.failed} failed`
@@ -183,9 +185,9 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
           }
         >
           {pppoe.done ? (
-            <p className="text-[13px] text-zinc-400">
+            <p className="text-[13px] text-platform-muted">
               {pppoe.detail}
-              <span className="ml-2 text-emerald-400">live</span>
+              <span className="ml-2 text-platform-ok">live</span>
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -213,7 +215,7 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
                   type="button"
                   disabled={busy}
                   onClick={() => act("skip-pppoe")}
-                  className="text-[12.5px] text-zinc-500 transition hover:text-zinc-300 disabled:opacity-50"
+                  className="text-[12.5px] text-platform-faint transition hover:text-platform-muted disabled:opacity-50"
                 >
                   Skip PPPoE for now
                 </button>
@@ -234,9 +236,9 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
           }
         >
           {hotspot.done ? (
-            <p className="text-[13px] text-zinc-400">
+            <p className="text-[13px] text-platform-muted">
               {hotspot.detail}
-              <span className="ml-2 text-emerald-400">live</span>
+              <span className="ml-2 text-platform-ok">live</span>
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -255,7 +257,7 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
                   type="button"
                   disabled={busy}
                   onClick={() => act("skip-hotspot")}
-                  className="text-[12.5px] text-zinc-500 transition hover:text-zinc-300 disabled:opacity-50"
+                  className="text-[12.5px] text-platform-faint transition hover:text-platform-muted disabled:opacity-50"
                 >
                   Skip hotspot for now
                 </button>
@@ -270,13 +272,13 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
           state={money.done ? "done" : state.act === "money" ? "open" : "waiting"}
         >
           {money.done ? (
-            <p className="text-[13px] text-zinc-400">{money.detail}</p>
+            <p className="text-[13px] text-platform-muted">{money.detail}</p>
           ) : (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-3">
                 <Link
                   href="/dashboard/settings"
-                  className="rounded-panel bg-emerald-500 px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-emerald-600"
+                  className="rounded-xl bg-platform-accent px-3.5 py-2 text-[13px] font-semibold text-platform-accent-contrast transition hover:bg-platform-accent-strong"
                 >
                   Connect M-Pesa
                 </Link>
@@ -284,13 +286,13 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
                   type="button"
                   disabled={busy}
                   onClick={() => act("skip-mpesa")}
-                  className="text-[13px] text-zinc-400 transition hover:text-zinc-200 disabled:opacity-50"
+                  className="text-[13px] text-platform-muted transition hover:text-platform-ink disabled:opacity-50"
                 >
                   Record payments by hand for now
                 </button>
               </div>
               {state.evidence.mpesaSandbox ? (
-                <p className="text-[12px] text-zinc-500">
+                <p className="text-[12px] text-platform-faint">
                   Sandbox credentials count. Switch to live when you are ready.
                 </p>
               ) : null}
@@ -299,18 +301,18 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
         </Act>
       </div>
 
-      <div className="mt-6 flex items-center justify-between border-t border-zinc-800 pt-4">
+      <div className="mt-6 flex items-center justify-between border-t border-platform-line pt-4">
         <button
           type="button"
           disabled={busy}
           onClick={() => act("complete")}
-          className="text-[12.5px] text-zinc-500 transition hover:text-zinc-300 disabled:opacity-50"
+          className="text-[12.5px] text-platform-faint transition hover:text-platform-muted disabled:opacity-50"
         >
           Hide this guide
         </button>
         <Link
           href="/dashboard"
-          className="text-[12.5px] text-zinc-500 transition hover:text-emerald-400"
+          className="text-[12.5px] text-platform-faint transition hover:text-platform-accent"
         >
           Back to the dashboard
         </Link>
@@ -322,8 +324,8 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-[11.5px] text-zinc-500">{label}</dt>
-      <dd className="mt-0.5 truncate text-[15px] text-zinc-100">{value}</dd>
+      <dt className="text-[11.5px] text-platform-faint">{label}</dt>
+      <dd className="mt-0.5 truncate text-[15px] text-platform-ink">{value}</dd>
     </div>
   );
 }
@@ -341,27 +343,27 @@ function Act({
 }) {
   return (
     <section
-      className={`rounded-panel border p-5 transition-colors ${
+      className={`rounded-xl border p-5 transition-colors ${
         state === "open"
-          ? "border-emerald-500/30 bg-zinc-900 shadow-console"
-          : "border-zinc-800 bg-zinc-900/60"
+          ? "border-platform-ok/35 bg-platform-panel shadow-console"
+          : "border-platform-line bg-platform-panel/60"
       }`}
     >
       <header className="flex items-center gap-3">
         <span
           className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border font-mono text-[11px] ${
             state === "done"
-              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
+              ? "border-platform-ok/35 bg-platform-accent/15 text-platform-ok"
               : state === "open"
-                ? "border-amber-400/50 text-amber-400"
-                : "border-zinc-700 text-zinc-600"
+                ? "border-platform-warn/35 text-platform-warn"
+                : "border-platform-rule text-platform-faint"
           }`}
         >
           {state === "done" ? "✓" : index}
         </span>
         <h2
           className={`text-[15px] font-semibold ${
-            state === "waiting" ? "text-zinc-500" : "text-zinc-100"
+            state === "waiting" ? "text-platform-faint" : "text-platform-ink"
           }`}
         >
           {title}
@@ -386,12 +388,12 @@ function NumberedStep({
   return (
     <li className="flex items-baseline justify-between gap-3">
       <span
-        className={`text-[13px] ${done ? "text-zinc-500" : "text-zinc-200"}`}
+        className={`text-[13px] ${done ? "text-platform-faint" : "text-platform-ink"}`}
       >
         {label}
       </span>
       <span
-        className={`shrink-0 text-[12.5px] ${done ? "text-emerald-400" : "text-zinc-400"}`}
+        className={`shrink-0 text-[12.5px] ${done ? "text-platform-ok" : "text-platform-muted"}`}
       >
         {children}
       </span>
@@ -403,7 +405,7 @@ function PathLink({ href, children }: { href: string; children: React.ReactNode 
   return (
     <Link
       href={href}
-      className="font-medium text-emerald-400 transition hover:text-emerald-300"
+      className="font-medium text-platform-ok transition hover:text-platform-accent"
     >
       {children} →
     </Link>

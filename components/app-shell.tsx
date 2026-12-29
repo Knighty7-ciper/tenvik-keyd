@@ -3,10 +3,11 @@
 /**
  * Tenvik operator workspace shell.
  *
- * A light, clear service-desk layout: the Tenvik mark and workspace switcher
- * in the top bar, one search box, a quick "Add subscriber" button, and a
- * flat sidebar with every permitted task visible. Groups are always open,
- * because staff should not have to hunt inside collapsible sections.
+ * A light, clear service-desk layout: the operator's own brand and the
+ * workspace switcher in the top bar, one search box, a quick "Add
+ * subscriber" button, and a flat sidebar with every permitted task visible.
+ * Groups are always open, because staff should not have to hunt inside
+ * collapsible sections.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -20,6 +21,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { WorkspaceSearch } from "@/components/console/workspace-search";
 import { isNavPathActive } from "@/lib/platform/navigation";
 import { platformFocusRing, shellTokens } from "@/lib/platform/tokens";
+import { brandInitial, type ConsoleBrand } from "@/lib/branding";
 
 export interface TrialBannerInfo {
   planName: string | null;
@@ -28,22 +30,35 @@ export interface TrialBannerInfo {
   billingHref: string;
 }
 
-function BrandMark({ className = "h-5 w-5" }: { className?: string }) {
+function BrandMark({
+  name,
+  logoUrl,
+}: {
+  name: string;
+  logoUrl: string | null;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [logoUrl]);
+
+  if (logoUrl && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={logoUrl}
+        alt=""
+        className="h-full w-full rounded-xl object-cover"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+
   return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M5 10.5a9.5 9.5 0 0 1 14 0" />
-      <path d="M8.2 13.5a5.2 5.2 0 0 1 7.6 0" />
-      <circle cx="12" cy="17.2" r="1.1" fill="currentColor" stroke="none" />
-    </svg>
+    <span aria-hidden className="text-[15px] font-bold leading-none">
+      {brandInitial(name)}
+    </span>
   );
 }
 
@@ -52,6 +67,7 @@ export function AppShell({
   role,
   tenantName,
   fullName,
+  brand,
   unreadMessages = 0,
   trial = null,
 }: {
@@ -59,6 +75,7 @@ export function AppShell({
   role: StaffRole;
   tenantName: string;
   fullName: string;
+  brand: ConsoleBrand;
   unreadMessages?: number;
   trial?: TrialBannerInfo | null;
 }) {
@@ -97,13 +114,19 @@ export function AppShell({
     setProfileOpen(false);
   }, [pathname]);
 
-  // Keep one browser identity (title and favicon) for the whole console.
+  // Use the operator's own name and logo in the browser tab of the console.
   useEffect(() => {
-    const title = "Tenvik";
-    const icons: Array<[string, string]> = [
-      ['link[rel~="icon"]', "/favicon.ico"],
-      ['link[rel="apple-touch-icon"]', "/apple-touch-icon.png"],
-    ];
+    const title = brand.name;
+    const logo = brand.logoUrl;
+    const icons: Array<[string, string]> = logo
+      ? [
+          ['link[rel~="icon"]', logo],
+          ['link[rel="apple-touch-icon"]', logo],
+        ]
+      : [
+          ['link[rel~="icon"]', "/favicon.ico"],
+          ['link[rel="apple-touch-icon"]', "/apple-touch-icon.png"],
+        ];
     const enforceBrand = () => {
       if (document.title !== title) document.title = title;
       for (const [selector, href] of icons) {
@@ -122,7 +145,7 @@ export function AppShell({
       attributeFilter: ["href", "rel"],
     });
     return () => observer.disconnect();
-  }, []);
+  }, [brand.name, brand.logoUrl]);
 
   return (
     <div className={shellTokens.root} data-platform-shell="v2">
@@ -163,19 +186,20 @@ export function AppShell({
           <div className="flex lg:hidden">
             <MobileNav
               groups={groups.map((group) => ({ group: group.group, items: group.items }))}
+              brand={brand}
               unreadMessages={unreadMessages}
             />
           </div>
           <Link
             href="/dashboard"
-            className={`hidden shrink-0 items-center gap-2 rounded-xl px-1 py-1 sm:flex ${platformFocusRing}`}
-            aria-label="Tenvik home"
+            className={`flex min-w-0 shrink items-center gap-2 rounded-xl px-1 py-1 ${platformFocusRing}`}
+            aria-label={`${brand.name} home`}
           >
-            <span className={shellTokens.brandMark}>
-              <BrandMark />
+            <span className={`${shellTokens.brandMark} overflow-hidden p-1.5`}>
+              <BrandMark name={brand.name} logoUrl={brand.logoUrl} />
             </span>
-            <span className="hidden text-[17px] font-bold tracking-[-0.03em] text-platform-ink lg:inline">
-              Tenvik
+            <span className="hidden max-w-[12rem] truncate text-[17px] font-bold tracking-[-0.03em] text-platform-ink lg:inline">
+              {brand.name}
             </span>
           </Link>
           <span aria-hidden className="hidden h-6 w-px bg-platform-line md:block" />
@@ -290,7 +314,13 @@ export function AppShell({
                             : "font-medium text-platform-muted hover:bg-platform-elevated hover:text-platform-ink"
                         }`}
                       >
-                        <span className="flex min-w-0 items-center gap-2.5">
+                        {active ? (
+                          <span
+                            aria-hidden
+                            className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-platform-accent"
+                          />
+                        ) : null}
+                        <span className="flex min-w-0 items-center gap-2.5 pl-0.5">
                           <NavIcon
                             path={item.path}
                             className={`h-[18px] w-[18px] shrink-0 ${

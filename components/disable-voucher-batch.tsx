@@ -57,7 +57,7 @@ export function DisableVoucherBatch({
       >
         {busy ? "Disabling…" : "Disable unused"}
       </Button>
-      {error && <span className="max-w-48 text-[11px] text-rose-400">{error}</span>}
+      {error && <span className="max-w-48 text-[11px] text-platform-danger">{error}</span>}
     </span>
   );
 }

@@ -1,9 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  DataTable,
+  EmptyState,
+  FormError,
+  Panel,
+  StatusPill,
+  type DataTableColumn,
+} from "@/components/platform/ui";
+import {
+  platformFocusRing,
+  shellTokens,
+  type StatusTone,
+} from "@/lib/platform/tokens";
 
 type Site = { id: string; name: string };
+
 type RouterRow = {
   id: string;
   name: string;
@@ -18,7 +33,9 @@ type RouterRow = {
   siteId: string | null;
   siteName: string | null;
   hasRouterPassword: boolean;
+  isActive: boolean;
 };
+
 type RouterDraft = {
   id?: string;
   name: string;
@@ -29,7 +46,7 @@ type RouterDraft = {
   apiPort: string;
 };
 
-const emptyDraft: RouterDraft = {
+const EMPTY_DRAFT: RouterDraft = {
   name: "",
   nasName: "",
   siteId: "",
@@ -38,29 +55,81 @@ const emptyDraft: RouterDraft = {
   apiPort: "8728",
 };
 
-function statusLabel(status: string | null) {
-  switch (status) {
-    case "online": return "Online";
-    case "offline": return "Offline";
-    case "degraded": return "Degraded";
-    default: return "Not checked";
+const FIELD =
+  "w-full rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13px] text-platform-ink placeholder:text-platform-faint outline-none transition focus:border-platform-accent focus:ring-2 focus:ring-platform-accent/15";
+
+function routerState(row: RouterRow): { tone: StatusTone; label: string } {
+  if (!row.isActive) return { tone: "neutral", label: "Switched off" };
+  switch (row.healthStatus) {
+    case "online":
+      return { tone: "ok", label: "Working" };
+    case "offline":
+      return { tone: "danger", label: "Offline" };
+    case "degraded":
+      return { tone: "warn", label: "Needs a check" };
+    default:
+      return { tone: "neutral", label: "Not checked" };
   }
 }
 
-function statusClass(status: string | null) {
-  switch (status) {
-    case "online": return "bg-emerald-400";
-    case "offline": return "bg-rose-400";
-    case "degraded": return "bg-amber-400";
-    default: return "bg-zinc-500";
-  }
+function checkedAt(value: string | null): string {
+  if (!value) return "Never checked";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Never checked";
+  return `Checked ${date.toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "UTC",
+  })} UTC`;
 }
 
-export function RouterManagement({ sites }: { sites: Site[] }) {
+function SummaryCard({
+  label,
+  value,
+  hint,
+  tone = "ink",
+}: {
+  label: string;
+  value: string | number;
+  hint: string;
+  tone?: "ink" | "ok" | "danger" | "muted";
+}) {
+  const valueTone =
+    tone === "ok"
+      ? "text-platform-ok"
+      : tone === "danger"
+        ? "text-platform-danger"
+        : tone === "muted"
+          ? "text-platform-faint"
+          : "text-platform-ink";
+  return (
+    <div className="rounded-2xl border border-platform-line bg-platform-panel px-4 py-3.5 shadow-console">
+      <div className="text-[12.5px] font-medium text-platform-muted">{label}</div>
+      <div className={`metric-number mt-2 text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${valueTone}`}>
+        {value}
+      </div>
+      <div className="mt-2 text-[12px] text-platform-faint">{hint}</div>
+    </div>
+  );
+}
+
+export function RouterManagement({
+  sites,
+  canManage,
+  initialSiteFilter = null,
+}: {
+  sites: Site[];
+  canManage: boolean;
+  initialSiteFilter?: string | null;
+}) {
   const router = useRouter();
   const [rows, setRows] = useState<RouterRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [siteFilter, setSiteFilter] = useState<string>(initialSiteFilter ?? "all");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -71,7 +140,10 @@ export function RouterManagement({ sites }: { sites: Site[] }) {
     setError(null);
     try {
       const response = await fetch("/api/network/devices", { cache: "no-store" });
-      const payload = await response.json().catch(() => ({})) as { devices?: RouterRow[]; error?: string };
+      const payload = (await response.json().catch(() => ({}))) as {
+        devices?: RouterRow[];
+        error?: string;
+      };
       if (!response.ok) throw new Error(payload.error ?? "Could not load routers.");
       setRows(payload.devices ?? []);
     } catch (cause) {
@@ -85,28 +157,52 @@ export function RouterManagement({ sites }: { sites: Site[] }) {
     void load();
   }, [load]);
 
+  const summary = useMemo(() => {
+    const active = rows.filter((row) => row.isActive);
+    return {
+      total: rows.length,
+      working: active.filter((row) => row.healthStatus === "online").length,
+      offline: active.filter((row) => row.healthStatus === "offline").length,
+      unchecked: active.filter(
+        (row) => row.healthStatus !== "online" && row.healthStatus !== "offline" && row.healthStatus !== "degraded",
+      ).length,
+    };
+  }, [rows]);
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return rows;
-    return rows.filter((row) =>
-      [row.name, row.nasName, row.ipAddress, row.siteName, row.osVersion]
-        .some((value) => value?.toLowerCase().includes(needle)),
-    );
-  }, [rows, query]);
+    return rows.filter((row) => {
+      if (siteFilter === "none" && row.siteId !== null) return false;
+      if (siteFilter !== "all" && siteFilter !== "none" && row.siteId !== siteFilter) {
+        return false;
+      }
+      if (!needle) return true;
+      return [row.name, row.nasName, row.ipAddress, row.siteName, row.osVersion]
+        .some((value) => value?.toLowerCase().includes(needle));
+    });
+  }, [rows, query, siteFilter]);
 
   function openCreate() {
     setError(null);
-    setDraft({ ...emptyDraft, siteId: sites[0]?.id ?? "" });
+    setNotice(null);
+    setDraft({
+      ...EMPTY_DRAFT,
+      siteId:
+        siteFilter !== "all" && siteFilter !== "none"
+          ? siteFilter
+          : (sites[0]?.id ?? ""),
+    });
   }
 
   function openEdit(row: RouterRow) {
     setError(null);
+    setNotice(null);
     setDraft({
       id: row.id,
       name: row.name,
       nasName: row.nasName ?? row.ipAddress ?? "",
-      siteId: row.siteId ?? "",
-      routerUsername: row.routerUsername ?? "",
+      siteId: row.siteId ?? sites[0]?.id ?? "",
+      routerUsername: row.routerUsername ?? "admin",
       routerPassword: "",
       apiPort: String(row.apiPort),
     });
@@ -116,7 +212,7 @@ export function RouterManagement({ sites }: { sites: Site[] }) {
     event.preventDefault();
     if (!draft) return;
     if (!draft.siteId) {
-      setError("Create a site first, then assign the router to it.");
+      setError("Choose the site this router belongs to. Create a site first if the list is empty.");
       return;
     }
 
@@ -136,8 +232,8 @@ export function RouterManagement({ sites }: { sites: Site[] }) {
         data.set("id", draft.id);
         response = await fetch("/api/network/devices", { method: "PUT", body: data });
       }
-      const payload = await response.json().catch(() => ({})) as { error?: string };
-      if (!response.ok) throw new Error(payload.error ?? "Could not save router.");
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Could not save the router.");
 
       if (draft.id) {
         const siteData = new FormData();
@@ -147,7 +243,9 @@ export function RouterManagement({ sites }: { sites: Site[] }) {
           method: "POST",
           body: siteData,
         });
-        if (!siteResponse.ok) throw new Error("Router details were saved, but its site could not be updated.");
+        if (!siteResponse.ok) {
+          throw new Error("Router details were saved, but its site could not be updated.");
+        }
       }
 
       setDraft(null);
@@ -155,7 +253,7 @@ export function RouterManagement({ sites }: { sites: Site[] }) {
       await load();
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save router.");
+      setError(cause instanceof Error ? cause.message : "Could not save the router.");
     } finally {
       setBusy(null);
     }
@@ -167,9 +265,13 @@ export function RouterManagement({ sites }: { sites: Site[] }) {
     setNotice(null);
     try {
       const response = await fetch(`/api/network/routers/${row.id}/check`, { method: "POST" });
-      const payload = await response.json().catch(() => ({})) as { summary?: string; error?: string; detail?: string };
+      const payload = (await response.json().catch(() => ({}))) as {
+        summary?: string;
+        error?: string;
+        detail?: string;
+      };
       if (!response.ok) throw new Error(payload.error ?? "The router check could not run.");
-      setNotice([payload.summary, payload.detail].filter(Boolean).join(" "));
+      setNotice([payload.summary, payload.detail].filter(Boolean).join(" ") || "Router check finished.");
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The router check could not run.");
@@ -179,153 +281,380 @@ export function RouterManagement({ sites }: { sites: Site[] }) {
   }
 
   async function remove(row: RouterRow) {
-    if (!window.confirm(`Delete router "${row.name}"? This removes its router record from this workspace.`)) return;
+    if (
+      !window.confirm(
+        `Delete router "${row.name}"? This removes its router record from this workspace.`,
+      )
+    ) {
+      return;
+    }
     setBusy(row.id);
     setError(null);
     setNotice(null);
     try {
       const response = await fetch(`/api/network/devices/${row.id}`, { method: "DELETE" });
-      const payload = await response.json().catch(() => ({})) as { error?: string };
-      if (!response.ok) throw new Error(payload.error ?? "Could not delete router.");
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Could not delete the router.");
       setNotice("Router deleted.");
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not delete router.");
+      setError(cause instanceof Error ? cause.message : "Could not delete the router.");
     } finally {
       setBusy(null);
     }
   }
 
-  return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold tracking-tight text-zinc-100">Routers</h2>
-          <p className="mt-1 text-sm text-zinc-400">Registered MikroTik devices and their site assignments.</p>
+  const columns: Array<DataTableColumn<RouterRow>> = [
+    {
+      key: "router",
+      header: "Router",
+      render: (row) => (
+        <div className="min-w-0">
+          <div className="truncate text-[13.5px] font-semibold text-platform-ink">{row.name}</div>
+          <div className="mt-0.5 truncate text-[12px] text-platform-faint">
+            {row.vendor ?? "MikroTik"}
+            {row.osVersion ? ` · RouterOS ${row.osVersion}` : ""}
+          </div>
         </div>
-        <button type="button" onClick={openCreate} disabled={sites.length === 0}
-          className="inline-flex h-9 items-center gap-2 rounded-md bg-emerald-500 px-3.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">
-          <span aria-hidden className="text-lg leading-none">+</span> Add router
-        </button>
+      ),
+    },
+    {
+      key: "site",
+      header: "Site",
+      render: (row) =>
+        row.siteName ? (
+          <Link
+            href={`/dashboard/network?site=${row.siteId}`}
+            className="text-[13px] font-medium text-platform-ink hover:text-platform-accent"
+          >
+            {row.siteName}
+          </Link>
+        ) : (
+          <StatusPill tone="warn">No site</StatusPill>
+        ),
+    },
+    {
+      key: "address",
+      header: "Address",
+      hideBelow: "md",
+      render: (row) => (
+        <div className="min-w-0 font-mono text-[12px] text-platform-muted">
+          <div className="truncate">{row.ipAddress ?? row.nasName ?? "—"}</div>
+          <div className="mt-0.5 text-[11px] text-platform-faint">API port {row.apiPort}</div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (row) => {
+        const state = routerState(row);
+        return (
+          <div>
+            <StatusPill tone={state.tone}>{state.label}</StatusPill>
+            <div className="mt-1 text-[11px] text-platform-faint">
+              {checkedAt(row.healthCheckedAt)}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (row) =>
+        canManage ? (
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+            <button
+              type="button"
+              onClick={() => void check(row)}
+              disabled={busy !== null}
+              className={`text-[12.5px] font-medium text-platform-accent hover:underline disabled:opacity-50 ${platformFocusRing} rounded`}
+            >
+              {busy === row.id ? "Checking…" : "Check"}
+            </button>
+            <button
+              type="button"
+              onClick={() => openEdit(row)}
+              disabled={busy !== null}
+              className={`text-[12.5px] font-medium text-platform-muted hover:text-platform-ink disabled:opacity-50 ${platformFocusRing} rounded`}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => void remove(row)}
+              disabled={busy !== null}
+              className={`text-[12.5px] font-medium text-platform-danger hover:underline disabled:opacity-50 ${platformFocusRing} rounded`}
+            >
+              Delete
+            </button>
+          </div>
+        ) : (
+          <span className="text-[12px] text-platform-faint">View only</span>
+        ),
+    },
+  ];
+
+  const modalOpen = draft !== null;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <SummaryCard label="Routers" value={summary.total} hint="Registered in this workspace" />
+        <SummaryCard label="Working" value={summary.working} hint="Answered the last check" tone="ok" />
+        <SummaryCard
+          label="Offline"
+          value={summary.offline}
+          hint={summary.offline > 0 ? "Cannot be reached" : "None reported offline"}
+          tone={summary.offline > 0 ? "danger" : "muted"}
+        />
+        <SummaryCard label="Not checked" value={summary.unchecked} hint="Press Check on a router" tone="muted" />
       </div>
 
-      {sites.length === 0 ? (
-        <p className="border-l-2 border-amber-400 px-3 py-2 text-sm text-amber-300">Create a site before adding a router. Open Sites to create the router&apos;s location.</p>
+      {error ? <FormError message={error} /> : null}
+      {notice ? (
+        <p role="status" className="rounded-xl border border-platform-ok/35 bg-platform-ok/10 px-3 py-2 text-[12.5px] text-platform-ok">
+          {notice}
+        </p>
       ) : null}
-      {error ? <p role="alert" className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p> : null}
-      {notice ? <p role="status" className="rounded-md border border-emerald-500/25 bg-emerald-500/[0.07] px-3 py-2 text-sm text-emerald-300">{notice}</p> : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="relative min-w-[220px] flex-1 sm:max-w-sm">
-          <span className="sr-only">Search routers</span>
-          <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search routers, hosts or sites"
-            className="h-9 w-full rounded-md border border-zinc-800 bg-zinc-900/70 pl-9 pr-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-emerald-500/60" />
-        </label>
-        <div className="flex items-center gap-3 text-xs text-zinc-500">
-          <span>{rows.length} {rows.length === 1 ? "router" : "routers"}</span>
-          <button type="button" onClick={() => void load()} disabled={loading} className="font-medium text-zinc-300 hover:text-white disabled:opacity-50">
+      <Panel
+        title="Registered routers"
+        description="Routers are MikroTik devices assigned to a site. Check reads RouterOS live and saves the result."
+        actions={
+          canManage ? (
+            <button
+              type="button"
+              onClick={openCreate}
+              disabled={sites.length === 0}
+              title={sites.length === 0 ? "Create a site first" : undefined}
+              className={`${shellTokens.buttonPrimary} ${platformFocusRing} disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+                <path d="M10 4.5v11M4.5 10h11" />
+              </svg>
+              Add router
+            </button>
+          ) : undefined
+        }
+      >
+        <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-platform-line pb-3">
+          <label className="relative min-w-[190px] max-w-sm flex-1">
+            <span className="sr-only">Search routers</span>
+            <svg
+              aria-hidden
+              viewBox="0 0 20 20"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-platform-faint"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            >
+              <circle cx="8.5" cy="8.5" r="5.5" />
+              <path d="m13 13 4 4" />
+            </svg>
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search name, address, site or OS"
+              className={`${FIELD} pl-9`}
+            />
+          </label>
+          <label className="min-w-[160px]">
+            <span className="sr-only">Filter by site</span>
+            <select
+              value={siteFilter}
+              onChange={(event) => setSiteFilter(event.target.value)}
+              className={FIELD}
+            >
+              <option value="all">All sites</option>
+              {sites.map((site) => (
+                <option key={site.id} value={site.id}>
+                  {site.name}
+                </option>
+              ))}
+              <option value="none">No site</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className={`${shellTokens.buttonSecondary} ${platformFocusRing} disabled:opacity-50`}
+          >
             {loading ? "Refreshing…" : "Refresh"}
           </button>
+          <span className="ml-auto text-[12px] text-platform-faint">
+            {filtered.length} of {rows.length}
+          </span>
         </div>
-      </div>
 
-      <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] border-collapse text-left text-sm">
-            <thead className="border-b border-zinc-800 bg-zinc-900/70 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-400">
-              <tr>
-                <th className="px-4 py-3">Router</th>
-                <th className="px-4 py-3">Site</th>
-                <th className="px-4 py-3">Endpoint</th>
-                <th className="px-4 py-3">API</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">RouterOS</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/80">
-              {loading && rows.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-zinc-500">Loading registered routers…</td></tr>
-              ) : filtered.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-10 text-center">
-                  <p className="text-sm font-medium text-zinc-300">{rows.length ? "No routers match this search" : "No routers registered yet"}</p>
-                  <p className="mt-1 text-xs text-zinc-500">{rows.length ? "Try another router, host or site name." : "Add your first MikroTik router to start managing the network."}</p>
-                </td></tr>
-              ) : filtered.map((row) => (
-                <tr key={row.id} className="transition-colors hover:bg-zinc-900/45">
-                  <td className="px-4 py-3.5">
-                    <div className="font-medium text-zinc-100">{row.name}</div>
-                    <div className="mt-0.5 text-xs text-zinc-500">{row.vendor ?? "MikroTik"}</div>
-                  </td>
-                  <td className="px-4 py-3.5 text-zinc-300">{row.siteName ?? <span className="text-amber-400">Unassigned</span>}</td>
-                  <td className="px-4 py-3.5 font-mono text-xs text-zinc-300">{row.ipAddress ?? row.nasName ?? "—"}</td>
-                  <td className="px-4 py-3.5 font-mono text-xs text-zinc-400">{row.apiPort}</td>
-                  <td className="px-4 py-3.5">
-                    <span className="inline-flex items-center gap-2 text-xs text-zinc-300">
-                      <span className={`h-1.5 w-1.5 rounded-full ${statusClass(row.healthStatus)}`} />
-                      {statusLabel(row.healthStatus)}
-                    </span>
-                    {row.healthCheckedAt ? <div className="mt-1 text-[10px] text-zinc-500">{new Date(row.healthCheckedAt).toLocaleString()}</div> : null}
-                  </td>
-                  <td className="px-4 py-3.5 text-xs text-zinc-400">{row.osVersion ?? "—"}</td>
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center justify-end gap-3 whitespace-nowrap">
-                      <button type="button" onClick={() => void check(row)} disabled={busy === row.id} className="text-xs font-medium text-emerald-400 hover:text-emerald-300 disabled:opacity-50">{busy === row.id ? "Working…" : "Check"}</button>
-                      <button type="button" onClick={() => openEdit(row)} disabled={busy === row.id} className="text-xs font-medium text-zinc-300 hover:text-white disabled:opacity-50">Edit</button>
-                      <button type="button" onClick={() => void remove(row)} disabled={busy === row.id} className="text-xs font-medium text-rose-400 hover:text-rose-300 disabled:opacity-50">Delete</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        {loading && rows.length === 0 ? (
+          <p className="py-8 text-center text-[13px] text-platform-muted">Loading routers…</p>
+        ) : (
+          <DataTable
+            columns={columns}
+            rows={filtered}
+            rowKey={(row) => row.id}
+            caption="Registered routers"
+            empty={
+              <EmptyState
+                title={rows.length === 0 ? "No routers yet" : "No routers match"}
+                message={
+                  rows.length === 0
+                    ? "Add your first MikroTik router and assign it to a site."
+                    : "Try another search or site filter."
+                }
+                action={
+                  rows.length === 0 && canManage && sites.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={openCreate}
+                      className={`${shellTokens.buttonPrimary} ${platformFocusRing}`}
+                    >
+                      Add router
+                    </button>
+                  ) : undefined
+                }
+              />
+            }
+          />
+        )}
+      </Panel>
 
-      {draft ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && busy === null) setDraft(null); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="router-form-title" className="my-auto w-full max-w-2xl rounded-xl border border-zinc-700 bg-zinc-950 shadow-2xl">
-            <div className="flex items-start justify-between border-b border-zinc-800 px-5 py-4">
+      {modalOpen && draft ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-sm"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && busy === null) setDraft(null);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="router-form-title"
+            className="my-auto w-full max-w-2xl rounded-2xl border border-platform-line bg-platform-panel shadow-console"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-platform-line px-5 py-4">
               <div>
-                <h3 id="router-form-title" className="text-base font-semibold text-zinc-100">{draft.id ? "Edit router" : "Add router"}</h3>
-                <p className="mt-1 text-xs text-zinc-400">RouterOS API connection details.</p>
+                <h2 id="router-form-title" className="text-[16px] font-semibold text-platform-ink">
+                  {draft.id ? "Edit router" : "Add router"}
+                </h2>
+                <p className="mt-0.5 text-[12.5px] text-platform-muted">
+                  RouterOS API connection details. Credentials are stored encrypted.
+                </p>
               </div>
-              <button type="button" onClick={() => setDraft(null)} disabled={busy !== null} aria-label="Close" className="rounded-md px-2 py-1 text-zinc-400 hover:bg-zinc-900 hover:text-white">✕</button>
+              <button
+                type="button"
+                onClick={() => setDraft(null)}
+                disabled={busy !== null}
+                aria-label="Close"
+                className={`${shellTokens.iconButton} ${platformFocusRing}`}
+              >
+                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden>
+                  <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+              </button>
             </div>
             <form onSubmit={(event) => void save(event)} className="space-y-4 px-5 py-5">
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="space-y-1.5 text-xs font-medium text-zinc-300">Router name
-                  <input required value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="e.g. Westlands Core" className="h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 outline-none focus:border-emerald-500/70" />
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">Router name</span>
+                  <input
+                    required
+                    autoFocus
+                    value={draft.name}
+                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                    placeholder="Westlands Core"
+                    className={FIELD}
+                  />
                 </label>
-                <label className="space-y-1.5 text-xs font-medium text-zinc-300">Site
-                  <select required value={draft.siteId} onChange={(event) => setDraft({ ...draft, siteId: event.target.value })} className="h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 outline-none focus:border-emerald-500/70">
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">Site</span>
+                  <select
+                    required
+                    value={draft.siteId}
+                    onChange={(event) => setDraft({ ...draft, siteId: event.target.value })}
+                    className={FIELD}
+                  >
                     <option value="">Choose a site</option>
-                    {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
+                    {sites.map((site) => (
+                      <option key={site.id} value={site.id}>
+                        {site.name}
+                      </option>
+                    ))}
                   </select>
                 </label>
-                <label className="space-y-1.5 text-xs font-medium text-zinc-300 sm:col-span-2">Router address / hostname
-                  <input required value={draft.nasName} onChange={(event) => setDraft({ ...draft, nasName: event.target.value })} placeholder="192.168.50.1" className="h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 font-mono text-sm text-zinc-100 outline-none focus:border-emerald-500/70" />
+                <label className="block sm:col-span-2">
+                  <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">Address or hostname</span>
+                  <input
+                    required
+                    value={draft.nasName}
+                    onChange={(event) => setDraft({ ...draft, nasName: event.target.value })}
+                    placeholder="192.168.50.1"
+                    className={`${FIELD} font-mono`}
+                  />
                 </label>
-                <label className="space-y-1.5 text-xs font-medium text-zinc-300">RouterOS API port
-                  <input required type="number" min="1" max="65535" value={draft.apiPort} onChange={(event) => setDraft({ ...draft, apiPort: event.target.value })} className="h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 font-mono text-sm text-zinc-100 outline-none focus:border-emerald-500/70" />
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">RouterOS API port</span>
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    max="65535"
+                    value={draft.apiPort}
+                    onChange={(event) => setDraft({ ...draft, apiPort: event.target.value })}
+                    className={`${FIELD} font-mono`}
+                  />
                 </label>
-                <label className="space-y-1.5 text-xs font-medium text-zinc-300">RouterOS username
-                  <input autoComplete="off" value={draft.routerUsername} onChange={(event) => setDraft({ ...draft, routerUsername: event.target.value })} placeholder="API user" className="h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 outline-none focus:border-emerald-500/70" />
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">RouterOS username</span>
+                  <input
+                    autoComplete="off"
+                    value={draft.routerUsername}
+                    onChange={(event) => setDraft({ ...draft, routerUsername: event.target.value })}
+                    placeholder="admin"
+                    className={FIELD}
+                  />
                 </label>
-                <label className="space-y-1.5 text-xs font-medium text-zinc-300">RouterOS password
-                  <input type="password" autoComplete="new-password" value={draft.routerPassword} onChange={(event) => setDraft({ ...draft, routerPassword: event.target.value })} placeholder={draft.id ? "Leave blank to keep current" : "Leave blank if no password is set"} className="h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 outline-none focus:border-emerald-500/70" />
+                <label className="block sm:col-span-2">
+                  <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">RouterOS password</span>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={draft.routerPassword}
+                    onChange={(event) => setDraft({ ...draft, routerPassword: event.target.value })}
+                    placeholder={draft.id ? "Leave blank to keep the saved password" : "Leave blank if no password is set"}
+                    className={FIELD}
+                  />
+                  <span className="mt-1.5 block text-[12px] text-platform-muted">
+                    On a new router, leave the password blank if its account has no password. When editing, leave it blank to keep the saved password.
+                  </span>
                 </label>
               </div>
-              <p className="text-[11px] leading-relaxed text-zinc-500">RouterOS credentials are encrypted. On a new router, leave the password blank if its account has no password; when editing, leave it blank to keep the saved password.</p>
-              <div className="flex justify-end gap-2 border-t border-zinc-800 pt-4">
-                <button type="button" onClick={() => setDraft(null)} disabled={busy !== null} className="h-9 rounded-md border border-zinc-700 px-3 text-sm text-zinc-300 hover:bg-zinc-900">Cancel</button>
-                <button type="submit" disabled={busy !== null || !draft.siteId} className="h-9 rounded-md bg-emerald-500 px-4 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50">{busy ? "Saving…" : draft.id ? "Save changes" : "Add router"}</button>
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-platform-line pt-4">
+                <button
+                  type="button"
+                  onClick={() => setDraft(null)}
+                  disabled={busy !== null}
+                  className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy !== null || !draft.siteId}
+                  className={`${shellTokens.buttonPrimary} ${platformFocusRing} disabled:cursor-not-allowed disabled:opacity-50`}
+                >
+                  {busy !== null ? "Saving…" : draft.id ? "Save changes" : "Add router"}
+                </button>
               </div>
             </form>
           </section>
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }

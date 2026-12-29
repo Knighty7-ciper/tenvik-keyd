@@ -3,38 +3,31 @@ import { requireStaff } from "@/lib/auth";
 import { withTenant } from "@/lib/db";
 import { isLegacyPlaintext } from "@/lib/credentials";
 import { listMembers } from "@/lib/identity";
-import { Card, PageHeader } from "@/components/ui";
+import { PageHeader, Panel, StatusPill } from "@/components/platform/ui";
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
 import {
   AccessSettings,
-  FairUseSettings,
   AirtelSettings,
+  BrandSettings,
+  FairUseSettings,
   MpesaTillSettings,
   RadiusServerSettings,
   SupportSettings,
 } from "@/components/settings-forms";
 import { readMpesaSettings } from "@/lib/mpesa-settings";
 import { readSettings, readFairUseSettings } from "@/lib/settings";
-import { WEBHOOK_EVENTS } from "@/lib/webhooks";
-import { SettingsWebhooks } from "@/components/settings-webhooks";
+import type { BrandingSettings } from "@/lib/branding";
+import { platformFocusRing, shellTokens } from "@/lib/platform/tokens";
 
 export const dynamic = "force-dynamic";
 
 /**
- * The settings.
+ * Workspace settings.
  *
- * Everything an operator sets once and then leaves alone:
- *
- *   * the M-Pesa account — the till the customers pay into, and the
- *     credentials that move the money
- *   * the Airtel Money client, for the customers who hold an Airtel wallet
- *   * the support policy — how long a ticket may take and who answers it
- *   * the guest and rogue device profiles, which are written to the routers
- *   * the RADIUS server address the routers authenticate against
- *
- * The routers themselves stay on the network page. A router is a physical
- * machine that is registered, wired and checked; it is not a setting.
+ * Four groups of things an operator sets once: how the workspace looks, how
+ * customers pay, how support is handled, and the network defaults written to
+ * routers. Integration keys and webhooks live on their own page.
  */
 export default async function SettingsPage() {
   const session = await requireStaff("/dashboard/settings");
@@ -44,6 +37,7 @@ export default async function SettingsPage() {
     readSettings(session.tenantId, "support"),
     readSettings(session.tenantId, "access"),
     readFairUseSettings(session.tenantId),
+    readSettings(session.tenantId, "branding"),
     withTenant(session.tenantId, (tx) =>
       tx.tenant.findUnique({ where: { id: session.tenantId } }),
     ),
@@ -55,21 +49,25 @@ export default async function SettingsPage() {
   const header = (
     <PageHeader
       title="Settings"
+      description="Your brand, payment accounts, support policy and network defaults."
     />
   );
 
   if (!loaded.ok) {
     return (
-      <>
+      <div className="space-y-5">
         {header}
-        <PanelProblem label="Settings" />
-      </>
+        <Panel title="Settings">
+          <PanelProblem label="Settings" />
+        </Panel>
+      </div>
     );
   }
 
-  const [mpesa, support, access, fairUse, tenant, staff, nasCount, planCount] =
+  const [mpesa, support, access, fairUse, branding, tenant, staff, nasCount, planCount] =
     loaded.value;
 
+  const brand = branding as unknown as BrandingSettings;
   const supportDoc = support as unknown as Record<string, unknown>;
   const accessDoc = access as unknown as {
     fixedGuest: { profileName: string; downloadKbps: number; uploadKbps: number; sessionTimeoutMinutes: number };
@@ -95,23 +93,30 @@ export default async function SettingsPage() {
   const airtelCallbackSecretInTheClear = isLegacyPlaintext(tenant?.airtelCallbackSecret);
 
   return (
-    <>
+    <div className="space-y-5">
       {header}
 
-      <Card
-        className="mb-4"
+      <Panel
+        title="Business brand"
+        description="The name and logo staff see in the console and browser tab."
+      >
+        <BrandSettings
+          workspaceName={session.tenantName}
+          companyName={brand.companyName ?? ""}
+          tagline={brand.tagline ?? ""}
+          logoUrl={brand.logoUrl ?? ""}
+          supportEmail={brand.supportEmail ?? ""}
+          supportPhone={brand.supportPhone ?? ""}
+        />
+      </Panel>
+
+      <Panel
         title="M-Pesa"
-        description="The account your customers pay into"
-        action={
-          <span
-            className={`rounded-full border px-2 py-0.5 text-[11px] ${
-              mpesaConfigured
-                ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
-                : "border-rose-500/20 bg-rose-500/10 text-rose-500"
-            }`}
-          >
-            {mpesaConfigured ? "configured" : "not configured"}
-          </span>
+        description="The one account your customers pay into."
+        actions={
+          <StatusPill tone={mpesaConfigured ? "ok" : "warn"}>
+            {mpesaConfigured ? "Configured" : "Not configured"}
+          </StatusPill>
         }
       >
         <MpesaTillSettings
@@ -132,21 +137,24 @@ export default async function SettingsPage() {
           passkeyInTheClear={passkeyInTheClear}
           initiatorPasswordInTheClear={initiatorPasswordInTheClear}
         />
-        <p className="mt-3 text-xs text-zinc-500">
-          Hotspot and fixed products pay into this one number. The consumer
-          secret, the passkey and the initiator password are encrypted at rest
-          with APP_ENCRYPTION_KEY and are never returned by any endpoint.
-        </p>
-      </Card>
+      </Panel>
 
-      <Card className="mb-4" title="Webhooks" description="Secure event delivery to systems you control">
-        <SettingsWebhooks events={WEBHOOK_EVENTS} />
-      </Card>
+      <Panel
+        title="Airtel Money"
+        description="Take payments from customers who use an Airtel wallet."
+      >
+        <AirtelSettings
+          clientId={tenant?.airtelClientId ?? null}
+          hasClientSecret={Boolean(tenant?.airtelClientSecret)}
+          hasCallbackSecret={Boolean(tenant?.airtelCallbackSecret)}
+          clientSecretInTheClear={airtelClientSecretInTheClear}
+          callbackSecretInTheClear={airtelCallbackSecretInTheClear}
+        />
+      </Panel>
 
-      <Card
-        className="mb-4"
+      <Panel
         title="Support"
-        description="How long a ticket may take, who answers it, and what is said"
+        description="Ticket targets, who answers each topic, and the messages customers receive."
       >
         <SupportSettings
           targetResolutionHours={Number(supportDoc.targetResolutionHours ?? 24)}
@@ -169,12 +177,11 @@ export default async function SettingsPage() {
           agentRules={rules}
           sources={sources}
         />
-      </Card>
+      </Panel>
 
-      <Card
-        className="mb-4"
+      <Panel
         title="Fair-use policy"
-        description="One enforcement policy for this ISP; package allowances remain defined on each package"
+        description="What happens when a subscriber goes over the allowance on their package."
       >
         <FairUseSettings
           configured={fairUse.configured}
@@ -183,98 +190,87 @@ export default async function SettingsPage() {
           action={fairUse.action}
           throttleKbps={fairUse.throttleKbps}
         />
-      </Card>
+      </Panel>
 
-      <Card
-        className="mb-4"
+      <Panel
         title="Guest and rogue devices"
-        description="The profiles for customers who have not paid, and for devices nobody has claimed"
+        description="Profiles written to routers for unpaid customers and unclaimed devices."
       >
         <AccessSettings
           fixedGuest={accessDoc.fixedGuest}
           hotspotGuest={accessDoc.hotspotGuest}
           rogue={accessDoc.rogue}
         />
-      </Card>
+      </Panel>
 
-      <Card
-        className="mb-4"
-        title="Airtel Money credentials"
-        description="Take money from Airtel wallets as well"
-      >
-        <AirtelSettings
-          clientId={tenant?.airtelClientId ?? null}
-          hasClientSecret={Boolean(tenant?.airtelClientSecret)}
-          hasCallbackSecret={Boolean(tenant?.airtelCallbackSecret)}
-          clientSecretInTheClear={airtelClientSecretInTheClear}
-          callbackSecretInTheClear={airtelCallbackSecretInTheClear}
-        />
-      </Card>
-
-      <Card
-        className="mb-4"
+      <Panel
         title="RADIUS server"
-        description="The server your routers authenticate against"
+        description="The server your routers send login requests to."
       >
-        <RadiusServerSettings
-          radiusServerIp={tenant?.radiusServerIp ?? null}
-        />
-        <p className="mt-3 text-xs text-zinc-500">
-          This address is pushed to every MikroTik the platform wires up. A
-          router pointing at the wrong server fails every login with no
-          obvious cause. Each router can override it — the shared secret
-          belongs to the router, not to the operator.
-        </p>
-      </Card>
+        <RadiusServerSettings radiusServerIp={tenant?.radiusServerIp ?? null} />
+      </Panel>
 
-      <Card
-        className="mb-4"
-        title="Platform readiness"
-        description="What is configured and what is still missing"
-      >
-          <dl className="space-y-2 text-sm">
-            <Row label="Routers registered" value={nasCount} />
-            <Row label="Plans defined" value={planCount} />
-            <Row label="Staff accounts" value={staff.length} />
-            <Row label="eTIMS" value={tenant?.etimsMode ?? "not certified"} />
-            <Row label="KRA PIN" value={tenant?.kraPin ?? "not set"} />
-          </dl>
-          <p className="mt-3 text-xs text-zinc-500">
-            eTIMS certification is a KRA process with weeks of lead time. Start
-            it early — the invoice schema changes are far cheaper now.
-          </p>
-        </Card>
-
-        <div id="staff" className="scroll-mt-24">
-          <Card
-            title="Staff"
-            description="People with access to this organisation, their roles and invitations"
-            action={
-              <Link
-                href="/dashboard/system-users"
-                className="inline-flex items-center rounded-lg border border-platform-line bg-platform-panel px-2.5 py-1.5 text-[12.5px] font-medium text-platform-ink transition-colors hover:border-platform-accent/50 hover:bg-platform-accent/[0.04]"
-              >
-                Manage staff
-              </Link>
-            }
+      <Panel
+        title="Connected systems"
+        description="API keys, webhook endpoints and their delivery history."
+        actions={
+          <Link
+            href="/dashboard/integrations"
+            className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
           >
-            <p className="text-[13px] leading-relaxed text-platform-muted">
-              {staff.length} {staff.length === 1 ? "account is" : "accounts are"}{" "}
-              recorded for this organisation. Invite colleagues, change their
-              roles and remove access on the Staff page. The last administrator
-              cannot be demoted or removed.
-            </p>
-          </Card>
-        </div>
-    </>
+            Open API &amp; integrations
+          </Link>
+        }
+      >
+        <p className="text-[13px] leading-relaxed text-platform-muted">
+          API keys and webhook destinations are managed on one page, with the
+          last use of each key and every delivery attempt in the same place.
+        </p>
+      </Panel>
+
+      <div id="staff" className="scroll-mt-24">
+        <Panel
+          title="Staff"
+          description="People with access to this workspace, their roles and invitations."
+          actions={
+            <Link
+              href="/dashboard/system-users"
+              className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+            >
+              Manage staff
+            </Link>
+          }
+        >
+          <p className="text-[13px] leading-relaxed text-platform-muted">
+            {staff.length} {staff.length === 1 ? "account is" : "accounts are"}{" "}
+            recorded for this workspace. Invite colleagues, change roles and
+            remove access on the Staff page. The last active administrator
+            cannot be demoted or removed.
+          </p>
+        </Panel>
+      </div>
+
+      <Panel
+        title="Workspace summary"
+        description="Current counts and registry details."
+      >
+        <dl className="grid gap-x-8 gap-y-2.5 text-[13px] sm:grid-cols-2">
+          <Row label="Routers registered" value={nasCount} />
+          <Row label="Packages defined" value={planCount} />
+          <Row label="Staff accounts" value={staff.length} />
+          <Row label="eTIMS" value={tenant?.etimsMode ?? "not certified"} />
+          <Row label="KRA PIN" value={tenant?.kraPin ?? "not set"} />
+        </dl>
+      </Panel>
+    </div>
   );
 }
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between">
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className="font-mono text-zinc-200">{value}</dd>
+    <div className="flex items-center justify-between gap-4 border-b border-platform-line/70 pb-2 last:border-0">
+      <dt className="text-platform-muted">{label}</dt>
+      <dd className="font-mono text-platform-ink">{value}</dd>
     </div>
   );
 }

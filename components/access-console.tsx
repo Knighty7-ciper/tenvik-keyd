@@ -147,7 +147,7 @@ export function AccessConsole({ nasDeviceId, nasName, host }: AccessConsoleProps
   if (state.kind === "loading") {
     return (
       <Card title={nasName} description={host ?? undefined}>
-        <p className="text-sm text-zinc-400">Reading the router…</p>
+        <p className="text-sm text-platform-muted">Reading the router…</p>
       </Card>
     );
   }
@@ -193,7 +193,7 @@ export function AccessConsole({ nasDeviceId, nasName, host }: AccessConsoleProps
         </div>
 
         {errors.length > 0 && (
-          <p className="mt-3 text-xs text-amber-400">
+          <p className="mt-3 text-xs text-platform-warn">
             Some of this router could not be read: {errors.join(" · ")}
           </p>
         )}
@@ -207,10 +207,10 @@ export function AccessConsole({ nasDeviceId, nasName, host }: AccessConsoleProps
           <Table headers={["Account", "Subscriber", "Plan", "Kind", ""]}>
             {reconciliation.missing.map((want) => (
               <tr key={`${want.kind}:${want.name}`}>
-                <td className="px-3 py-2 font-mono text-zinc-200">{want.name}</td>
-                <td className="px-3 py-2 text-zinc-300">{want.customerName}</td>
-                <td className="px-3 py-2 text-zinc-400">{want.planName}</td>
-                <td className="px-3 py-2 text-zinc-500">{want.kind}</td>
+                <td className="px-3 py-2 font-mono text-platform-ink">{want.name}</td>
+                <td className="px-3 py-2 text-platform-muted">{want.customerName}</td>
+                <td className="px-3 py-2 text-platform-muted">{want.planName}</td>
+                <td className="px-3 py-2 text-platform-faint">{want.kind}</td>
                 <td className="px-3 py-2 text-right">
                   <Button
                     disabled={busy !== null}
@@ -235,7 +235,7 @@ export function AccessConsole({ nasDeviceId, nasName, host }: AccessConsoleProps
               </tr>
             ))}
           </Table>
-          <p className="mt-2 text-xs text-zinc-500">
+          <p className="mt-2 text-xs text-platform-faint">
             The account is created with the subscriber&apos;s own name as the
             password and the plan&apos;s RouterOS profile, which enforces the
             sold speed. Change the password afterwards from the accounts list.
@@ -251,9 +251,9 @@ export function AccessConsole({ nasDeviceId, nasName, host }: AccessConsoleProps
           <Table headers={["Account", "Subscriber", "Plan", ""]}>
             {reconciliation.disabled.map((want) => (
               <tr key={`${want.kind}:${want.name}`}>
-                <td className="px-3 py-2 font-mono text-zinc-200">{want.name}</td>
-                <td className="px-3 py-2 text-zinc-300">{want.customerName}</td>
-                <td className="px-3 py-2 text-zinc-400">{want.planName}</td>
+                <td className="px-3 py-2 font-mono text-platform-ink">{want.name}</td>
+                <td className="px-3 py-2 text-platform-muted">{want.customerName}</td>
+                <td className="px-3 py-2 text-platform-muted">{want.planName}</td>
                 <td className="px-3 py-2 text-right">
                   <Button
                     disabled={busy !== null}
@@ -286,9 +286,9 @@ export function AccessConsole({ nasDeviceId, nasName, host }: AccessConsoleProps
           <Table headers={["Account", "Kind", "Profile", "State", ""]}>
             {reconciliation.orphaned.map((account) => (
               <tr key={`${account.kind}:${account.id}`}>
-                <td className="px-3 py-2 font-mono text-zinc-200">{account.name}</td>
-                <td className="px-3 py-2 text-zinc-400">{account.kind}</td>
-                <td className="px-3 py-2 text-zinc-500">
+                <td className="px-3 py-2 font-mono text-platform-ink">{account.name}</td>
+                <td className="px-3 py-2 text-platform-muted">{account.kind}</td>
+                <td className="px-3 py-2 text-platform-faint">
                   {account.profile ?? "—"}
                 </td>
                 <td className="px-3 py-2">
@@ -333,11 +333,11 @@ export function AccessConsole({ nasDeviceId, nasName, host }: AccessConsoleProps
           <Table headers={["Account", "Profile", "Down / Up", "State", ""]}>
             {hotspot.map((account) => (
               <tr key={account.id}>
-                <td className="px-3 py-2 font-mono text-zinc-200">{account.name}</td>
-                <td className="px-3 py-2 text-zinc-400">
+                <td className="px-3 py-2 font-mono text-platform-ink">{account.name}</td>
+                <td className="px-3 py-2 text-platform-muted">
                   {account.profile ?? "—"}
                 </td>
-                <td className="px-3 py-2 font-mono text-xs text-zinc-500">
+                <td className="px-3 py-2 font-mono text-xs text-platform-faint">
                   {account.limitDown ?? "—"} / {account.limitUp ?? "—"}
                 </td>
                 <td className="px-3 py-2">
@@ -376,7 +376,7 @@ export function AccessConsole({ nasDeviceId, nasName, host }: AccessConsoleProps
           </Table>
         )}
 
-        <div className="mt-4 grid gap-2 border-t border-zinc-800 pt-4 sm:grid-cols-4">
+        <div className="mt-4 grid gap-2 border-t border-platform-line pt-4 sm:grid-cols-4">
           <Input
             label="Name"
             name="hotspotName"
@@ -422,8 +422,8 @@ export function AccessConsole({ nasDeviceId, nasName, host }: AccessConsoleProps
           <Table headers={["Account", "Profile", "State", ""]}>
             {pppoe.map((account) => (
               <tr key={account.id}>
-                <td className="px-3 py-2 font-mono text-zinc-200">{account.name}</td>
-                <td className="px-3 py-2 text-zinc-400">
+                <td className="px-3 py-2 font-mono text-platform-ink">{account.name}</td>
+                <td className="px-3 py-2 text-platform-muted">
                   {account.profile ?? "—"}
                 </td>
                 <td className="px-3 py-2">
@@ -462,7 +462,7 @@ export function AccessConsole({ nasDeviceId, nasName, host }: AccessConsoleProps
           </Table>
         )}
 
-        <div className="mt-4 grid gap-2 border-t border-zinc-800 pt-4 sm:grid-cols-4">
+        <div className="mt-4 grid gap-2 border-t border-platform-line pt-4 sm:grid-cols-4">
           <Input
             label="Name"
             name="pppoeName"
@@ -499,7 +499,7 @@ export function AccessConsole({ nasDeviceId, nasName, host }: AccessConsoleProps
       </Card>
 
       {message && (
-        <p className="text-sm text-zinc-400">{message}</p>
+        <p className="text-sm text-platform-muted">{message}</p>
       )}
     </div>
   );

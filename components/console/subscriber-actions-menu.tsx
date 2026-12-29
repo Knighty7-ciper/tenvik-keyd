@@ -132,7 +132,7 @@ export function SubscriberActionsMenu({
   }
 
   const button =
-    "inline-flex items-center justify-center gap-1.5 rounded-panel px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+    "inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
   const renewEligible =
     canRenew &&
@@ -152,7 +152,7 @@ export function SubscriberActionsMenu({
             type="button"
             disabled={busy !== null}
             onClick={() => act("resume")}
-            className={`${button} bg-emerald-500 text-white hover:bg-emerald-700`}
+            className={`${button} bg-platform-accent text-platform-accent-contrast hover:bg-platform-accent-strong`}
           >
             {busy === "resume" ? "Re-enabling…" : "Re-enable"}
           </button>
@@ -161,7 +161,7 @@ export function SubscriberActionsMenu({
             type="button"
             disabled={busy !== null || !canPause}
             onClick={() => act("pause")}
-            className={`${button} border border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700`}
+            className={`${button} border border-platform-line bg-platform-panel text-platform-ink hover:border-platform-rule`}
           >
             {busy === "pause" ? "Pausing…" : "Pause"}
           </button>
@@ -173,7 +173,7 @@ export function SubscriberActionsMenu({
           <input type="hidden" name="subscriptionId" value={subscriptionId} />
           <button
             type="submit"
-            className={`${button} bg-emerald-500 text-white hover:bg-emerald-600`}
+            className={`${button} bg-platform-accent text-platform-accent-contrast hover:bg-platform-accent-strong`}
           >
             Renew
           </button>
@@ -189,7 +189,7 @@ export function SubscriberActionsMenu({
               setPanel(panel === "extend" ? null : "extend");
               setMenu(false);
             }}
-            className={`${button} border border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700`}
+            className={`${button} border border-platform-line bg-platform-panel text-platform-ink hover:border-platform-rule`}
           >
             Extend
           </button>
@@ -203,7 +203,7 @@ export function SubscriberActionsMenu({
               setMenu((v) => !v);
               setPanel(null);
             }}
-            className={`${button} h-[38px] w-[38px] border border-zinc-800 bg-zinc-900 px-0 text-zinc-500 hover:border-zinc-700 hover:text-zinc-100`}
+            className={`${button} h-[38px] w-[38px] border border-platform-line bg-platform-panel px-0 text-platform-faint hover:border-platform-rule hover:text-platform-ink`}
           >
         <svg
           viewBox="0 0 20 20"
@@ -223,10 +223,10 @@ export function SubscriberActionsMenu({
       {canManage && outcome.kind !== "idle" ? (
         <p
           role="status"
-          className={`absolute right-0 top-full z-30 mt-2 w-[300px] rounded-panel border px-3 py-2 text-[12.5px] ${
+          className={`absolute right-0 top-full z-30 mt-2 w-[300px] rounded-xl border px-3 py-2 text-[12.5px] ${
             outcome.kind === "ok"
-              ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-400"
-              : "border-rose-500/30 bg-rose-500/5 text-rose-500"
+              ? "border-platform-ok/35 bg-platform-accent/5 text-platform-ok"
+              : "border-platform-danger/35 bg-platform-danger/10 text-platform-danger"
           }`}
         >
           {outcome.message}
@@ -237,7 +237,7 @@ export function SubscriberActionsMenu({
       {canManage && menu ? (
         <div
           role="menu"
-          className="absolute right-0 top-full z-20 mt-2 w-[260px] rounded-panel border border-zinc-800 bg-zinc-900 p-1 shadow-lg"
+          className="absolute right-0 top-full z-20 mt-2 w-[260px] rounded-xl border border-platform-line bg-platform-panel p-1 shadow-lg"
         >
           <MenuItem
             label="Refresh on the network"
@@ -277,29 +277,29 @@ export function SubscriberActionsMenu({
       {/* THE PANELS. An action that needs a value, opened from the menu. */}
       {canManage && panel === "extend" ? (
         <PanelShell title="Extend the paid period" onClose={() => setPanel(null)}>
-          <p className="text-[12.5px] text-zinc-500">
+          <p className="text-[12.5px] text-platform-faint">
             Adds paid days without moving the billing date.
           </p>
           <div className="mt-3 flex items-end gap-2">
             <label className="block w-24">
-              <span className="mb-1.5 block text-[13px] text-zinc-500">Days</span>
+              <span className="mb-1.5 block text-[13px] text-platform-faint">Days</span>
               <input
                 name="extendDays"
                 value={extendDays}
                 onChange={(e) => setExtendDays(e.target.value)}
-                className="w-full rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus-ring-console"
+                className="w-full rounded-xl border border-platform-line bg-platform-surface px-3 py-2 text-sm text-platform-ink focus-ring-console"
               />
             </label>
             <button
               type="button"
               disabled={busy !== null}
               onClick={() => act("extend", { days: extendDays })}
-              className={`${button} bg-emerald-500 text-white hover:bg-emerald-700`}
+              className={`${button} bg-platform-accent text-platform-accent-contrast hover:bg-platform-accent-strong`}
             >
               {busy === "extend" ? "Extending…" : "Extend"}
             </button>
           </div>
-          <p className="mt-3 text-[12px] text-zinc-600">
+          <p className="mt-3 text-[12px] text-platform-faint">
             Currently paid to {currentPeriodEnd.slice(0, 10)}.
           </p>
         </PanelShell>
@@ -309,23 +309,23 @@ export function SubscriberActionsMenu({
         <PanelShell title="Set a new PPPoE password" onClose={() => setPanel(null)}>
           {issuedPassword ? (
             <>
-              <p className="text-[12.5px] text-amber-500">
+              <p className="text-[12.5px] text-platform-warn">
                 Shown once. There is no way to read it back.
               </p>
-              <p className="mt-2 font-mono text-[13px] text-zinc-100">
+              <p className="mt-2 font-mono text-[13px] text-platform-ink">
                 {issuedPassword}
               </p>
               <button
                 type="button"
                 onClick={() => setIssuedPassword(null)}
-                className="mt-3 text-[12.5px] text-zinc-500 hover:text-zinc-100"
+                className="mt-3 text-[12.5px] text-platform-faint hover:text-platform-ink"
               >
                 I have written it down
               </button>
             </>
           ) : (
             <>
-              <p className="text-[12.5px] text-zinc-500">
+              <p className="text-[12.5px] text-platform-faint">
                 Blank generates one. Minimum 8 characters.
               </p>
               <input
@@ -334,13 +334,13 @@ export function SubscriberActionsMenu({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="leave blank to generate one"
-                className="mt-3 w-full rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus-ring-console"
+                className="mt-3 w-full rounded-xl border border-platform-line bg-platform-surface px-3 py-2 text-sm text-platform-ink placeholder:text-platform-faint focus-ring-console"
               />
               <button
                 type="button"
                 disabled={busy !== null}
                 onClick={() => act("password", { password: newPassword })}
-                className={`${button} mt-3 bg-emerald-500 text-white hover:bg-emerald-700`}
+                className={`${button} mt-3 bg-platform-accent text-platform-accent-contrast hover:bg-platform-accent-strong`}
               >
                 {busy === "password" ? "Setting…" : "Set the password"}
               </button>
@@ -354,7 +354,7 @@ export function SubscriberActionsMenu({
           title="Change the account number"
           onClose={() => setPanel(null)}
         >
-          <p className="text-[12.5px] text-zinc-500">
+          <p className="text-[12.5px] text-platform-faint">
             The reference they pay with. The PPPoE username does not change.
           </p>
           <input
@@ -362,7 +362,7 @@ export function SubscriberActionsMenu({
             value={newAccountNumber}
             onChange={(e) => setNewAccountNumber(e.target.value)}
             placeholder={accountNumber}
-            className="mt-3 w-full rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus-ring-console"
+            className="mt-3 w-full rounded-xl border border-platform-line bg-platform-surface px-3 py-2 font-mono text-sm text-platform-ink placeholder:text-platform-faint focus-ring-console"
           />
           <button
             type="button"
@@ -370,7 +370,7 @@ export function SubscriberActionsMenu({
             onClick={() =>
               act("account-number", { accountNumber: newAccountNumber })
             }
-            className={`${button} mt-3 bg-emerald-500 text-white hover:bg-emerald-700`}
+            className={`${button} mt-3 bg-platform-accent text-platform-accent-contrast hover:bg-platform-accent-strong`}
           >
             {busy === "account-number" ? "Saving…" : "Change it"}
           </button>
@@ -397,11 +397,11 @@ function MenuItem({
       role="menuitem"
       disabled={disabled}
       onClick={onClick}
-      className="block w-full rounded-panel px-3 py-2 text-left transition-colors hover:bg-zinc-800/60 disabled:opacity-40"
+      className="block w-full rounded-xl px-3 py-2 text-left transition-colors hover:bg-platform-elevated/60 disabled:opacity-40"
     >
-      <span className="block text-[13.5px] text-zinc-200">{label}</span>
+      <span className="block text-[13.5px] text-platform-ink">{label}</span>
       {hint ? (
-        <span className="mt-0.5 block text-[12px] text-zinc-500">{hint}</span>
+        <span className="mt-0.5 block text-[12px] text-platform-faint">{hint}</span>
       ) : null}
     </button>
   );
@@ -417,14 +417,14 @@ function PanelShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="absolute right-0 top-full z-20 mt-2 w-[320px] rounded-panel border border-zinc-800 bg-zinc-900 p-4 shadow-lg">
+    <div className="absolute right-0 top-full z-20 mt-2 w-[320px] rounded-xl border border-platform-line bg-platform-panel p-4 shadow-lg">
       <div className="mb-2 flex items-start justify-between gap-3">
-        <h3 className="text-[16px] font-semibold leading-tight text-zinc-50">{title}</h3>
+        <h3 className="text-[16px] font-semibold leading-tight text-platform-ink">{title}</h3>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="text-zinc-500 hover:text-zinc-100"
+          className="text-platform-faint hover:text-platform-ink"
         >
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden>
             <path

@@ -263,7 +263,7 @@ export default async function WorkOrdersPage({
               name="mine"
               value="1"
               defaultChecked={mineOnly}
-              className="h-4 w-4 rounded border border-platform-rule accent-emerald-500"
+              className="h-4 w-4 rounded border border-platform-rule accent-platform-accent"
             />
             Only my visits
           </label>

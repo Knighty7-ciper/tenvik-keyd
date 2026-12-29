@@ -36,14 +36,14 @@ export function CapMeter({ percent }: { percent: number }) {
     <div className="flex items-center gap-2">
       <div
         aria-hidden
-        className="h-1.5 w-20 overflow-hidden rounded-full bg-zinc-800"
+        className="h-1.5 w-20 overflow-hidden rounded-full bg-platform-elevated"
       >
         <div
-          className={`h-full rounded-full ${over ? "bg-rose-500" : "bg-emerald-400"}`}
+          className={`h-full rounded-full ${over ? "bg-platform-danger/10" : "bg-platform-accent"}`}
           style={{ width: `${width}%` }}
         />
       </div>
-      <span className="tabular text-[11px] text-zinc-400">
+      <span className="tabular text-[11px] text-platform-muted">
         {percent.toFixed(0)}%
       </span>
     </div>
