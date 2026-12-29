@@ -125,7 +125,7 @@ export function RadiusReadBack({
         >
           {busy ? "Checking…" : "Check the router copy"}
         </Button>
-        <p className="text-[12px] text-zinc-500">
+        <p className="text-[12px] text-platform-faint">
           Compares the network copy with the package. Writes nothing.
         </p>
       </div>
@@ -133,14 +133,14 @@ export function RadiusReadBack({
       {state.kind === "error" ? (
         <div
           role="alert"
-          className="flex flex-wrap items-start justify-between gap-3 rounded-panel border border-rose-500/40 bg-rose-500/5 p-4"
+          className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 p-4"
         >
           <div className="flex min-w-0 gap-3">
             <svg
               viewBox="0 0 20 20"
               width="18"
               height="18"
-              className="mt-0.5 shrink-0 text-rose-500"
+              className="mt-0.5 shrink-0 text-platform-danger"
               fill="none"
               aria-hidden
             >
@@ -149,17 +149,17 @@ export function RadiusReadBack({
               <circle cx="10" cy="13.6" r="0.9" fill="currentColor" />
             </svg>
             <div className="min-w-0">
-              <p className="text-[13.5px] font-medium text-zinc-100">
+              <p className="text-[13.5px] font-medium text-platform-ink">
                 The network copy could not be read
               </p>
-              <p className="mt-1 text-[12.5px] text-zinc-400">{state.message}</p>
+              <p className="mt-1 text-[12.5px] text-platform-muted">{state.message}</p>
             </div>
           </div>
           <button
             type="button"
             disabled={busy}
             onClick={reProvision}
-            className="shrink-0 rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-[13px] font-medium text-zinc-200 transition-colors hover:border-zinc-700 disabled:opacity-50"
+            className="shrink-0 rounded-xl border border-platform-line bg-platform-panel px-3 py-1.5 text-[13px] font-medium text-platform-ink transition-colors hover:border-platform-rule disabled:opacity-50"
           >
             {busy ? "Sending…" : "Send it again"}
           </button>
@@ -169,10 +169,10 @@ export function RadiusReadBack({
       {state.kind === "ok" ? (
         <div className="space-y-3">
           <p
-            className={`rounded-panel border px-3 py-2 text-[12.5px] ${
+            className={`rounded-xl border px-3 py-2 text-[12.5px] ${
               state.readBack.matches
-                ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-400"
-                : "border-rose-500/30 bg-rose-500/5 text-rose-500"
+                ? "border-platform-ok/35 bg-platform-accent/5 text-platform-ok"
+                : "border-platform-danger/35 bg-platform-danger/10 text-platform-danger"
             }`}
           >
             {state.readBack.verdict}
@@ -180,27 +180,27 @@ export function RadiusReadBack({
 
           <dl className="space-y-1.5 text-xs">
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-zinc-500">Username</dt>
-              <dd className="font-mono text-zinc-300">
+              <dt className="text-platform-faint">Username</dt>
+              <dd className="font-mono text-platform-muted">
                 {state.readBack.username}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-zinc-500">Password</dt>
-              <dd className="font-mono text-zinc-300">
+              <dt className="text-platform-faint">Password</dt>
+              <dd className="font-mono text-platform-muted">
                 {state.readBack.hasPassword
                   ? "present — the customer can connect"
                   : "MISSING — the customer cannot connect"}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-zinc-500">Group</dt>
-              <dd className="font-mono text-zinc-300">
+              <dt className="text-platform-faint">Group</dt>
+              <dd className="font-mono text-platform-muted">
                 {state.readBack.groups.length === 0
                   ? "none"
                   : state.readBack.groups.join(", ")}
                 {!state.readBack.groupMatches ? (
-                  <span className="ml-1.5 text-[11px] text-rose-500">
+                  <span className="ml-1.5 text-[11px] text-platform-danger">
                     expected {state.readBack.expectedGroup}
                   </span>
                 ) : null}
@@ -211,7 +211,7 @@ export function RadiusReadBack({
           {state.readBack.differences.length > 0 ? (
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-[11px] uppercase tracking-[0.07em] text-zinc-500">
+                <tr className="text-left text-[11px] uppercase tracking-[0.07em] text-platform-faint">
                   <th className="pb-1 font-semibold">Setting</th>
                   <th className="pb-1 font-semibold">Should be</th>
                   <th className="pb-1 font-semibold">Network has</th>
@@ -219,14 +219,14 @@ export function RadiusReadBack({
               </thead>
               <tbody>
                 {state.readBack.differences.map((difference) => (
-                  <tr key={difference.attribute} className="border-t border-zinc-800">
-                    <td className="py-1.5 font-mono text-zinc-300">
+                  <tr key={difference.attribute} className="border-t border-platform-line">
+                    <td className="py-1.5 font-mono text-platform-muted">
                       {difference.attribute}
                     </td>
-                    <td className="py-1.5 font-mono text-emerald-400">
+                    <td className="py-1.5 font-mono text-platform-ok">
                       {difference.expected ?? "—"}
                     </td>
-                    <td className="py-1.5 font-mono text-rose-500">
+                    <td className="py-1.5 font-mono text-platform-danger">
                       {difference.actual ?? "missing"}
                     </td>
                   </tr>
@@ -234,7 +234,7 @@ export function RadiusReadBack({
               </tbody>
             </table>
           ) : (
-            <p className="text-[12px] text-zinc-500">
+            <p className="text-[12px] text-platform-faint">
               Every attribute the platform expects is there, with the value it
               expects.
             </p>

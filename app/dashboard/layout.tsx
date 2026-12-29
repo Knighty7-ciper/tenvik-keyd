@@ -5,6 +5,8 @@ import { SetupDock } from "@/components/console/setup-dock";
 import { getPrisma, withTenant } from "@/lib/db";
 import { resolvePlatformSubscription } from "@/lib/platform/subscription";
 import { trialDaysLeft } from "@/lib/platform/trial";
+import { readSettings } from "@/lib/settings";
+import { consoleBrandFrom } from "@/lib/branding";
 
 /**
  * Every dashboard page renders inside this layout, so the auth check and the
@@ -19,10 +21,13 @@ export default async function DashboardLayout({
   // requireStaff() redirects when there is no valid session.
   const session = await requireStaff();
 
-  const tenant = await getPrisma().tenant.findUnique({
-    where: { id: session.tenantId },
-    select: { slug: true },
-  });
+  const [tenant, branding] = await Promise.all([
+    getPrisma().tenant.findUnique({
+      where: { id: session.tenantId },
+      select: { slug: true },
+    }),
+    readSettings(session.tenantId, "branding"),
+  ]);
   const billingHref = tenant?.slug
     ? `/workspaces/${tenant.slug}/subscription`
     : "/pricing";
@@ -68,6 +73,7 @@ export default async function DashboardLayout({
       role={session.role}
       tenantName={session.tenantName}
       fullName={session.fullName}
+      brand={consoleBrandFrom(session.tenantName, branding)}
       unreadMessages={unreadMessages}
       trial={trial}
     >

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Select, Textarea } from "@/components/ui";
 import { TEMPLATE_KEYWORDS } from "@/lib/support-settings";
+import { brandInitial, safeLogoUrl, MAX_LOGO_LENGTH } from "@/lib/branding";
 
 /**
  * The tenant's integration settings.
@@ -229,18 +230,18 @@ export function MpesaTillSettings({
         />
       </div>
 
-      <label className="mt-3 flex items-center gap-2 text-[13px] text-zinc-400">
+      <label className="mt-3 flex items-center gap-2 text-[13px] text-platform-muted">
         <input
           type="checkbox"
           name="autoRegisterCallback"
           defaultChecked={autoRegisterCallback}
-          className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-900 accent-emerald-600"
+          className="h-3.5 w-3.5 rounded border-platform-rule bg-platform-panel accent-platform-accent"
         />
         Register the C2B confirmation URL against this account
       </label>
 
       {legacy && (
-        <p className="mt-3 rounded-panel border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-400">
+        <p className="mt-3 rounded-xl border border-platform-warn/35 bg-platform-warn/10 px-3 py-2 text-xs text-platform-warn">
           A credential on this account is still stored in the clear. It was
           set before the platform could encrypt it. Run{" "}
           <code className="font-mono">npm run db:encrypt-secrets</code> to move
@@ -249,13 +250,13 @@ export function MpesaTillSettings({
       )}
 
       {state.kind === "error" && (
-        <p className="mt-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+        <p className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
           {state.message}
         </p>
       )}
 
       {state.kind === "saved" && (
-        <p className="mt-3 rounded-panel border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
+        <p className="mt-3 rounded-xl border border-platform-ok/35 bg-platform-accent/10 px-3 py-2 text-xs text-platform-ok">
           Saved. The consumer secret, the passkey and the initiator password
           are encrypted with APP_ENCRYPTION_KEY and are never returned by any
           endpoint.
@@ -266,7 +267,7 @@ export function MpesaTillSettings({
         <Button type="submit" disabled={state.kind === "saving"}>
           {state.kind === "saving" ? "Saving…" : "Save the M-Pesa account"}
         </Button>
-        <p className="text-[12px] text-zinc-500">
+        <p className="text-[12px] text-platform-faint">
           One account. Hotspot and fixed pay into the same number.
         </p>
       </div>
@@ -366,11 +367,11 @@ export function SupportSettings({
         />
       </div>
 
-      <fieldset className="mt-5 border-t border-zinc-800 pt-4">
-        <legend className="text-[13px] font-semibold text-zinc-300">
+      <fieldset className="mt-5 border-t border-platform-line pt-4">
+        <legend className="text-[13px] font-semibold text-platform-muted">
           Who answers
         </legend>
-        <p className="mt-1 text-[12px] text-zinc-500">
+        <p className="mt-1 text-[12px] text-platform-faint">
           The first rule whose keyword appears in the ticket wins. Use{" "}
           <code className="font-mono">all</code> for everything no other rule
           caught.
@@ -392,7 +393,7 @@ export function SupportSettings({
                 placeholder="agent@example.com"
               />
               <div className="self-end pb-1">
-                <span className="text-[12px] text-zinc-600">rule {index + 1}</span>
+                <span className="text-[12px] text-platform-faint">rule {index + 1}</span>
               </div>
             </div>
           ))}
@@ -403,14 +404,14 @@ export function SupportSettings({
             (source) => (
               <label
                 key={source}
-                className="flex items-center gap-1.5 text-[13px] text-zinc-400"
+                className="flex items-center gap-1.5 text-[13px] text-platform-muted"
               >
                 <input
                   type="checkbox"
                   name="sources"
                   value={source}
                   defaultChecked={sources.includes(source)}
-                  className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-900 accent-emerald-600"
+                  className="h-3.5 w-3.5 rounded border-platform-rule bg-platform-panel accent-platform-accent"
                 />
                 {source}
               </label>
@@ -419,17 +420,17 @@ export function SupportSettings({
         </div>
       </fieldset>
 
-      <fieldset className="mt-5 border-t border-zinc-800 pt-4">
-        <legend className="text-[13px] font-semibold text-zinc-300">
+      <fieldset className="mt-5 border-t border-platform-line pt-4">
+        <legend className="text-[13px] font-semibold text-platform-muted">
           What the customer is told
         </legend>
 
-        <label className="mt-3 flex items-center gap-2 text-[13px] text-zinc-400">
+        <label className="mt-3 flex items-center gap-2 text-[13px] text-platform-muted">
           <input
             type="checkbox"
             name="notifyCustomerOnCreate"
             defaultChecked={notifyCustomerOnCreate}
-            className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-900 accent-emerald-600"
+            className="h-3.5 w-3.5 rounded border-platform-rule bg-platform-panel accent-platform-accent"
           />
           Tell the customer when a ticket is opened
         </label>
@@ -446,12 +447,12 @@ export function SupportSettings({
             defaultValue={notifyCustomerBody}
             rows={3}
           />
-          <label className="flex items-center gap-2 text-[13px] text-zinc-400">
+          <label className="flex items-center gap-2 text-[13px] text-platform-muted">
             <input
               type="checkbox"
               name="acknowledgeBySms"
               defaultChecked={acknowledgeBySms}
-              className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-900 accent-emerald-600"
+              className="h-3.5 w-3.5 rounded border-platform-rule bg-platform-panel accent-platform-accent"
             />
             Also send it as an SMS
           </label>
@@ -464,44 +465,44 @@ export function SupportSettings({
         </div>
       </fieldset>
 
-      <fieldset className="mt-5 border-t border-zinc-800 pt-4">
-        <legend className="text-[13px] font-semibold text-zinc-300">
+      <fieldset className="mt-5 border-t border-platform-line pt-4">
+        <legend className="text-[13px] font-semibold text-platform-muted">
           What the agent is told
         </legend>
 
-        <label className="mt-3 flex items-center gap-2 text-[13px] text-zinc-400">
+        <label className="mt-3 flex items-center gap-2 text-[13px] text-platform-muted">
           <input
             type="checkbox"
             name="notifyAgentOnCreate"
             defaultChecked={notifyAgentOnCreate}
-            className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-900 accent-emerald-600"
+            className="h-3.5 w-3.5 rounded border-platform-rule bg-platform-panel accent-platform-accent"
           />
           Tell the agent when a ticket is opened
         </label>
-        <label className="mt-2 flex items-center gap-2 text-[13px] text-zinc-400">
+        <label className="mt-2 flex items-center gap-2 text-[13px] text-platform-muted">
           <input
             type="checkbox"
             name="notifyAgentOnAssignment"
             defaultChecked={notifyAgentOnAssignment}
-            className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-900 accent-emerald-600"
+            className="h-3.5 w-3.5 rounded border-platform-rule bg-platform-panel accent-platform-accent"
           />
           Tell the agent when a ticket is assigned to them
         </label>
-        <label className="mt-2 flex items-center gap-2 text-[13px] text-zinc-400">
+        <label className="mt-2 flex items-center gap-2 text-[13px] text-platform-muted">
           <input
             type="checkbox"
             name="notifyAgentOnReassignment"
             defaultChecked={notifyAgentOnReassignment}
-            className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-900 accent-emerald-600"
+            className="h-3.5 w-3.5 rounded border-platform-rule bg-platform-panel accent-platform-accent"
           />
           Tell the agent when a ticket is reassigned away from them
         </label>
-        <label className="mt-2 flex items-center gap-2 text-[13px] text-zinc-400">
+        <label className="mt-2 flex items-center gap-2 text-[13px] text-platform-muted">
           <input
             type="checkbox"
             name="notifyAgentBySms"
             defaultChecked={notifyAgentBySms}
-            className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-900 accent-emerald-600"
+            className="h-3.5 w-3.5 rounded border-platform-rule bg-platform-panel accent-platform-accent"
           />
           Also send the assignment by SMS
         </label>
@@ -533,25 +534,25 @@ export function SupportSettings({
         </div>
       </fieldset>
 
-      <p className="mt-4 text-[12px] text-zinc-500">
+      <p className="mt-4 text-[12px] text-platform-faint">
         Placeholders the platform fills in:{" "}
         {TEMPLATE_KEYWORDS.map((keyword, index) => (
           <span key={keyword}>
             {index > 0 ? ", " : ""}
-            <code className="font-mono text-zinc-400">&lt;{keyword}&gt;</code>
+            <code className="font-mono text-platform-muted">&lt;{keyword}&gt;</code>
           </span>
         ))}
         . Anything else is left exactly as typed.
       </p>
 
       {state.kind === "error" && (
-        <p className="mt-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+        <p className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
           {state.message}
         </p>
       )}
 
       {state.kind === "saved" && (
-        <p className="mt-3 rounded-panel border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
+        <p className="mt-3 rounded-xl border border-platform-ok/35 bg-platform-accent/10 px-3 py-2 text-xs text-platform-ok">
           Saved. The policy is stored against your workspace.
         </p>
       )}
@@ -589,9 +590,9 @@ export function AccessSettings({
     detail: string,
     profile: { profileName: string; downloadKbps: number; uploadKbps: number; sessionTimeoutMinutes: number },
   ) => (
-    <div className="border-t border-zinc-800 pt-4 first:border-0 first:pt-0">
-      <h3 className="text-[13px] font-semibold text-zinc-300">{title}</h3>
-      <p className="mt-1 text-[12px] text-zinc-500">{detail}</p>
+    <div className="border-t border-platform-line pt-4 first:border-0 first:pt-0">
+      <h3 className="text-[13px] font-semibold text-platform-muted">{title}</h3>
+      <p className="mt-1 text-[12px] text-platform-faint">{detail}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <Input
           label="Profile name"
@@ -642,13 +643,13 @@ export function AccessSettings({
       )}
 
       {state.kind === "error" && (
-        <p className="rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+        <p className="rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
           {state.message}
         </p>
       )}
 
       {state.kind === "saved" && (
-        <p className="rounded-panel border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
+        <p className="rounded-xl border border-platform-ok/35 bg-platform-accent/10 px-3 py-2 text-xs text-platform-ok">
           Saved. These profiles are written to your routers from the network
           page.
         </p>
@@ -768,7 +769,7 @@ export function AirtelSettings({
       </div>
 
       {(clientSecretInTheClear || callbackSecretInTheClear) && (
-        <p className="mt-3 rounded-panel border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-400">
+        <p className="mt-3 rounded-xl border border-platform-warn/35 bg-platform-warn/10 px-3 py-2 text-xs text-platform-warn">
           An Airtel credential is still stored in the clear. Run{" "}
           <code className="font-mono">npm run db:encrypt-secrets</code> to move
           it, then re-save it here.
@@ -776,13 +777,13 @@ export function AirtelSettings({
       )}
 
       {state.kind === "error" && (
-        <p className="mt-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+        <p className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
           {state.message}
         </p>
       )}
 
       {state.kind === "saved" && (
-        <p className="mt-3 rounded-panel border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
+        <p className="mt-3 rounded-xl border border-platform-ok/35 bg-platform-accent/10 px-3 py-2 text-xs text-platform-ok">
           Saved. The client secret and the callback secret are encrypted with
           APP_ENCRYPTION_KEY and are never returned by any endpoint.
         </p>
@@ -792,7 +793,7 @@ export function AirtelSettings({
         <Button type="submit" disabled={state.kind === "saving"}>
           {state.kind === "saving" ? "Saving…" : "Save credentials"}
         </Button>
-        <p className="text-[12px] text-zinc-500">
+        <p className="text-[12px] text-platform-faint">
           Register the callback URL with Airtel after setting them.
         </p>
       </div>
@@ -864,7 +865,7 @@ export function RadiusServerSettings({
       />
 
       {state.kind === "error" && (
-        <p className="mt-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+        <p className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
           {state.message}
         </p>
       )}
@@ -937,12 +938,12 @@ export function FairUseSettings({
   return (
     <form onSubmit={onSubmit}>
       {!configured && (
-        <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+        <p className="mb-4 rounded-lg border border-platform-warn/35 bg-platform-warn/10 px-3 py-2 text-xs text-platform-warn">
           Existing packages are still using their saved fair-use rules. Saving this policy makes the ISP-wide rules authoritative for every package.
         </p>
       )}
-      <label className="flex items-center gap-2 text-[13px] text-zinc-300">
-        <input type="checkbox" name="enabled" defaultChecked={enabled} className="h-3.5 w-3.5 accent-emerald-600" />
+      <label className="flex items-center gap-2 text-[13px] text-platform-muted">
+        <input type="checkbox" name="enabled" defaultChecked={enabled} className="h-3.5 w-3.5 accent-platform-accent" />
         Enforce fair use across this ISP
       </label>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -976,14 +977,245 @@ export function FairUseSettings({
         />
       </div>
       {state.kind === "error" && (
-        <p role="alert" className="mt-3 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">{state.message}</p>
+        <p role="alert" className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">{state.message}</p>
       )}
       {state.kind === "saved" && (
-        <p className="mt-3 rounded-panel border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">Saved. The ISP policy now governs fair-use enforcement across packages.</p>
+        <p className="mt-3 rounded-xl border border-platform-ok/35 bg-platform-accent/10 px-3 py-2 text-xs text-platform-ok">Saved. The ISP policy now governs fair-use enforcement across packages.</p>
       )}
       <div className="mt-4">
         <Button type="submit" disabled={state.kind === "saving"}>
           {state.kind === "saving" ? "Saving…" : "Save ISP fair-use policy"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Workspace brand.
+ *
+ * The name and logo shown in the console, browser tab and favicon. A logo
+ * can be an address or a small image uploaded from this computer; the image
+ * is stored with the workspace settings, so there is no separate file host
+ * to configure.
+ */
+export function BrandSettings({
+  workspaceName,
+  companyName,
+  tagline,
+  logoUrl,
+  supportEmail,
+  supportPhone,
+}: {
+  workspaceName: string;
+  companyName: string;
+  tagline: string;
+  logoUrl: string;
+  supportEmail: string;
+  supportPhone: string;
+}) {
+  const router = useRouter();
+  const [name, setName] = useState(companyName);
+  const [taglineValue, setTaglineValue] = useState(tagline);
+  const [logo, setLogo] = useState(logoUrl);
+  const [email, setEmail] = useState(supportEmail);
+  const [phone, setPhone] = useState(supportPhone);
+  const [logoProblem, setLogoProblem] = useState<string | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [state, setState] = useState<
+    | { kind: "idle" }
+    | { kind: "saving" }
+    | { kind: "saved" }
+    | { kind: "error"; message: string }
+  >({ kind: "idle" });
+
+  const shownName = name.trim() || workspaceName;
+  const cleanLogo = logo.trim() ? safeLogoUrl(logo) : null;
+
+  function chooseFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    setLogoProblem(null);
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(file.type)) {
+      setLogoProblem("Use a PNG, JPG, WebP, GIF or SVG image.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 200 * 1024) {
+      setLogoProblem("The logo must be 200 KB or smaller.");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (!result || result.length > MAX_LOGO_LENGTH) {
+        setLogoProblem("The logo is too large. Use an image under 200 KB.");
+        return;
+      }
+      setLogo(result);
+      setPreviewFailed(false);
+    };
+    reader.onerror = () => setLogoProblem("The image could not be read. Try another file.");
+    reader.readAsDataURL(file);
+  }
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setState({ kind: "saving" });
+    setLogoProblem(null);
+    try {
+      const response = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          section: "branding",
+          values: {
+            companyName: name.trim(),
+            tagline: taglineValue.trim(),
+            logoUrl: logo.trim(),
+            supportEmail: email.trim(),
+            supportPhone: phone.trim(),
+          },
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        setState({ kind: "error", message: payload.error ?? "The brand could not be saved." });
+        return;
+      }
+      setState({ kind: "saved" });
+      router.refresh();
+    } catch {
+      setState({ kind: "error", message: "The platform could not be reached. Check the server and try again." });
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit}>
+      <div className="grid gap-4 lg:grid-cols-[1fr_260px]">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label="Business name"
+            name="companyName"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder={workspaceName}
+            hint="Shown in the console, browser tab and customer pages. Leave blank to use the workspace name."
+          />
+          <Input
+            label="Tagline"
+            name="tagline"
+            value={taglineValue}
+            onChange={(event) => setTaglineValue(event.target.value)}
+            placeholder="Internet that works"
+            hint="Optional short line under the name."
+          />
+          <Input
+            label="Support email"
+            name="supportEmail"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="support@yourisp.co.ke"
+          />
+          <Input
+            label="Support phone"
+            name="supportPhone"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder="+254 7XX XXX XXX"
+          />
+          <div className="sm:col-span-2">
+            <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">
+              Logo image
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                onChange={chooseFile}
+                className="min-w-0 flex-1 rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13px] text-platform-muted file:mr-3 file:rounded-lg file:border-0 file:bg-platform-accent/10 file:px-2.5 file:py-1 file:text-[12px] file:font-semibold file:text-platform-accent"
+              />
+              {logo ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setLogo("");
+                    setPreviewFailed(false);
+                    setLogoProblem(null);
+                  }}
+                >
+                  Remove logo
+                </Button>
+              ) : null}
+            </div>
+            <p className="mt-1.5 text-[12px] text-platform-muted">
+              PNG, JPG, WebP, GIF or SVG, up to 200 KB. It is saved with this workspace.
+            </p>
+            <div className="mt-2">
+              <Input
+                label="Or use an image address"
+                name="logoUrl"
+                value={logo.startsWith("data:") ? "" : logo}
+                onChange={(event) => {
+                  setLogo(event.target.value);
+                  setPreviewFailed(false);
+                }}
+                placeholder="https://yourisp.co.ke/logo.png"
+              />
+            </div>
+            {logoProblem ? (
+              <p role="alert" className="mt-2 text-[12px] text-platform-danger">{logoProblem}</p>
+            ) : null}
+          </div>
+        </div>
+
+        <aside aria-label="Brand preview" className="rounded-2xl border border-platform-line bg-platform-elevated/60 p-4">
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-platform-faint">
+            Console preview
+          </p>
+          <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-platform-line bg-platform-panel px-3 py-2.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-xl bg-platform-accent p-1.5 text-[15px] font-bold text-platform-accent-contrast">
+              {cleanLogo && !previewFailed ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={cleanLogo}
+                  alt=""
+                  className="h-full w-full rounded-xl object-cover"
+                  onError={() => setPreviewFailed(true)}
+                />
+              ) : (
+                <span aria-hidden>{brandInitial(shownName)}</span>
+              )}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-[14px] font-bold text-platform-ink">
+                {shownName}
+              </span>
+              {taglineValue.trim() ? (
+                <span className="mt-0.5 block truncate text-[11.5px] text-platform-faint">
+                  {taglineValue.trim()}
+                </span>
+              ) : null}
+            </span>
+          </div>
+          <p className="mt-3 text-[12px] leading-relaxed text-platform-muted">
+            This name and logo replace Tenvik in the console and browser tab. Customer hotspot pages keep their own brand settings.
+          </p>
+        </aside>
+      </div>
+
+      {state.kind === "error" && (
+        <p role="alert" className="mt-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">{state.message}</p>
+      )}
+      {state.kind === "saved" && (
+        <p role="status" className="mt-3 rounded-xl border border-platform-ok/35 bg-platform-ok/10 px-3 py-2 text-xs text-platform-ok">Saved. Reloading the console with your brand.</p>
+      )}
+      <div className="mt-4">
+        <Button type="submit" disabled={state.kind === "saving"}>
+          {state.kind === "saving" ? "Saving…" : "Save brand"}
         </Button>
       </div>
     </form>

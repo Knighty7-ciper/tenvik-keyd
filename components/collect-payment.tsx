@@ -225,7 +225,7 @@ export function CollectPayment({
   if (customers.length === 0) {
     return (
       <Card title="Nothing to collect yet" description="A payment needs a customer with a plan.">
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-platform-muted">
           Add a subscriber first. Once they have a package, their bill shows up
           here and you can record a payment or ask them for one.
         </p>
@@ -320,7 +320,7 @@ export function CollectPayment({
               }
             />
             <label className="block sm:col-span-2">
-              <span className="mb-1.5 block text-[13px] text-zinc-500">
+              <span className="mb-1.5 block text-[13px] text-platform-faint">
                 Note (optional)
               </span>
               <textarea
@@ -329,20 +329,20 @@ export function CollectPayment({
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 placeholder="Paid at the counter by the customer's brother."
-                className="w-full resize-y rounded-panel border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus-ring-console focus:border-emerald-500/60"
+                className="w-full resize-y rounded-xl border border-platform-line bg-platform-surface px-3 py-2 text-sm text-platform-ink placeholder:text-platform-faint focus-ring-console focus:border-platform-accent"
               />
             </label>
           </div>
         ) : (
-          <div className="mt-3 rounded-panel border border-zinc-800 bg-zinc-950/60 px-3 py-2.5">
-            <p className="text-[12px] text-zinc-500">
+          <div className="mt-3 rounded-xl border border-platform-line bg-platform-surface/60 px-3 py-2.5">
+            <p className="text-[12px] text-platform-faint">
               The prompt goes to the phone on the customer&apos;s record.
             </p>
-            <p className="mt-1 font-mono text-sm text-zinc-200">
+            <p className="mt-1 font-mono text-sm text-platform-ink">
               {selected?.phone ?? "No phone number on this customer"}
             </p>
             {!mpesaReady && (
-              <p className="mt-2 flex items-start gap-1.5 text-[12px] text-amber-400">
+              <p className="mt-2 flex items-start gap-1.5 text-[12px] text-platform-warn">
                 <WarningIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 M-Pesa is not configured for this organisation yet. Add it in
                 Settings first.
@@ -364,7 +364,7 @@ export function CollectPayment({
                 ? "Record the payment"
                 : "Send the request"}
           </Button>
-          <span className="text-[12px] text-zinc-500">
+          <span className="text-[12px] text-platform-faint">
                           {mode === "record"
                 ? "This does not call M-Pesa. It records money you already have."
                 : "The customer must enter their M-Pesa PIN to complete it."}
@@ -372,7 +372,7 @@ export function CollectPayment({
         </div>
 
         {error && (
-          <p className="mt-3 flex items-start gap-2 rounded-panel border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[12.5px] text-rose-300">
+          <p className="mt-3 flex items-start gap-2 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-[12.5px] text-platform-danger">
             <WarningIcon className="mt-0.5 h-4 w-4 shrink-0" />
             {error}
           </p>
@@ -380,26 +380,26 @@ export function CollectPayment({
 
         {done && (
           <div
-            className={`mt-3 flex items-start gap-2 rounded-panel border px-3 py-2.5 ${
+            className={`mt-3 flex items-start gap-2 rounded-xl border px-3 py-2.5 ${
               done.tone === "good"
-                ? "border-emerald-500/30 bg-emerald-500/10"
-                : "border-amber-500/30 bg-amber-500/10"
+                ? "border-platform-ok/35 bg-platform-accent/10"
+                : "border-platform-warn/35 bg-platform-warn/10"
             }`}
           >
             <CheckCircleIcon
               className={`mt-0.5 h-4 w-4 shrink-0 ${
-                done.tone === "good" ? "text-emerald-400" : "text-amber-400"
+                done.tone === "good" ? "text-platform-ok" : "text-platform-warn"
               }`}
             />
             <div>
               <p
                 className={`text-[13px] font-medium ${
-                  done.tone === "good" ? "text-emerald-300" : "text-amber-300"
+                  done.tone === "good" ? "text-platform-accent" : "text-platform-warn"
                 }`}
               >
                 {done.title}
               </p>
-              <p className="mt-0.5 text-[12px] text-zinc-400">{done.detail}</p>
+              <p className="mt-0.5 text-[12px] text-platform-muted">{done.detail}</p>
             </div>
           </div>
         )}
@@ -425,18 +425,18 @@ function ModeTab({
 }) {
   const toneClasses =
     tone === "emerald"
-      ? "text-emerald-300 ring-emerald-500/30 bg-emerald-500/10"
-      : "text-amber-300 ring-amber-500/30 bg-amber-500/10";
+      ? "text-platform-accent ring-platform-accent/30 bg-platform-accent/10"
+      : "text-platform-warn ring-platform-warn/30 bg-platform-warn/10";
 
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`group flex items-start gap-3 rounded-panel border px-3.5 py-3 text-left transition-colors ${
+      className={`group flex items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors ${
         active
-          ? "border-zinc-700 bg-zinc-900"
-          : "border-zinc-800 bg-zinc-950/40 hover:border-zinc-700 hover:bg-zinc-900/60"
+          ? "border-platform-rule bg-platform-panel"
+          : "border-platform-line bg-platform-surface/40 hover:border-platform-rule hover:bg-platform-panel/60"
       }`}
     >
       <span
@@ -447,8 +447,8 @@ function ModeTab({
         {icon}
       </span>
       <span className="min-w-0">
-        <span className="block text-[13px] font-medium text-zinc-100">{title}</span>
-        <span className="mt-0.5 block text-[11.5px] leading-snug text-zinc-500">
+        <span className="block text-[13px] font-medium text-platform-ink">{title}</span>
+        <span className="mt-0.5 block text-[11.5px] leading-snug text-platform-faint">
           {detail}
         </span>
       </span>

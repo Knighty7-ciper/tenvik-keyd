@@ -113,7 +113,7 @@ export async function PaymentsSection() {
           {reconcile.length === 0 ? (
             <EmptyState message="No reconciliation buckets yet." />
           ) : (
-            <div className="divide-y divide-zinc-800/70">
+            <div className="divide-y divide-platform-line/70">
               {reconcile.map((bucket) => {
                 const isException =
                   bucket.bucket === "event_without_intent" ||
@@ -121,19 +121,19 @@ export async function PaymentsSection() {
                 return (
                   <div key={bucket.bucket} className="flex flex-wrap items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
-                      <div className="text-sm font-medium text-zinc-200">
+                      <div className="text-sm font-medium text-platform-ink">
                         {RECONCILE_LABELS[bucket.bucket] ?? bucket.bucket}
                       </div>
-                      <div className="mt-1 text-xs text-zinc-500">
+                      <div className="mt-1 text-xs text-platform-faint">
                         {bucket.itemCount} {bucket.itemCount === 1 ? "record" : "records"}
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className={`font-mono text-sm tabular ${isException ? "text-rose-300" : "text-zinc-200"}`}>
+                      <div className={`font-mono text-sm tabular ${isException ? "text-platform-danger" : "text-platform-ink"}`}>
                         {formatMoney(bucket.amountMinor)}
                       </div>
                       {isException && (
-                        <div className="mt-1 text-[11px] font-medium uppercase tracking-wider text-rose-400">
+                        <div className="mt-1 text-[11px] font-medium uppercase tracking-wider text-platform-danger">
                           Needs investigation
                         </div>
                       )}
@@ -146,7 +146,7 @@ export async function PaymentsSection() {
         </Card>
 
         <Card title="Payment states" description="Where this view's records currently sit.">
-          <div className="divide-y divide-zinc-800/70">
+          <div className="divide-y divide-platform-line/70">
             {[
               { label: "Settled", count: settled.length, tone: "good" as const },
               { label: "Awaiting confirmation", count: awaiting.length, tone: "warn" as const },
@@ -154,16 +154,16 @@ export async function PaymentsSection() {
               { label: "Unknown", count: unknown, tone: "bad" as const },
             ].map((row) => (
               <div key={row.label} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="text-sm text-zinc-300">{row.label}</span>
+                <span className="text-sm text-platform-muted">{row.label}</span>
                 <span
                   className={`font-mono text-sm tabular ${
                     row.count === 0
-                      ? "text-zinc-500"
+                      ? "text-platform-faint"
                       : row.tone === "good"
-                        ? "text-emerald-300"
+                        ? "text-platform-accent"
                         : row.tone === "warn"
-                          ? "text-amber-300"
-                          : "text-rose-300"
+                          ? "text-platform-warn"
+                          : "text-platform-danger"
                   }`}
                 >
                   {row.count}
@@ -184,25 +184,25 @@ export async function PaymentsSection() {
           <Table headers={["Customer", "Amount", "Status", "Receipt reference", "Created", "Settled"]}>
             {payments.map((payment) => (
               <tr key={payment.id}>
-                <td className="px-3 py-2.5 text-zinc-300">
+                <td className="px-3 py-2.5 text-platform-muted">
                   <div className="font-medium">{payment.customer?.fullName ?? "Unmatched customer"}</div>
-                  <div className="mt-1 font-mono text-[11px] text-zinc-500">
+                  <div className="mt-1 font-mono text-[11px] text-platform-faint">
                     {payment.customer?.accountNumber ?? "No account linked"}
                   </div>
                 </td>
-                <td className="px-3 py-2.5 font-mono text-xs text-zinc-200">
+                <td className="px-3 py-2.5 font-mono text-xs text-platform-ink">
                   {formatMoney(payment.amountMinor)}
                 </td>
                 <td className="px-3 py-2.5">
                   <Badge value={payment.status} />
                 </td>
-                <td className="px-3 py-2.5 font-mono text-xs text-zinc-500">
+                <td className="px-3 py-2.5 font-mono text-xs text-platform-faint">
                   {payment.mpesaReceiptNumber ?? "Not received"}
                 </td>
-                <td className="px-3 py-2.5 font-mono text-xs text-zinc-500">
+                <td className="px-3 py-2.5 font-mono text-xs text-platform-faint">
                   {payment.createdAt.toISOString().slice(0, 16).replace("T", " ")}
                 </td>
-                <td className="px-3 py-2.5 font-mono text-xs text-zinc-500">
+                <td className="px-3 py-2.5 font-mono text-xs text-platform-faint">
                   {payment.settledAt
                     ? payment.settledAt.toISOString().slice(0, 16).replace("T", " ")
                     : "—"}

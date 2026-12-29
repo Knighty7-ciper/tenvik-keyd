@@ -89,13 +89,13 @@ export async function ArrearsSection() {
           <Table headers={["Bucket", "Invoices", "Amount"]}>
             {ordered.map((bucket) => (
               <tr key={bucket.bucket}>
-                <td className="px-3 py-2.5 text-zinc-300">
+                <td className="px-3 py-2.5 text-platform-muted">
                   {AGEING_LABELS[bucket.bucket] ?? bucket.bucket}
                 </td>
-                <td className="px-3 py-2.5 font-mono text-zinc-400 tabular">
+                <td className="px-3 py-2.5 font-mono text-platform-muted tabular">
                   {bucket.invoiceCount}
                 </td>
-                <td className="px-3 py-2.5 font-mono text-zinc-200 tabular">
+                <td className="px-3 py-2.5 font-mono text-platform-ink tabular">
                   {formatMoney(bucket.amountMinor)}
                 </td>
               </tr>
@@ -115,26 +115,26 @@ export async function ArrearsSection() {
             <Table headers={["Invoice", "Customer", "Amount", "Days late", "Last step"]}>
               {invoices.map((invoice) => (
                 <tr key={invoice.id}>
-                  <td className="px-3 py-2.5 font-mono text-zinc-400">
+                  <td className="px-3 py-2.5 font-mono text-platform-muted">
                     {invoice.number}
                   </td>
-                  <td className="px-3 py-2.5 text-zinc-300">
+                  <td className="px-3 py-2.5 text-platform-muted">
                     {invoice.customerName}
-                    <div className="font-mono text-[11px] text-zinc-500">
+                    <div className="font-mono text-[11px] text-platform-faint">
                       {invoice.accountNumber}
                     </div>
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-zinc-200 tabular">
+                  <td className="px-3 py-2.5 font-mono text-platform-ink tabular">
                     {formatMoney(invoice.totalMinor)}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-zinc-400 tabular">
+                  <td className="px-3 py-2.5 font-mono text-platform-muted tabular">
                     {invoice.daysLate}
                   </td>
                   <td className="px-3 py-2">
                     {invoice.lastDunning ? (
                       <Badge value={invoice.lastDunning} />
                     ) : (
-                      <span className="text-xs text-zinc-500">Nothing sent</span>
+                      <span className="text-xs text-platform-faint">Nothing sent</span>
                     )}
                   </td>
                 </tr>

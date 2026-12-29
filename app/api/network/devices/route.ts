@@ -42,6 +42,7 @@ export async function GET() {
   // secrets are not even read into the process that serves this endpoint.
   const devices = await withTenant(session.tenantId, (tx) =>
     tx.nasDevice.findMany({
+      where: { tenantId: session.tenantId },
       orderBy: { name: "asc" },
       select: {
         id: true,

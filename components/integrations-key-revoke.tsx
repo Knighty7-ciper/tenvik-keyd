@@ -3,14 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-/**
- * Revoke one API key.
- *
- * A revoked key is not deleted — it stays in the list, inactive, with the
- * date it was last used still on it. That is deliberate: "this key existed
- * and was used until Tuesday" is a fact worth keeping, and `is_active` is
- * checked on every request anyway.
- */
+/** Revoke one API key. The row stays in the list, marked revoked. */
 export function IntegrationsKeyRevoke({ keyId }: { keyId: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -18,6 +11,7 @@ export function IntegrationsKeyRevoke({ keyId }: { keyId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   async function revoke() {
+    if (!window.confirm("Revoke this API key? Systems using it will stop working.")) return;
     setBusy(true);
     setMessage(null);
     setError(null);
@@ -47,15 +41,17 @@ export function IntegrationsKeyRevoke({ keyId }: { keyId: string }) {
       <button
         type="button"
         disabled={busy}
-        onClick={revoke}
-        className="rounded-panel border border-rose-500/40 bg-transparent px-2.5 py-1 text-[12px] font-medium text-rose-600 transition-colors hover:bg-rose-500/10 hover:border-rose-500/70 disabled:opacity-50"
+        onClick={() => void revoke()}
+        className="rounded-lg border border-platform-danger/35 bg-platform-panel px-2.5 py-1 text-[12px] font-medium text-platform-danger transition-colors hover:bg-platform-danger/10 disabled:opacity-50"
       >
         {busy ? "…" : "Revoke"}
       </button>
       {message ? (
-        <span className="text-[11.5px] text-emerald-400">{message}</span>
+        <span className="text-[11.5px] text-platform-ok">{message}</span>
       ) : null}
-      {error ? <span className="text-[11.5px] text-rose-500">{error}</span> : null}
+      {error ? (
+        <span className="text-[11.5px] text-platform-danger">{error}</span>
+      ) : null}
     </div>
   );
 }

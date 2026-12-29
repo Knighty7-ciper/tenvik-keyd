@@ -140,33 +140,33 @@ export default async function VouchersPage({
           <EmptyState message="No persistent voucher batches yet. Newly generated batches will appear here." />
         ) : (
           <>
-            <p className="mb-3 text-xs text-zinc-500">
+            <p className="mb-3 text-xs text-platform-faint">
               All named voucher batches, 50 per page. Reprint or export available codes after leaving the generation screen. Older vouchers created before batch history remain in the register below.
             </p>
             <Table headers={["Batch", "Plan", "Router / site", "Codes", "Available", "Redeemed", "Expired", "Disabled", "Redeem by", "Value", "Actions"]}>
               {batches.items.map((batch) => (
                 <tr key={batch.id}>
-                  <td className="px-3 py-2 text-zinc-200">
+                  <td className="px-3 py-2 text-platform-ink">
                     <div className="font-medium">{batch.name}</div>
-                    <div className="mt-1 text-[11px] text-zinc-500">
+                    <div className="mt-1 text-[11px] text-platform-faint">
                       {batch.createdAt.toISOString().slice(0, 16).replace("T", " ")}
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-zinc-400">{batch.plan.name}</td>
-                  <td className="px-3 py-2 text-zinc-400">
+                  <td className="px-3 py-2 text-platform-muted">{batch.plan.name}</td>
+                  <td className="px-3 py-2 text-platform-muted">
                     {batch.nasDevice
                       ? `${batch.nasDevice.name}${batch.nasDevice.site?.name ? ` · ${batch.nasDevice.site.name}` : ""}`
                       : "Any router"}
                   </td>
-                  <td className="px-3 py-2 font-mono text-zinc-300">{batch._count.vouchers}</td>
-                  <td className="px-3 py-2 font-mono text-zinc-400">{batch.availableCount}</td>
-                  <td className="px-3 py-2 font-mono text-zinc-400">{batch.redeemedCount}</td>
-                  <td className="px-3 py-2 font-mono text-zinc-400">{batch.expiredCount}</td>
-                  <td className="px-3 py-2 font-mono text-zinc-400">{batch.disabledCount}</td>
-                  <td className="px-3 py-2 font-mono text-zinc-500">
+                  <td className="px-3 py-2 font-mono text-platform-muted">{batch._count.vouchers}</td>
+                  <td className="px-3 py-2 font-mono text-platform-muted">{batch.availableCount}</td>
+                  <td className="px-3 py-2 font-mono text-platform-muted">{batch.redeemedCount}</td>
+                  <td className="px-3 py-2 font-mono text-platform-muted">{batch.expiredCount}</td>
+                  <td className="px-3 py-2 font-mono text-platform-muted">{batch.disabledCount}</td>
+                  <td className="px-3 py-2 font-mono text-platform-faint">
                     {batch.redeemByExpiresAt.toISOString().slice(0, 10)}
                   </td>
-                  <td className="px-3 py-2 font-mono text-zinc-400">
+                  <td className="px-3 py-2 font-mono text-platform-muted">
                     {formatMoney(batch.priceMinor, batch.currency)}
                   </td>
                   <td className="px-3 py-2">
@@ -175,7 +175,7 @@ export default async function VouchersPage({
                         href={`/api/vouchers/print?format=sheet&batchId=${encodeURIComponent(batch.id)}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-xs text-emerald-300 underline underline-offset-4"
+                        className="text-xs text-platform-accent underline underline-offset-4"
                       >
                         Print
                       </a>
@@ -183,7 +183,7 @@ export default async function VouchersPage({
                         href={`/api/vouchers/print?format=csv&batchId=${encodeURIComponent(batch.id)}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-xs text-zinc-300 underline underline-offset-4"
+                        className="text-xs text-platform-muted underline underline-offset-4"
                       >
                         CSV
                       </a>
@@ -197,13 +197,13 @@ export default async function VouchersPage({
                 </tr>
               ))}
             </Table>
-            <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
+            <div className="mt-3 flex items-center justify-between text-xs text-platform-faint">
               <span>{batches.total} batches · page {batches.page} of {batches.pageCount}</span>
               <div className="flex gap-3">
                 {batches.page > 1 && (
                   <a
                     href={`/dashboard/vouchers?batchPage=${batches.page - 1}&voucherPage=${vouchers.page}`}
-                    className="text-emerald-300 underline underline-offset-4"
+                    className="text-platform-accent underline underline-offset-4"
                   >
                     Previous
                   </a>
@@ -211,7 +211,7 @@ export default async function VouchersPage({
                 {batches.page < batches.pageCount && (
                   <a
                     href={`/dashboard/vouchers?batchPage=${batches.page + 1}&voucherPage=${vouchers.page}`}
-                    className="text-emerald-300 underline underline-offset-4"
+                    className="text-platform-accent underline underline-offset-4"
                   >
                     Next
                   </a>
@@ -227,17 +227,17 @@ export default async function VouchersPage({
           <EmptyState message="No vouchers generated." />
         ) : (
           <>
-            <p className="mb-3 text-xs text-zinc-500">
+            <p className="mb-3 text-xs text-platform-faint">
               All voucher records, 100 per page. The summary figures above include all voucher stock.
             </p>
             <Table headers={["Plan", "Access", "Price", "Status", "Sold", "Redeem by"]}>
             {vouchers.items.map((v) => (
               <tr key={v.id}>
-                <td className="px-3 py-2 text-zinc-300">{v.plan.name}</td>
-                <td className="px-3 py-2 font-mono text-zinc-400">
+                <td className="px-3 py-2 text-platform-muted">{v.plan.name}</td>
+                <td className="px-3 py-2 font-mono text-platform-muted">
                   {v.accessType === "hotspot" ? `${v.plan.validityDays} days` : "Monthly"}
                 </td>
-                <td className="px-3 py-2 font-mono text-zinc-400">
+                <td className="px-3 py-2 font-mono text-platform-muted">
                   {formatMoney(v.priceMinor)}
                 </td>
                 <td className="px-3 py-2">
@@ -248,22 +248,22 @@ export default async function VouchersPage({
                       one that describes their shelf. */}
                   <Badge value={v.status}>{VOUCHER_STATUS[v.status] ?? v.status}</Badge>
                 </td>
-                <td className="px-3 py-2 font-mono text-zinc-500">
+                <td className="px-3 py-2 font-mono text-platform-faint">
                   {v.usedAt ? v.usedAt.toISOString().slice(0, 10) : "—"}
                 </td>
-                <td className="px-3 py-2 font-mono text-zinc-500">
+                <td className="px-3 py-2 font-mono text-platform-faint">
                   {v.expiresAt.toISOString().slice(0, 10)}
                 </td>
               </tr>
             ))}
             </Table>
-            <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
+            <div className="mt-3 flex items-center justify-between text-xs text-platform-faint">
               <span>{vouchers.total} vouchers · page {vouchers.page} of {vouchers.pageCount}</span>
               <div className="flex gap-3">
                 {vouchers.page > 1 && (
                   <a
                     href={`/dashboard/vouchers?batchPage=${batches.page}&voucherPage=${vouchers.page - 1}`}
-                    className="text-emerald-300 underline underline-offset-4"
+                    className="text-platform-accent underline underline-offset-4"
                   >
                     Previous
                   </a>
@@ -271,7 +271,7 @@ export default async function VouchersPage({
                 {vouchers.page < vouchers.pageCount && (
                   <a
                     href={`/dashboard/vouchers?batchPage=${batches.page}&voucherPage=${vouchers.page + 1}`}
-                    className="text-emerald-300 underline underline-offset-4"
+                    className="text-platform-accent underline underline-offset-4"
                   >
                     Next
                   </a>

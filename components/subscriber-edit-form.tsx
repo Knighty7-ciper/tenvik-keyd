@@ -100,10 +100,10 @@ export function SubscriberEditForm({
     <form onSubmit={onSubmit} className="space-y-4">
       {message ? (
         <p
-          className={`rounded-panel border px-3 py-2 text-xs ${
+          className={`rounded-xl border px-3 py-2 text-xs ${
             failed
-              ? "border-rose-500/20 bg-rose-500/5 text-rose-400"
-              : "border-emerald-500/20 bg-emerald-500/5 text-emerald-400"
+              ? "border-platform-danger/35 bg-platform-danger/10 text-platform-danger"
+              : "border-platform-ok/35 bg-platform-accent/5 text-platform-ok"
           }`}
         >
           {message}
@@ -118,13 +118,13 @@ export function SubscriberEditForm({
           required
         />
         <div>
-          <span className="mb-1 block text-[13px] text-zinc-500">
+          <span className="mb-1 block text-[13px] text-platform-faint">
             Account number
           </span>
-          <p className="rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 font-mono text-sm text-zinc-400">
+          <p className="rounded-xl border border-platform-line bg-platform-panel px-3 py-2 font-mono text-sm text-platform-muted">
             {accountNumber}
           </p>
-          <span className="mt-1 block text-[12px] text-zinc-500">
+          <span className="mt-1 block text-[12px] text-platform-faint">
             The number they pay with. It cannot be changed.
           </span>
         </div>
@@ -211,16 +211,16 @@ export function SubscriberEditForm({
         hint="What they dial in with. Changing it means re-provisioning the account."
       />
 
-      <div className="rounded-md border border-zinc-800 bg-zinc-950/40 px-3 py-2 text-xs text-zinc-400">
+      <div className="rounded-md border border-platform-line bg-platform-surface/40 px-3 py-2 text-xs text-platform-muted">
         <div>
-          Last applied authority: <span className="text-zinc-200">{subscription.resolvedAuthAuthority === "freeradius"
+          Last applied authority: <span className="text-platform-ink">{subscription.resolvedAuthAuthority === "freeradius"
             ? "Central FreeRADIUS"
             : subscription.resolvedAuthAuthority === "router_local"
               ? "Local MikroTik"
               : "Not yet verified"}</span>
         </div>
         <div>
-          Accounting source: <span className="text-zinc-200">{subscription.accountingSource === "radius"
+          Accounting source: <span className="text-platform-ink">{subscription.accountingSource === "radius"
             ? "FreeRADIUS accounting"
             : subscription.accountingSource === "routeros"
               ? "RouterOS session counters"
@@ -228,7 +228,7 @@ export function SubscriberEditForm({
           {subscription.provisionAppliedAt ? ` · ${new Date(subscription.provisionAppliedAt).toLocaleString()}` : ""}
         </div>
         {subscription.provisionState === "failed" && (
-          <p className="mt-1 text-amber-400">
+          <p className="mt-1 text-platform-warn">
             Latest provisioning attempt failed. The previous applied authority remains in effect.
           </p>
         )}

@@ -1,26 +1,19 @@
+import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { withTenant } from "@/lib/db";
-import { Card, EmptyState } from "@/components/ui";
+import { EmptyState, Panel } from "@/components/platform/ui";
 import { AccessConsole } from "@/components/access-console";
+import { platformFocusRing, shellTokens } from "@/lib/platform/tokens";
 
 /**
- * The access accounts on the operator's routers.
+ * Router access accounts.
  *
- * This is the page that answers the question the operator cannot answer
- * anywhere else: is the router in step with the records. Every subscriber
- * is an account on a piece of hardware, and the two sides drift apart.
- * Somebody adds a user in WinBox. Somebody deletes a row in the office. A
- * router is swapped and never re-provisioned.
- *
- * So the page reads the router and compares it against what the platform
- * expects, and it separates the difference into the three things an
- * operator can act on: somebody is billed and cannot connect, an account is
- * switched off, and an account exists that nobody is billing for.
- *
- * Nothing is written until the operator presses the button.
+ * Reads each active router and compares its hotspot and PPPoE accounts with
+ * the subscriptions the platform expects. Nothing is written to a router
+ * until the operator presses the button in the panel.
  */
 export async function RouterAccountsPanel() {
-  const session = await requireStaff("/dashboard/access");
+  const session = await requireStaff("/dashboard/network-operations");
 
   const devices = await withTenant(session.tenantId, (tx) =>
     tx.nasDevice.findMany({
@@ -30,24 +23,40 @@ export async function RouterAccountsPanel() {
     }),
   );
 
+  if (devices.length === 0) {
+    return (
+      <Panel title="Router accounts">
+        <EmptyState
+          title="No routers yet"
+          message="Register a MikroTik router first, then come back to compare its accounts."
+          action={
+            <Link
+              href="/dashboard/network"
+              className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+            >
+              Open routers
+            </Link>
+          }
+        />
+      </Panel>
+    );
+  }
+
   return (
-    <>
-      {devices.length === 0 ? (
-        <Card title="No routers yet">
-          <EmptyState message="Register a MikroTik on the network page first." />
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {devices.map((device) => (
-            <AccessConsole
-              key={device.id}
-              nasDeviceId={device.id}
-              nasName={device.name}
-              host={device.ipAddress ?? device.nasName}
-            />
-          ))}
-        </div>
-      )}
-    </>
+    <div className="space-y-4">
+      <p className="max-w-[80ch] text-[13px] leading-relaxed text-platform-muted">
+        Compare each router with the platform. Missing accounts are billed
+        subscribers who cannot connect, disabled accounts are switched off, and
+        orphaned accounts are on the router without a subscription.
+      </p>
+      {devices.map((device) => (
+        <AccessConsole
+          key={device.id}
+          nasDeviceId={device.id}
+          nasName={device.name}
+          host={device.ipAddress ?? device.nasName}
+        />
+      ))}
+    </div>
   );
 }

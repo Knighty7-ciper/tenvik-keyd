@@ -11,7 +11,7 @@ import { loadTogether } from "@/lib/safe-load";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Staff — Tenvik",
+  title: "Staff",
 };
 
 /**

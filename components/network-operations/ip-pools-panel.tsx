@@ -1,28 +1,41 @@
+import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
+import { can } from "@/lib/routes";
 import { poolsWithState, allocationsFor } from "@/lib/ipam";
-import { Card, Table, EmptyState, Badge } from "@/components/ui";
+import {
+  DataTable,
+  EmptyState,
+  FormError,
+  Panel,
+  StatusPill,
+  type DataTableColumn,
+} from "@/components/platform/ui";
+import { platformFocusRing, shellTokens } from "@/lib/platform/tokens";
+
+const FIELD =
+  "w-full rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13.5px] text-platform-ink placeholder:text-platform-faint outline-none transition focus:border-platform-accent focus:ring-2 focus:ring-platform-accent/15";
+
+type PoolRow = Awaited<ReturnType<typeof poolsWithState>>[number];
+type AllocationRow = Awaited<ReturnType<typeof allocationsFor>>[number];
+
+function Metric({ label, value, hint }: { label: string; value: string | number; hint: string }) {
+  return (
+    <div className="rounded-2xl border border-platform-line bg-platform-panel px-4 py-3.5 shadow-console">
+      <div className="text-[12.5px] font-medium text-platform-muted">{label}</div>
+      <div className="metric-number mt-2 text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-platform-ink">
+        {value}
+      </div>
+      <div className="mt-2 text-[12px] text-platform-faint">{hint}</div>
+    </div>
+  );
+}
 
 /**
- * IP pools and the addresses in them.
+ * IP pools and their addresses.
  *
- * This screen used to be read-only: it displayed the pools and nothing
- * could change them. The platform's `nextOffset` existed to track the
- * next free address and nothing ever moved it, so a customer on a static
- * plan had no address at all.
- *
- * Now the pools can be created and edited, and addresses can be
- * allocated and released. The capacity column is the point of it — a
- * pool with four addresses left and three hundred subscribers on it is a
- * problem the operator should see before the addresses run out, not
- * after.
- *
- * THE FORMS ARE SERVER FORMS, NOT CLIENT COMPONENTS
- *
- * A pool can be created and a subscriber can be assigned an address with
- * JavaScript switched off. That matters for a console an operator opens
- * on a phone in a server room with one bar of signal, and it matters
- * because a form that only works with JavaScript silently stops working
- * the first time a script fails to load.
+ * Pools are created and changed with plain server forms, so the screen still
+ * works on a weak connection in a server room. Selection is a query string,
+ * which keeps the selected pool bookmarkable.
  */
 export async function IpPoolsPanel({
   searchParams,
@@ -34,244 +47,225 @@ export async function IpPoolsPanel({
     allocated?: string;
   }>;
 }) {
-  const session = await requireStaff("/dashboard/ipam");
+  const session = await requireStaff("/dashboard/network-operations");
   const params = await searchParams;
+  const canManage = can(session.role, "manageNetwork");
 
   const pools = await poolsWithState(session.tenantId);
-
-  // The selected pool's allocations. The default is the first one, so
-  // the screen shows something useful without a click.
   const selectedPoolId = params.pool ?? pools[0]?.id ?? null;
   const allocations = selectedPoolId
     ? await allocationsFor(session.tenantId, selectedPoolId, true)
     : [];
-
   const selectedPool = pools.find((pool) => pool.id === selectedPoolId);
 
-  return (
-    <>
-      {params.error ? (
-        <div className="mb-4 rounded-panel border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-400">
-          {params.error}
-        </div>
-      ) : null}
+  const totalCapacity = pools.reduce((sum, pool) => sum + pool.capacity, 0);
+  const totalAllocated = pools.reduce((sum, pool) => sum + pool.allocated, 0);
 
-      {params.added ? (
-        <div className="mb-4 rounded-panel border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
-          The pool was saved.
-        </div>
-      ) : null}
-
-      {params.allocated ? (
-        <div className="mb-4 rounded-panel border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
-          {params.allocated} was allocated.
-        </div>
-      ) : null}
-
-      <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-        <div className="space-y-4">
-          <Card title="Pools">
-            {pools.length === 0 ? (
-              <EmptyState message="No IP pools defined." />
-            ) : (
-              <Table
-                headers={[
-                  "Pool",
-                  "CIDR",
-                  "Gateway",
-                  "DNS",
-                  "Capacity",
-                  "Free",
-                  "Status",
-                ]}
-              >
-                {pools.map((pool) => {
-                  const selected = pool.id === selectedPoolId;
-
-                  return (
-                    <tr
-                      key={pool.id}
-                      className={selected ? "bg-zinc-800/40" : undefined}
-                    >
-                      <td className="px-3 py-2">
-                        {/*
-                          A form rather than a link, because the pool
-                          selection is a filter and a filter is a GET —
-                          and because a link with a query string in it
-                          breaks the route registry's link check.
-                        */}
-                        <form method="get" action="/dashboard/ipam">
-                          <input
-                            type="hidden"
-                            name="pool"
-                            value={pool.id}
-                          />
-                          <button
-                            type="submit"
-                            className="rounded-panel border border-zinc-700 px-2.5 py-1 text-[12px] text-zinc-100 transition-colors hover:border-zinc-500 hover:bg-zinc-800/40"
-                          >
-                            {pool.name}
-                          </button>
-                        </form>
-                        <div className="text-[11px] capitalize text-zinc-500">
-                          {pool.purpose}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2 font-mono text-zinc-300">
-                        {pool.cidr}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-zinc-500">
-                        {pool.gateway ?? "—"}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-zinc-500">
-                        {pool.dns ?? "—"}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-zinc-300">
-                        {pool.capacity}
-                      </td>
-                      <td className="px-3 py-2 font-mono">
-                        {/*
-                          The free count is the number that matters, and
-                          it is coloured when it gets tight. A pool that
-                          is about to run out is a support ticket waiting
-                          to happen.
-                        */}
-                        <span
-                          className={
-                            pool.available === 0
-                              ? "text-rose-500"
-                              : pool.available < pool.capacity * 0.1
-                                ? "text-amber-500"
-                                : "text-zinc-300"
-                          }
-                        >
-                          {pool.available}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge value={pool.isActive ? "active" : "disabled"} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </Table>
-            )}
-          </Card>
-
-          <Card title="Add a pool">
-            <form
-              method="post"
-              action="/api/network/resources?resource=pools"
-              className="grid gap-3 sm:grid-cols-2"
+  const poolColumns: Array<DataTableColumn<PoolRow>> = [
+    {
+      key: "pool",
+      header: "Pool",
+      render: (pool) => {
+        const selected = pool.id === selectedPoolId;
+        return (
+          <div className="min-w-0">
+            <Link
+              href={`/dashboard/network-operations?view=addressing&pool=${pool.id}`}
+              aria-current={selected ? "true" : undefined}
+              className={`text-[13.5px] font-semibold hover:text-platform-accent ${
+                selected ? "text-platform-accent" : "text-platform-ink"
+              } ${platformFocusRing} rounded`}
             >
-              <div className="sm:col-span-1">
-                <label
-                  htmlFor="name"
-                  className="block text-[11px] font-medium uppercase tracking-wide text-zinc-500"
-                >
-                  Name
-                </label>
-                <input
-                  id="name"
-                  name="name"
-                  required
-                  placeholder="pppoe-core"
-                  className="mt-1 w-full rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus-ring-console placeholder:text-zinc-500 focus:border-emerald-600/60"
-                />
-              </div>
+              {pool.name}
+            </Link>
+            <div className="mt-0.5 text-[12px] capitalize text-platform-faint">
+              {pool.purpose}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "cidr",
+      header: "Range",
+      render: (pool) => (
+        <div className="min-w-0 font-mono text-[12px] text-platform-muted">
+          <div>{pool.cidr}</div>
+          <div className="mt-0.5 text-platform-faint">
+            {pool.gateway ? `Gateway ${pool.gateway}` : "No gateway"}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "free",
+      header: "Free",
+      align: "right",
+      render: (pool) => {
+        const tone =
+          pool.available === 0
+            ? "danger"
+            : pool.available < pool.capacity * 0.1
+              ? "warn"
+              : "ok";
+        return (
+          <div className="whitespace-nowrap text-right">
+            <StatusPill tone={tone}>{pool.available} free</StatusPill>
+            <div className="mt-1 text-[11.5px] tabular-nums text-platform-faint">
+              {pool.allocated} of {pool.capacity} in use
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (pool) => (
+        <StatusPill tone={pool.isActive ? "ok" : "neutral"}>
+          {pool.isActive ? "Active" : "Switched off"}
+        </StatusPill>
+      ),
+    },
+  ];
 
-              <div className="sm:col-span-1">
-                <label
-                  htmlFor="cidr"
-                  className="block text-[11px] font-medium uppercase tracking-wide text-zinc-500"
-                >
-                  CIDR
-                </label>
-                <input
-                  id="cidr"
-                  name="cidr"
-                  required
-                  placeholder="10.10.0.1/24"
-                  className="mt-1 w-full rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 font-mono text-sm text-zinc-100 focus-ring-console placeholder:text-zinc-500 focus:border-emerald-600/60"
-                />
-              </div>
+  const allocationColumns: Array<DataTableColumn<AllocationRow>> = [
+    {
+      key: "address",
+      header: "Address",
+      render: (allocation) => (
+        <div className="font-mono text-[12.5px] text-platform-ink">{allocation.address}</div>
+      ),
+    },
+    {
+      key: "who",
+      header: "Assigned to",
+      render: (allocation) => (
+        <div className="min-w-0">
+          <div className="truncate text-[13px] text-platform-ink">
+            {allocation.customerName ?? allocation.description ?? "—"}
+          </div>
+          <div className="mt-0.5 text-[11.5px] capitalize text-platform-faint">
+            {allocation.purpose}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (allocation) => (
+        <StatusPill tone={allocation.releasedAt ? "neutral" : "ok"}>
+          {allocation.releasedAt ? "Released" : "In use"}
+        </StatusPill>
+      ),
+    },
+  ];
 
-              <div>
-                <label
-                  htmlFor="gateway"
-                  className="block text-[11px] font-medium uppercase tracking-wide text-zinc-500"
-                >
-                  Gateway
-                </label>
-                <input
-                  id="gateway"
-                  name="gateway"
-                  placeholder="10.10.0.1"
-                  className="mt-1 w-full rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 font-mono text-sm text-zinc-100 focus-ring-console placeholder:text-zinc-500 focus:border-emerald-600/60"
-                />
-              </div>
+  return (
+    <div className="space-y-4">
+      {params.error ? <FormError message={params.error} /> : null}
+      {params.added ? (
+        <p role="status" className="rounded-xl border border-platform-ok/35 bg-platform-ok/10 px-3 py-2 text-[12.5px] text-platform-ok">
+          The pool was saved.
+        </p>
+      ) : null}
+      {params.allocated ? (
+        <p role="status" className="rounded-xl border border-platform-ok/35 bg-platform-ok/10 px-3 py-2 text-[12.5px] text-platform-ok">
+          {params.allocated} was allocated.
+        </p>
+      ) : null}
 
-              <div>
-                <label
-                  htmlFor="dns"
-                  className="block text-[11px] font-medium uppercase tracking-wide text-zinc-500"
-                >
-                  DNS
-                </label>
-                <input
-                  id="dns"
-                  name="dns"
-                  placeholder="1.1.1.1, 8.8.8.8"
-                  className="mt-1 w-full rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 font-mono text-sm text-zinc-100 focus-ring-console placeholder:text-zinc-500 focus:border-emerald-600/60"
-                />
-              </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Metric label="Pools" value={pools.length} hint="Address ranges on record" />
+        <Metric label="Addresses" value={totalCapacity} hint="Capacity across all pools" />
+        <Metric label="In use" value={totalAllocated} hint="Allocated to subscribers or statics" />
+        <Metric
+          label="Free"
+          value={Math.max(0, totalCapacity - totalAllocated)}
+          hint="Ready to allocate"
+        />
+      </div>
 
-              <div>
-                <label
-                  htmlFor="purpose"
-                  className="block text-[11px] font-medium uppercase tracking-wide text-zinc-500"
-                >
-                  Purpose
+      <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
+        <div className="space-y-4">
+          <Panel
+            title="Pools"
+            description="Select a pool to see its addresses. A pool that is almost full is marked."
+            actions={
+              <StatusPill tone={pools.length > 0 ? "info" : "neutral"}>
+                {pools.length} {pools.length === 1 ? "pool" : "pools"}
+              </StatusPill>
+            }
+          >
+            <DataTable
+              columns={poolColumns}
+              rows={pools}
+              rowKey={(pool) => pool.id}
+              caption="IP pools"
+              empty={
+                <EmptyState
+                  title="No IP pools yet"
+                  message="Add a pool below to start handing out addresses from the platform."
+                />
+              }
+            />
+          </Panel>
+
+          {canManage ? (
+            <Panel
+              title="Add or update a pool"
+              description="Saving an existing pool name updates that pool."
+            >
+              <form
+                method="post"
+                action="/api/network/resources?resource=pools"
+                className="grid gap-3 sm:grid-cols-2"
+              >
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">Name</span>
+                  <input name="name" required placeholder="pppoe-core" className={FIELD} />
                 </label>
-                <select
-                  id="purpose"
-                  name="purpose"
-                  defaultValue="pppoe"
-                  className="mt-1 w-full rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus-ring-console focus:border-emerald-600/60"
-                >
-                  {["pppoe", "hotspot", "static", "management"].map(
-                    (purpose) => (
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">CIDR</span>
+                  <input name="cidr" required placeholder="10.10.0.0/24" className={`${FIELD} font-mono`} />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">Gateway</span>
+                  <input name="gateway" placeholder="10.10.0.1" className={`${FIELD} font-mono`} />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">DNS</span>
+                  <input name="dns" placeholder="1.1.1.1, 8.8.8.8" className={`${FIELD} font-mono`} />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">Purpose</span>
+                  <select name="purpose" defaultValue="pppoe" className={FIELD}>
+                    {["pppoe", "hotspot", "static", "management"].map((purpose) => (
                       <option key={purpose} value={purpose}>
                         {purpose}
                       </option>
-                    ),
-                  )}
-                </select>
-              </div>
-
-              <div className="flex items-end">
-                <button
-                  type="submit"
-                  className="rounded-panel bg-emerald-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-500"
-                >
-                  Save the pool
-                </button>
-              </div>
-            </form>
-
-            <p className="mt-3 text-[12px] leading-relaxed text-zinc-500">
-              A pool that overlaps another one is allowed, but the platform
-              says so — an address could be handed out twice. Fix the
-              overlap before you push the plan to a router.
-            </p>
-          </Card>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex items-end">
+                  <button type="submit" className={`${shellTokens.buttonPrimary} ${platformFocusRing}`}>
+                    Save the pool
+                  </button>
+                </div>
+              </form>
+              <p className="mt-3 text-[12px] leading-relaxed text-platform-muted">
+                Overlapping pools are allowed, but the platform warns you because
+                one address could be handed out twice. Fix the overlap before you
+                push the plan to a router.
+              </p>
+            </Panel>
+          ) : null}
         </div>
 
         <div className="space-y-4">
-          <Card
-            title={
-              selectedPool ? `Addresses — ${selectedPool.name}` : "Addresses"
-            }
+          <Panel
+            title={selectedPool ? `Addresses — ${selectedPool.name}` : "Addresses"}
             description={
               selectedPool
                 ? `${selectedPool.range ?? selectedPool.cidr} · ${selectedPool.allocated} of ${selectedPool.capacity} in use`
@@ -282,95 +276,76 @@ export async function IpPoolsPanel({
               <EmptyState message="No pool selected." />
             ) : (
               <>
-                {allocations.length > 0 ? (
-                  <Table headers={["Address", "Purpose", "Customer", "Status"]}>
-                    {allocations.map((allocation) => (
-                      <tr key={allocation.id}>
-                        <td className="px-3 py-2 font-mono text-zinc-200">
-                          {allocation.address}
-                        </td>
-                        <td className="px-3 py-2 text-zinc-400 capitalize">
-                          {allocation.purpose}
-                        </td>
-                        <td className="px-3 py-2 text-zinc-300">
-                          {allocation.customerName ?? "—"}
-                        </td>
-                        <td className="px-3 py-2">
-                          <Badge
-                            value={
-                              allocation.releasedAt ? "released" : "in use"
-                            }
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </Table>
-                ) : (
-                  <EmptyState message="No addresses have been allocated from this pool." />
-                )}
-
-                <form
-                  method="post"
-                  action="/api/network/resources?resource=allocations"
-                  className="mt-4 flex flex-wrap items-end gap-3 border-t border-zinc-800 pt-4"
-                >
-                  <input
-                    type="hidden"
-                    name="poolId"
-                    value={selectedPool.id}
-                  />
-
-                  <div className="min-w-[160px] flex-1">
-                    <label
-                      htmlFor="description"
-                      className="block text-[11px] font-medium uppercase tracking-wide text-zinc-500"
-                    >
-                      For
-                    </label>
-                    <input
-                      id="description"
-                      name="description"
-                      placeholder="Static assignment"
-                      className="mt-1 w-full rounded-panel border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus-ring-console placeholder:text-zinc-500 focus:border-emerald-600/60"
+                <DataTable
+                  columns={allocationColumns}
+                  rows={allocations}
+                  rowKey={(allocation) => allocation.id}
+                  caption={`Addresses in ${selectedPool.name}`}
+                  dense
+                  empty={
+                    <EmptyState
+                      title="No addresses allocated"
+                      message="Allocate the next free address, or assign one to a subscriber."
                     />
-                  </div>
+                  }
+                />
 
-                  <button
-                    type="submit"
-                    className="rounded-panel bg-emerald-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-500"
+                {canManage && selectedPool.isActive ? (
+                  <form
+                    method="post"
+                    action="/api/network/resources?resource=allocations"
+                    className="mt-4 flex flex-wrap items-end gap-3 border-t border-platform-line pt-4"
                   >
-                    Allocate the next address
-                  </button>
-                </form>
+                    <input type="hidden" name="poolId" value={selectedPool.id} />
+                    <label className="block min-w-[160px] flex-1">
+                      <span className="mb-1.5 block text-[13px] font-medium text-platform-ink">
+                        Note for this address
+                      </span>
+                      <input
+                        name="description"
+                        placeholder="Static assignment"
+                        className={FIELD}
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={selectedPool.available === 0}
+                      className={`${shellTokens.buttonPrimary} ${platformFocusRing} disabled:cursor-not-allowed disabled:opacity-50`}
+                    >
+                      Allocate next address
+                    </button>
+                  </form>
+                ) : null}
 
-                <p className="mt-3 text-[12px] leading-relaxed text-zinc-500">
+                <p className="mt-3 text-[12px] leading-relaxed text-platform-muted">
                   {selectedPool.available} address
-                  {selectedPool.available === 1 ? "" : "es"} free. A
-                  released address is kept on the record rather than
-                  deleted, so it does not come back into use while a
+                  {selectedPool.available === 1 ? "" : "es"} free. A released
+                  address stays on record so it does not return to use while a
                   router is still configured with it.
                 </p>
               </>
             )}
-          </Card>
+          </Panel>
 
-          <Card title="Push the plan to a router">
-            <p className="text-sm leading-relaxed text-zinc-400">
-              The pools above are the plan. They are pushed to a router
-              through <span className="font-mono">/ip pool</span>,{" "}
-              <span className="font-mono">/ip dhcp-server</span> and{" "}
-              <span className="font-mono">/ip dns</span> — so the router
-              hands out the addresses the console shows, rather than
-              whatever was configured by hand.
+          <Panel title="Push pools to a router">
+            <p className="text-[13px] leading-relaxed text-platform-muted">
+              The pools here are the plan. Push them to a router from the
+              Routers page; the platform writes them to{" "}
+              <span className="font-mono text-platform-ink">/ip pool</span>,{" "}
+              <span className="font-mono text-platform-ink">/ip dhcp-server</span>{" "}
+              and <span className="font-mono text-platform-ink">/ip dns</span>.
             </p>
-            <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-              Push them from the MikroTik screen. The apply is idempotent,
-              so running it twice leaves the router in the same state as
-              running it once.
-            </p>
-          </Card>
+            <div className="mt-3">
+              <Link
+                href="/dashboard/network"
+                className={`${shellTokens.buttonSecondary} ${platformFocusRing}`}
+              >
+                Open routers
+              </Link>
+            </div>
+          </Panel>
         </div>
       </div>
-    </>
+    </div>
   );
 }

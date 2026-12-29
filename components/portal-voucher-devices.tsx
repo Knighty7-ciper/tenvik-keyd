@@ -85,7 +85,7 @@ export function PortalVoucherDevices({
   }
 
   return (
-    <div className="mt-3 rounded-panel border border-hair bg-paper p-3">
+    <div className="mt-3 rounded-xl border border-hair bg-paper p-3">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium text-ink">Associated devices</h3>
         <span className="text-xs text-ink-muted">
@@ -104,7 +104,7 @@ export function PortalVoucherDevices({
                 type="button"
                 disabled={busy}
                 onClick={() => removeDevice(device)}
-                className="rounded-panel border border-rose-500/40 px-2 py-0.5 text-xs text-rose-600 transition-colors hover:border-rose-500/70 hover:bg-rose-500/10 disabled:opacity-50"
+                className="rounded-xl border border-platform-danger/35 px-2 py-0.5 text-xs text-platform-danger transition-colors hover:border-platform-danger/70 hover:bg-platform-danger/10 disabled:opacity-50"
               >
                 Remove
               </button>
@@ -122,7 +122,7 @@ export function PortalVoucherDevices({
           placeholder="MAC address"
           aria-label="Device MAC address"
           required
-          className="min-w-0 rounded-panel border border-hair bg-bone px-3 py-2 font-mono text-xs text-ink"
+          className="min-w-0 rounded-xl border border-hair bg-bone px-3 py-2 font-mono text-xs text-ink"
         />
         <input
           value={name}
@@ -130,17 +130,17 @@ export function PortalVoucherDevices({
           placeholder="Device name (optional)"
           aria-label="Device name"
           maxLength={60}
-          className="min-w-0 rounded-panel border border-hair bg-bone px-3 py-2 text-xs text-ink"
+          className="min-w-0 rounded-xl border border-hair bg-bone px-3 py-2 text-xs text-ink"
         />
         <button
           type="submit"
           disabled={busy || !macAddress.trim()}
-          className="rounded-panel bg-viridian px-3 py-2 text-xs font-medium text-white disabled:opacity-50"
+          className="rounded-xl bg-viridian px-3 py-2 text-xs font-medium text-white disabled:opacity-50"
         >
           {busy ? "Saving…" : "Add device"}
         </button>
       </form>
-      {error ? <p role="alert" className="mt-2 text-xs text-rose-600">{error}</p> : null}
+      {error ? <p role="alert" className="mt-2 text-xs text-platform-danger">{error}</p> : null}
     </div>
   );
 }

@@ -173,7 +173,7 @@ export async function POST(request: Request) {
     if (formPost) {
       return seeOther(
         new URL(
-          `/dashboard/sites/manage?error=${encodeURIComponent(message)}`,
+          `/dashboard/sites?error=${encodeURIComponent(message)}`,
           request.url,
         ),
       );
@@ -230,7 +230,7 @@ export async function POST(request: Request) {
   // A JSON call came from an API client, so it gets JSON.
   if (formPost) {
     return seeOther(
-      new URL("/dashboard/sites/manage?saved=1", request.url),
+      new URL("/dashboard/sites?saved=1", request.url),
     );
   }
 

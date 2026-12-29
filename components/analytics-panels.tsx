@@ -22,7 +22,7 @@ import {
  */
 export function Reading({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mt-4 border-l-2 border-emerald-400/60 pl-3 text-[13px] leading-relaxed text-zinc-500">
+    <p className="mt-4 border-l-2 border-platform-ok/35 pl-3 text-[13px] leading-relaxed text-platform-faint">
       {children}
     </p>
   );
@@ -49,10 +49,10 @@ export function Figure({
   size?: "sm" | "md" | "lg";
 }) {
   const toneClass = {
-    neutral: "text-zinc-100",
-    good: "text-emerald-400",
-    warn: "text-amber-500",
-    bad: "text-rose-500",
+    neutral: "text-platform-ink",
+    good: "text-platform-ok",
+    warn: "text-platform-warn",
+    bad: "text-platform-danger",
   }[tone];
 
   // The figures are the loudest thing on a page, so they are the first
@@ -77,7 +77,7 @@ export function Figure({
 
   return (
     <div className="min-w-0">
-      <div className="text-ui-sm text-zinc-500">
+      <div className="text-ui-sm text-platform-faint">
         {label}
       </div>
       <div
@@ -85,7 +85,7 @@ export function Figure({
       >
         {money ? (
           <>
-            <span className="text-[0.5em] font-medium uppercase tracking-[0.08em] text-zinc-500">
+            <span className="text-[0.5em] font-medium uppercase tracking-[0.08em] text-platform-faint">
               {money[1]}
             </span>
             <span>{money[2]}</span>
@@ -95,7 +95,7 @@ export function Figure({
         )}
       </div>
       {hint ? (
-        <div className="mt-1.5 text-[12.5px] leading-snug text-zinc-500">
+        <div className="mt-1.5 text-[12.5px] leading-snug text-platform-faint">
           {hint}
         </div>
       ) : null}
@@ -111,7 +111,7 @@ export function Figure({
  */
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="mb-3 mt-6 border-t border-zinc-800 pt-4 text-base font-semibold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-zinc-200 first:mt-0 first:border-0 first:pt-0">
+    <h2 className="mb-3 mt-6 border-t border-platform-line pt-4 text-base font-semibold tracking-tight text-platform-ink first:mt-0 first:border-0 first:pt-0">
       {children}
     </h2>
   );
@@ -159,7 +159,7 @@ export function TrendChart({
 }) {
   if (data.length === 0) {
     return (
-      <div className="flex h-24 items-center justify-center text-[13px] text-zinc-500">
+      <div className="flex h-24 items-center justify-center text-[13px] text-platform-faint">
         Nothing to plot yet.
       </div>
     );
@@ -199,7 +199,7 @@ export function TrendChart({
           {ticks.map((tick) => (
             <span
               key={tick}
-              className="absolute right-0 -translate-y-1/2 whitespace-nowrap metric-number text-ui-xs leading-none text-zinc-500"
+              className="absolute right-0 -translate-y-1/2 whitespace-nowrap metric-number text-ui-xs leading-none text-platform-faint"
               style={{ top: yFor(tick) }}
             >
               {formatValue(tick)}
@@ -215,13 +215,13 @@ export function TrendChart({
               {ticks.map((tick) => (
                 <div
                   key={tick}
-                  className="absolute inset-x-0 h-px bg-zinc-800/70"
+                  className="absolute inset-x-0 h-px bg-platform-elevated/70"
                   style={{ top: yFor(tick) }}
                 />
               ))}
               {min < 0 ? (
                 <div
-                  className="absolute inset-x-0 h-px bg-zinc-600/60"
+                  className="absolute inset-x-0 h-px bg-platform-rule/70"
                   style={{ top: yFor(0) }}
                 />
               ) : null}
@@ -287,7 +287,7 @@ export function TrendChart({
                       role="img"
                       aria-label={pointLabel + ", " + s.label + ": " + formatValue(v)}
                       title={pointLabel + " — " + s.label + ": " + formatValue(v)}
-                      className={`group absolute z-10 rounded-full ring-2 ring-zinc-900 outline-none transition-transform duration-150 hover:scale-150 focus-visible:scale-150 focus-visible:ring-2 focus-visible:ring-emerald-400/80 motion-reduce:transition-none ${s.dot}`}
+                      className={`group absolute z-10 rounded-full ring-2 ring-platform-line outline-none transition-transform duration-150 hover:scale-150 focus-visible:scale-150 focus-visible:ring-2 focus-visible:ring-platform-accent/40 motion-reduce:transition-none ${s.dot}`}
                       style={{
                         left: `${xFor(i)}%`,
                         top: yFor(v),
@@ -314,7 +314,7 @@ export function TrendChart({
               return (
                 <span
                   key={i}
-                  className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-[11.5px] text-zinc-500"
+                  className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-[11.5px] text-platform-faint"
                   style={{ left: `${xFor(i)}%` }}
                 >
                   {String(d.label ?? "")}
@@ -325,7 +325,7 @@ export function TrendChart({
 
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
             {series.map((s) => (
-              <div key={s.key} className="flex items-center gap-2 text-[12px] text-zinc-500">
+              <div key={s.key} className="flex items-center gap-2 text-[12px] text-platform-faint">
                 <span className={`h-2.5 w-2.5 shrink-0 rounded-sm ${s.dot}`} />
                 {s.label}
               </div>
@@ -363,7 +363,7 @@ export function DivergingBars({
 }) {
   if (data.length === 0) {
     return (
-      <div className="flex h-24 items-center justify-center text-[13px] text-zinc-500">
+      <div className="flex h-24 items-center justify-center text-[13px] text-platform-faint">
         Nothing to plot yet.
       </div>
     );
@@ -387,27 +387,27 @@ export function DivergingBars({
             role="img"
             aria-label={d.label + ": " + formatValue(d.added) + " joined, " + formatValue(d.churned) + " left"}
             title={d.label + " — " + formatValue(d.added) + " joined · " + formatValue(d.churned) + " left"}
-            className="group flex min-w-0 flex-1 flex-col items-center rounded-md outline-none transition-colors hover:bg-white/[0.02] focus-visible:ring-2 focus-visible:ring-emerald-400/80"
+            className="group flex min-w-0 flex-1 flex-col items-center rounded-md outline-none transition-colors hover:bg-platform-elevated/50 focus-visible:ring-2 focus-visible:ring-platform-accent/40"
           >
-            <span className="metric-number text-ui-xs text-emerald-400">
+            <span className="metric-number text-ui-xs text-platform-ok">
               {d.added > 0 ? d.added : ""}
             </span>
             <div className="relative w-full" style={{ height: half - 18 }}>
               {/* The added bar grows up from the middle. */}
               <div
-                className="absolute inset-x-0 bottom-0 rounded-t-[3px] bg-emerald-500"
+                className="absolute inset-x-0 bottom-0 rounded-t-[3px] bg-platform-accent"
                 style={{ height: `${(d.added / max) * 100}%` }}
               />
             </div>
-            <div className="relative h-px w-full bg-zinc-700/70" />
+            <div className="relative h-px w-full bg-platform-rule/70" />
             <div className="relative w-full" style={{ height: half - 18 }}>
               {/* The churned bar grows down from it. */}
               <div
-                className="absolute inset-x-0 top-0 rounded-b-[3px] bg-rose-500"
+                className="absolute inset-x-0 top-0 rounded-b-[3px] bg-platform-danger/10"
                 style={{ height: `${(d.churned / max) * 100}%` }}
               />
             </div>
-            <span className="metric-number text-ui-xs text-rose-500">
+            <span className="metric-number text-ui-xs text-platform-danger">
               {d.churned > 0 ? d.churned : ""}
             </span>
           </div>
@@ -418,7 +418,7 @@ export function DivergingBars({
         {data.map((d) => (
           <div
             key={d.label}
-            className="min-w-0 flex-1 truncate text-center text-[11.5px] text-zinc-500"
+            className="min-w-0 flex-1 truncate text-center text-[11.5px] text-platform-faint"
           >
             {d.label}
           </div>
@@ -426,15 +426,15 @@ export function DivergingBars({
       </div>
 
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
-        <div className="flex items-center gap-2 text-[12px] text-zinc-500">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-sm bg-emerald-500" />
+        <div className="flex items-center gap-2 text-[12px] text-platform-faint">
+          <span className="h-2.5 w-2.5 shrink-0 rounded-sm bg-platform-accent" />
           Joined
         </div>
-        <div className="flex items-center gap-2 text-[12px] text-zinc-500">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-sm bg-rose-500" />
+        <div className="flex items-center gap-2 text-[12px] text-platform-faint">
+          <span className="h-2.5 w-2.5 shrink-0 rounded-sm bg-platform-danger/10" />
           Left
         </div>
-        <div className="text-[12px] text-zinc-500">
+        <div className="text-[12px] text-platform-faint">
           Scale to {formatValue(max)}
         </div>
       </div>
@@ -471,7 +471,7 @@ export function MixBar({
 
   if (total === 0) {
     return (
-      <div className="flex h-24 items-center justify-center text-[13px] text-zinc-500">
+      <div className="flex h-24 items-center justify-center text-[13px] text-platform-faint">
         Nothing to distribute yet.
       </div>
     );
@@ -479,7 +479,7 @@ export function MixBar({
 
   return (
     <div className="w-full">
-      <div className="flex w-full overflow-hidden rounded-full bg-zinc-800/60">
+      <div className="flex w-full overflow-hidden rounded-full bg-platform-elevated/60">
         {segments
           .filter((s) => s.value > 0)
           .map((s) => (
@@ -497,13 +497,13 @@ export function MixBar({
           {segments.map((s) => (
             <div key={s.label} className="flex items-center gap-2.5">
               <span className={`h-2.5 w-2.5 shrink-0 rounded-sm ${s.className}`} />
-              <dt className="min-w-0 flex-1 truncate text-[12.5px] text-zinc-500">
+              <dt className="min-w-0 flex-1 truncate text-[12.5px] text-platform-faint">
                 {s.label}
               </dt>
-              <dd className="shrink-0 metric-number text-ui-sm text-zinc-200">
+              <dd className="shrink-0 metric-number text-ui-sm text-platform-ink">
                 {s.value}
               </dd>
-              <dd className="w-12 shrink-0 text-right metric-number text-ui-xs text-zinc-500">
+              <dd className="w-12 shrink-0 text-right metric-number text-ui-xs text-platform-faint">
                 {Math.round((s.value / total) * 100)}%
               </dd>
             </div>
@@ -556,18 +556,18 @@ export function ProportionTiles({
       {tiles.map((tile) => (
         <div
           key={tile.label}
-          className="min-w-0 border-t border-zinc-800 pt-3"
+          className="min-w-0 border-t border-platform-line pt-3"
         >
-          <div className="truncate text-ui-sm text-zinc-500">{tile.label}</div>
-          <div className="metric-number mt-1.5 text-metric-md font-medium text-zinc-100">
+          <div className="truncate text-ui-sm text-platform-faint">{tile.label}</div>
+          <div className="metric-number mt-1.5 text-metric-md font-medium text-platform-ink">
             {tile.value}
           </div>
           {tile.detail ? (
-            <div className="mt-1.5 truncate text-ui-xs text-zinc-500">
+            <div className="mt-1.5 truncate text-ui-xs text-platform-faint">
               {tile.detail}
             </div>
           ) : null}
-          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-platform-elevated">
             <div
               className={`h-full rounded-full ${tile.className}`}
               style={{ width: `${Math.max(tile.share, tile.share > 0 ? 2 : 0)}%` }}
@@ -607,7 +607,7 @@ export function SplitRows({
 }) {
   if (total === 0) {
     return (
-      <div className="flex h-16 items-center justify-center text-[13px] text-zinc-500">
+      <div className="flex h-16 items-center justify-center text-[13px] text-platform-faint">
         Nothing on the network yet.
       </div>
     );
@@ -622,18 +622,18 @@ export function SplitRows({
           role="img"
           aria-label={row.label + ": " + row.value + " of " + total}
           title={row.label + ": " + row.value + " of " + total}
-          className="flex items-center gap-3 rounded-md outline-none transition-colors hover:bg-white/[0.02] focus-visible:ring-2 focus-visible:ring-emerald-400/80"
+          className="flex items-center gap-3 rounded-md outline-none transition-colors hover:bg-platform-elevated/50 focus-visible:ring-2 focus-visible:ring-platform-accent/40"
         >
-          <span className="w-32 shrink-0 truncate text-[12.5px] text-zinc-500">
+          <span className="w-32 shrink-0 truncate text-[12.5px] text-platform-faint">
             {row.label}
           </span>
-          <span className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-zinc-800/70">
+          <span className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-platform-elevated/70">
             <span
               className={`block h-full rounded-full ${row.className}`}
               style={{ width: `${(row.value / total) * 100}%` }}
             />
           </span>
-          <span className="w-8 shrink-0 text-right metric-number text-ui-sm text-zinc-200">
+          <span className="w-8 shrink-0 text-right metric-number text-ui-sm text-platform-ink">
             {row.value}
           </span>
         </li>
@@ -688,7 +688,7 @@ export function GroupedColumns({
 }) {
   if (columns.length === 0) {
     return (
-      <div className="flex h-24 items-center justify-center text-[13px] text-zinc-500">
+      <div className="flex h-24 items-center justify-center text-[13px] text-platform-faint">
         Nothing to plot yet.
       </div>
     );
@@ -719,9 +719,9 @@ export function GroupedColumns({
                   role="img"
                   aria-label={column.label + ": " + formatValue(value.value)}
                   title={column.label + ": " + formatValue(value.value)}
-                  className="group flex h-full min-w-0 flex-1 flex-col justify-end rounded-sm outline-none transition-transform duration-150 hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-emerald-400/80 motion-reduce:transition-none"
+                  className="group flex h-full min-w-0 flex-1 flex-col justify-end rounded-sm outline-none transition-transform duration-150 hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-platform-accent/40 motion-reduce:transition-none"
                 >
-                  <span className="mb-1 text-center metric-number text-ui-xs text-zinc-400">
+                  <span className="mb-1 text-center metric-number text-ui-xs text-platform-muted">
                     {value.value > 0 ? formatValue(value.value) : ""}
                   </span>
                   <div
@@ -743,7 +743,7 @@ export function GroupedColumns({
         {columns.map((column) => (
           <div
             key={column.label}
-            className="min-w-0 flex-1 text-center text-[11px] leading-tight text-zinc-500"
+            className="min-w-0 flex-1 text-center text-[11px] leading-tight text-platform-faint"
           >
             {column.label}
           </div>
@@ -755,7 +755,7 @@ export function GroupedColumns({
           {legend.map((entry) => (
             <div
               key={entry.label}
-              className="flex items-center gap-2 text-[12px] text-zinc-500"
+              className="flex items-center gap-2 text-[12px] text-platform-faint"
             >
               <span
                 className={`h-2.5 w-2.5 shrink-0 rounded-sm ${entry.className}`}
@@ -797,7 +797,7 @@ export function DayColumns({
 }) {
   if (days.length === 0) {
     return (
-      <div className="flex h-16 items-center justify-center text-[13px] text-zinc-500">
+      <div className="flex h-16 items-center justify-center text-[13px] text-platform-faint">
         No sales yet.
       </div>
     );
@@ -815,11 +815,11 @@ export function DayColumns({
             tabIndex={0}
             role="img"
             aria-label={day.day + ": " + day.count + " sales"}
-            className="group flex h-full min-w-0 flex-1 items-end rounded-sm outline-none transition-transform duration-150 hover:scale-y-[1.03] focus-visible:ring-2 focus-visible:ring-emerald-400/80 motion-reduce:transition-none"
+            className="group flex h-full min-w-0 flex-1 items-end rounded-sm outline-none transition-transform duration-150 hover:scale-y-[1.03] focus-visible:ring-2 focus-visible:ring-platform-accent/40 motion-reduce:transition-none"
             title={`${day.day}: ${day.count} sales`}
           >
             <div
-              className="w-full rounded-t-[2px] bg-emerald-500"
+              className="w-full rounded-t-[2px] bg-platform-accent"
               style={{
                 height: `${Math.max((day.count / max) * 100, day.count > 0 ? 6 : 2)}%`,
               }}
@@ -832,7 +832,7 @@ export function DayColumns({
         {days.map((day, i) => (
           <div
             key={day.day}
-            className="min-w-0 flex-1 truncate text-center text-[10px] text-zinc-500"
+            className="min-w-0 flex-1 truncate text-center text-[10px] text-platform-faint"
           >
             {i % labelEvery === 0 ? day.label : ""}
           </div>

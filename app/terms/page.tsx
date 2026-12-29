@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHero, Section, SiteShell } from "@/components/site";
 
 export const metadata: Metadata = {
-  title: "Terms of service — Tenvik",
+  title: "Terms of service",
   description:
     "The terms that apply when an internet service provider uses the Tenvik platform, desktop app and customer portal.",
 };
