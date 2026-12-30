@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { auth0 } from "@/lib/auth0";
-import { createNativeHandoff } from "@/lib/native-auth";
+import { createNativeHandoff, createNativePollHandoff } from "@/lib/native-auth";
 import { parseNativeIntentCookie } from "@/lib/native-auth-intent";
 import {
   createSession,
@@ -38,19 +38,23 @@ async function nativeIntent(req: Request) {
   return parseNativeIntentCookie(raw, callbackNonce);
 }
 
-function nativeCallback(code: string, state: string): URL {
-  const callback = new URL("tenvik://auth/callback");
-  callback.searchParams.set("code", code);
-  callback.searchParams.set("state", state);
-  return callback;
-}
-
+/**
+ * Sends the browser to an HTTPS page after a native sign-in.
+ *
+ * Browsers ignore a server redirect to a custom scheme unless the operator
+ * clicks it, so the bridge must never rely on one. The completion page
+ * offers an "Open Tenvik" app-link button the operator can click, and the
+ * desktop app also collects the session on its own by polling.
+ */
 function nativeHandoffRedirect(
   req: Request,
   code: string,
   state: string,
 ) {
-  const response = seeOther(nativeCallback(code, state));
+  const completion = new URL("/sign-in-complete", req.url);
+  completion.searchParams.set("code", code);
+  completion.searchParams.set("state", state);
+  const response = seeOther(completion);
   response.cookies.set(NATIVE_INTENT_COOKIE, "", {
     httpOnly: true,
     secure: new URL(req.url).protocol === "https:",
@@ -237,6 +241,15 @@ export async function GET(req: Request) {
       tenantId: chosen.tenantId,
       staffUserId: staff.id,
     });
+
+    if (native.platform === "desktop") {
+      await createNativePollHandoff({
+        identityId,
+        code,
+        challenge: native.challenge,
+        state: native.state,
+      });
+    }
 
     await getPrisma().staffUser.update({
       where: { id: staff.id },
