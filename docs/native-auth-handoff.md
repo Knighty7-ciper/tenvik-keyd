@@ -13,6 +13,11 @@ Auth0 cookies or place a Tenvik session token in a URL.
    The same handoff supports sign-up with Auth0's `screen_hint=signup`, so
    Android and Electron return to the app after account creation and any
    required phone-onboarding step.
+   On Electron the operator chooses how to continue: open the link in the
+   default browser, copy the link to paste into any browser on the same
+   computer, or finish sign-in inside the app window. The copied link is the
+   same PKCE start URL, stays valid for ten minutes, and still returns to the
+   app through `tenvik://auth/callback`.
 3. The start endpoint validates the platform, challenge and state, then stores
    a short-lived HTTP-only intent cookie. The caller cannot supply a callback
    URL.
