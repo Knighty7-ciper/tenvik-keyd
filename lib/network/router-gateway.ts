@@ -15,11 +15,12 @@ export interface RouterGatewayConfig {
 
 export interface GatewayDiscoveredRouter {
   host: string;
+  macAddress?: string | null;
   port: number;
   model: string | null;
   version: string | null;
   identity: string | null;
-  fingerprint: "routeros-api" | "mikrotik-web";
+  fingerprint: "routeros-api" | "mikrotik-web" | "mndp";
   openPorts: number[];
 }
 
@@ -53,6 +54,14 @@ export interface GatewayLiveData {
   hotspotUsers: Array<Record<string, string | undefined>>;
   rxBytes: string;
   txBytes: string;
+}
+
+export interface GatewayDiscoveryTables {
+  neighbors: Array<Record<string, string | undefined>>;
+  leases: Array<Record<string, string | undefined>>;
+  arp: Array<Record<string, string | undefined>>;
+  addresses: Array<Record<string, string | undefined>>;
+  interfaces: Array<Record<string, string | undefined>>;
 }
 
 function parseTimeout(): number {
@@ -129,7 +138,7 @@ export async function gatewayRouterRead<T>(args: {
   port: number;
   username: string;
   password: string;
-  operation: "system" | "hotspot_live" | "live";
+  operation: "system" | "hotspot_live" | "live" | "discovery_tables";
 }): Promise<T> {
   const body = await postGateway<{ ok?: boolean; data?: T }>("/v1/router/read", args);
   if (!body.ok || body.data === undefined) {

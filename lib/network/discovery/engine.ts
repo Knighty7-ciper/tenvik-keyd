@@ -38,9 +38,14 @@
 
 import { withTenant } from "@/lib/db";
 import { audit as writeAudit, type AuditContext } from "@/lib/audit";
-import { RouterOsClient } from "../routeros";
+import { RouterOsClient, type RouterOsReply } from "../routeros";
 import { resolveRouter } from "../router-target";
-import { gatewayDiscover, routerGatewayConfigured } from "../router-gateway";
+import {
+  gatewayDiscover,
+  gatewayRouterRead,
+  routerGatewayConfigured,
+  type GatewayDiscoveryTables,
+} from "../router-gateway";
 import {
   collectArpTable,
   collectCdpNeighbors,
@@ -50,6 +55,7 @@ import {
   collectRouterNeighbors,
   collectSubnetSweep,
   type CollectorOutcome,
+  type RouterCommandReader,
 } from "./collectors";
 import {
   mergeObservations,
@@ -290,36 +296,73 @@ async function collectFromRouter(options: {
   }
 
   const router = resolved.router;
-  const client = new RouterOsClient({
-    host: router.host,
-    port: router.apiPort,
-    username: router.username,
-    password: router.password,
-    timeoutMs: 8000,
-  });
+  let client: RouterOsClient | null = null;
+  let reader: RouterCommandReader;
 
-  try {
-    await client.login();
-  } catch (err) {
-    client.close();
-    const message = err instanceof Error ? err.message : String(err);
-    outcomes.push({
-      source: "mndp",
-      ok: false,
-      observations: [],
-      detail: `the platform could not log in to ${router.host}: ${message}`,
-      error: message,
-      durationMs: Date.now() - started,
+  if (routerGatewayConfigured()) {
+    try {
+      const tables = await gatewayRouterRead<GatewayDiscoveryTables>({
+        host: router.host,
+        port: router.apiPort,
+        username: router.username,
+        password: router.password,
+        operation: "discovery_tables",
+      });
+      const rowsByPath: Record<string, RouterOsReply[]> = {
+        "/ip/neighbor/print": tables.neighbors ?? [],
+        "/ip/dhcp-server/lease/print": tables.leases ?? [],
+        "/ip/arp/print": tables.arp ?? [],
+        "/ip/address/print": tables.addresses ?? [],
+        "/interface/print": tables.interfaces ?? [],
+      };
+      reader = {
+        command: async (words) => rowsByPath[words[0] ?? ""] ?? [],
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      outcomes.push({
+        source: "mndp",
+        ok: false,
+        observations: [],
+        detail: `the router gateway could not read ${router.host}: ${message}`,
+        error: message,
+        durationMs: Date.now() - started,
+      });
+      return outcomes;
+    }
+  } else {
+    client = new RouterOsClient({
+      host: router.host,
+      port: router.apiPort,
+      username: router.username,
+      password: router.password,
+      timeoutMs: 8000,
     });
-    return outcomes;
+
+    try {
+      await client.login();
+    } catch (err) {
+      client.close();
+      const message = err instanceof Error ? err.message : String(err);
+      outcomes.push({
+        source: "mndp",
+        ok: false,
+        observations: [],
+        detail: `the platform could not log in to ${router.host}: ${message}`,
+        error: message,
+        durationMs: Date.now() - started,
+      });
+      return outcomes;
+    }
+    reader = client;
   }
 
   try {
     const [neighbors, leases, arp, interfaces] = await Promise.all([
-      collectRouterNeighbors(client),
-      collectDhcpLeases(client),
-      collectArpTable(client),
-      collectRouterInterfaces(client),
+      collectRouterNeighbors(reader),
+      collectDhcpLeases(reader),
+      collectArpTable(reader),
+      collectRouterInterfaces(reader),
     ]);
 
     outcomes.push(neighbors, leases, arp, interfaces);
@@ -330,20 +373,32 @@ async function collectFromRouter(options: {
     // neighbours — including the LLDP and CDP ones the neighbour table
     // already gave us, which is a useful cross-check.
     if (options.snmpCommunity) {
-      const [lldp, cdp] = await Promise.all([
-        collectLldpNeighbors({
-          host: router.host,
-          community: options.snmpCommunity,
-        }),
-        collectCdpNeighbors({
-          host: router.host,
-          community: options.snmpCommunity,
-        }),
-      ]);
-      outcomes.push(lldp, cdp);
+      if (routerGatewayConfigured()) {
+        const message = "SNMP neighbour reads are not available through the router gateway.";
+        outcomes.push({
+          source: "lldp",
+          ok: false,
+          observations: [],
+          detail: message,
+          error: message,
+          durationMs: 0,
+        });
+      } else {
+        const [lldp, cdp] = await Promise.all([
+          collectLldpNeighbors({
+            host: router.host,
+            community: options.snmpCommunity,
+          }),
+          collectCdpNeighbors({
+            host: router.host,
+            community: options.snmpCommunity,
+          }),
+        ]);
+        outcomes.push(lldp, cdp);
+      }
     }
   } finally {
-    client.close();
+    client?.close();
   }
 
   return outcomes;
@@ -657,16 +712,16 @@ export async function runDiscovery(
               if (openPorts.includes(8291)) capabilities.push("winbox");
               if (capabilities.length === 0) capabilities.push("none");
               return {
-                ipAddress: router.host,
-                macAddress: null,
+                ipAddress: router.host || null,
+                macAddress: router.macAddress ?? null,
                 hostname: router.identity,
                 manufacturer: "MikroTik",
                 model: router.model,
                 osVersion: router.version,
-                deviceType: null,
+                deviceType: router.fingerprint === "mndp" ? "router" : null,
                 source: "scan" as const,
-                apiPort: router.port,
-                apiProtocol: router.port === 8729 ? "api-ssl" : "api",
+                apiPort: router.port || null,
+                apiProtocol: router.port === 8729 ? "api-ssl" : router.port === 8728 ? "api" : null,
                 webPort: openPorts.includes(443) ? 443 : openPorts.includes(80) ? 80 : null,
                 sshPort: null,
                 openPorts,

@@ -11,6 +11,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
@@ -39,6 +40,7 @@ var (
 // DiscoveredRouter is one router-like device found by a LAN sweep.
 type DiscoveredRouter struct {
 	Host        string  `json:"host"`
+	MACAddress  *string `json:"macAddress,omitempty"`
 	Port        int     `json:"port"`
 	Model       *string `json:"model"`
 	Version     *string `json:"version"`
@@ -122,8 +124,20 @@ func ScanPrivateRange(ctx context.Context, input string) (DiscoveryResult, error
 			result.Routers = append(result.Routers, *probe.router)
 		}
 	}
+
+	// MNDP finds MikroTiks that have no IPv4 address or whose TCP ports are
+	// filtered. It is restricted to the wired interface whose subnet contains
+	// the requested range, so Wi-Fi is never used for router discovery.
+	if len(hosts) > 0 {
+		mndp := discoverMNDP(ctx, hosts[0])
+		result.Routers = mergeDiscoveredRouters(result.Routers, mndp)
+	}
+
 	sort.Strings(result.ReachableHosts)
 	sort.Slice(result.Routers, func(i, j int) bool {
+		if result.Routers[i].Host == result.Routers[j].Host {
+			return valueOrEmpty(result.Routers[i].MACAddress) < valueOrEmpty(result.Routers[j].MACAddress)
+		}
 		return result.Routers[i].Host < result.Routers[j].Host
 	})
 	result.DurationMs = time.Since(started).Milliseconds()
@@ -395,4 +409,272 @@ func isPrivateIPv4(ip net.IP) bool {
 
 func uint32ToIPv4(value uint32) string {
 	return fmt.Sprintf("%d.%d.%d.%d", byte(value>>24), byte(value>>16), byte(value>>8), byte(value))
+}
+
+var mndpQuery = []byte{0, 0, 0, 0}
+
+type mndpRecord struct {
+	mac      string
+	identity string
+	version  string
+	platform string
+	board    string
+	ipv4     string
+}
+
+// discoverMNDP broadcasts the MNDP query on the wired interface whose subnet
+// contains the scanned address. A router with no IPv4 address still answers
+// on its MAC address, so this finds devices that a TCP port scan cannot see.
+func discoverMNDP(ctx context.Context, sampleHost string) []DiscoveredRouter {
+	target := net.ParseIP(strings.TrimSpace(sampleHost)).To4()
+	if target == nil || !isPrivateIPv4(target) {
+		return nil
+	}
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
+
+	type localNetwork struct {
+		ip      net.IP
+		network *net.IPNet
+	}
+	var matches []localNetwork
+	for _, iface := range interfaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		if isWirelessInterface(iface.Name) {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			ipnet, ok := addr.(*net.IPNet)
+			if !ok || ipnet.IP.To4() == nil {
+				continue
+			}
+			if ipnet.Contains(target) {
+				matches = append(matches, localNetwork{ip: ipnet.IP.To4(), network: ipnet})
+			}
+		}
+	}
+	if len(matches) == 0 {
+		return nil
+	}
+
+	found := map[string]DiscoveredRouter{}
+	for _, local := range matches {
+		if ctx.Err() != nil {
+			break
+		}
+		// Bind port 5678 on the wired interface. MNDP uses 5678 as both source
+		// and destination; an ephemeral source port is dropped by host firewalls
+		// and some RouterOS versions.
+		conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: local.ip, Port: 5678})
+		if err != nil {
+			continue
+		}
+		deadline := time.Now().Add(1600 * time.Millisecond)
+		if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
+			deadline = ctxDeadline
+		}
+		_ = conn.SetDeadline(deadline)
+
+		destinations := []*net.UDPAddr{{IP: net.IPv4bcast, Port: 5678}}
+		if broadcast := broadcastFor(local.network); broadcast != nil {
+			destinations = append([]*net.UDPAddr{{IP: broadcast, Port: 5678}}, destinations...)
+		}
+		for _, destination := range destinations {
+			_, _ = conn.WriteToUDP(mndpQuery, destination)
+		}
+
+		buffer := make([]byte, 4096)
+		for {
+			_ = conn.SetReadDeadline(deadline)
+			n, source, err := conn.ReadFromUDP(buffer)
+			if err != nil {
+				break
+			}
+			record, ok := parseMNDP(buffer[:n])
+			if !ok {
+				continue
+			}
+			router := routerFromMNDP(record, source)
+			key := "host:" + router.Host
+			if router.MACAddress != nil {
+				key = "mac:" + *router.MACAddress
+			}
+			found[key] = router
+		}
+		_ = conn.Close()
+	}
+
+	out := make([]DiscoveredRouter, 0, len(found))
+	for _, router := range found {
+		out = append(out, router)
+	}
+	return out
+}
+
+func parseMNDP(packet []byte) (mndpRecord, bool) {
+	var record mndpRecord
+	// MNDP starts with a 4-byte header (2 unknown bytes, 2 sequence bytes).
+	if len(packet) < 4 {
+		return record, false
+	}
+	for offset := 4; offset+4 <= len(packet); {
+		typ := binary.BigEndian.Uint16(packet[offset : offset+2])
+		length := int(binary.BigEndian.Uint16(packet[offset+2 : offset+4]))
+		offset += 4
+		if length < 0 || offset+length > len(packet) {
+			break
+		}
+		value := packet[offset : offset+length]
+		offset += length
+		switch typ {
+		case 1:
+			if len(value) == 6 {
+				record.mac = strings.ToUpper(net.HardwareAddr(value).String())
+			}
+		case 5:
+			record.identity = cleanMNDPString(value)
+		case 7:
+			record.version = cleanMNDPString(value)
+		case 8:
+			record.platform = cleanMNDPString(value)
+		case 12:
+			record.board = cleanMNDPString(value)
+		case 17:
+			if len(value) == 4 {
+				record.ipv4 = net.IP(value).String()
+			}
+		}
+	}
+	if record.mac == "" && record.identity == "" && record.version == "" && record.board == "" {
+		return record, false
+	}
+	return record, true
+}
+
+func routerFromMNDP(record mndpRecord, source *net.UDPAddr) DiscoveredRouter {
+	host := record.ipv4
+	if host == "" && source != nil && source.IP != nil {
+		if ip4 := source.IP.To4(); ip4 != nil && !ip4.IsUnspecified() && !ip4.IsMulticast() && isPrivateIPv4(ip4) {
+			host = ip4.String()
+		}
+	}
+	router := DiscoveredRouter{
+		Host:        host,
+		Port:        0,
+		Fingerprint: "mndp",
+		OpenPorts:   []int{},
+	}
+	if record.mac != "" {
+		mac := record.mac
+		router.MACAddress = &mac
+	}
+	if record.identity != "" {
+		identity := record.identity
+		router.Identity = &identity
+	}
+	if record.version != "" {
+		version := record.version
+		router.Version = &version
+	}
+	model := record.board
+	if model == "" {
+		model = record.platform
+	}
+	if model != "" {
+		router.Model = &model
+	}
+	return router
+}
+
+func mergeDiscoveredRouters(base, extra []DiscoveredRouter) []DiscoveredRouter {
+	out := append([]DiscoveredRouter(nil), base...)
+	for _, item := range extra {
+		match := -1
+		for i := range out {
+			if item.MACAddress != nil && out[i].MACAddress != nil && *item.MACAddress == *out[i].MACAddress {
+				match = i
+				break
+			}
+			if item.Host != "" && out[i].Host == item.Host {
+				match = i
+				break
+			}
+		}
+		if match == -1 {
+			out = append(out, item)
+			continue
+		}
+		existing := &out[match]
+		if existing.Host == "" && item.Host != "" {
+			existing.Host = item.Host
+		}
+		if existing.MACAddress == nil && item.MACAddress != nil {
+			existing.MACAddress = item.MACAddress
+		}
+		if existing.Model == nil && item.Model != nil {
+			existing.Model = item.Model
+		}
+		if existing.Version == nil && item.Version != nil {
+			existing.Version = item.Version
+		}
+		if existing.Identity == nil && item.Identity != nil {
+			existing.Identity = item.Identity
+		}
+		if len(existing.OpenPorts) == 0 && len(item.OpenPorts) > 0 {
+			existing.OpenPorts = item.OpenPorts
+		}
+		if existing.Fingerprint == "" || existing.Fingerprint == "mndp" && item.Fingerprint != "mndp" {
+			existing.Fingerprint = item.Fingerprint
+			existing.Port = item.Port
+		}
+	}
+	return out
+}
+
+func cleanMNDPString(value []byte) string {
+	return strings.TrimSpace(strings.TrimRight(string(value), "\x00"))
+}
+
+func broadcastFor(network *net.IPNet) net.IP {
+	ip4 := network.IP.To4()
+	if ip4 == nil {
+		return nil
+	}
+	mask := network.Mask
+	if len(mask) == 16 {
+		mask = mask[12:]
+	}
+	if len(mask) != 4 {
+		return nil
+	}
+	broadcast := make(net.IP, 4)
+	for i := 0; i < 4; i++ {
+		broadcast[i] = ip4[i] | ^mask[i]
+	}
+	return broadcast
+}
+
+func isWirelessInterface(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	for _, marker := range []string{"wi-fi", "wifi", "wlan", "wireless", "802.11"} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func valueOrEmpty(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }
