@@ -123,8 +123,8 @@ export interface MetricDefinition {
 export const METRICS: MetricDefinition[] = [
   { key: "online", label: "Online", note: "A live session right now", group: "state" },
   { key: "connected_no_internet", label: "Connected, no internet", note: "The line is up and the service is not", group: "state" },
-  { key: "offline", label: "Offline", note: "No session on the network", group: "state" },
-  { key: "active_subscription", label: "Active subscription", note: "In service and being billed", group: "state" },
+  { key: "offline", label: "Offline", note: "No live session on the network", group: "state" },
+  { key: "active_subscription", label: "In service", note: "In service and being billed", group: "state" },
   { key: "disabled", label: "Disabled", note: "Switched off or suspended", group: "state" },
   { key: "deleted", label: "Deleted", note: "Removed from service", group: "state" },
   { key: "dormant", label: "Dormant", note: "Active, but nothing for a month", group: "state" },
@@ -145,6 +145,80 @@ export const METRICS: MetricDefinition[] = [
 ];
 
 const DAY = 86400000;
+
+/** A deleted or cancelled subscription is kept as history, not live service. */
+function isDeleted(facts: SubscriberFacts): boolean {
+  return facts.status === "deleted" || facts.status === "cancelled";
+}
+
+/** The paid period has ended and the subscription is not deleted. */
+function isExpired(facts: SubscriberFacts, now: Date): boolean {
+  return (
+    !isDeleted(facts) &&
+    facts.currentPeriodEnd.getTime() <= now.getTime()
+  );
+}
+
+/** In service, but no network activity for a month. */
+function isDormant(facts: SubscriberFacts, now: Date): boolean {
+  if (isDeleted(facts) || isExpired(facts, now)) return false;
+  if (facts.status !== "active" && facts.status !== "grace") return false;
+  if (!facts.lastSessionAt) {
+    return now.getTime() - facts.createdAt.getTime() > 30 * DAY;
+  }
+  return now.getTime() - facts.lastSessionAt.getTime() > 30 * DAY;
+}
+
+export type SubscriberLiveStateKey =
+  | "online"
+  | "connected_no_internet"
+  | "offline"
+  | "expired"
+  | "dormant"
+  | "deleted"
+  | "paused"
+  | "suspended"
+  | "trial"
+  | "trial_ended"
+  | "pending";
+
+export interface SubscriberLiveState {
+  key: SubscriberLiveStateKey;
+  label: string;
+  tone: "ok" | "info" | "warn" | "danger" | "neutral";
+}
+
+/**
+ * What the subscriber's service is doing now, not merely what record was
+ * created. Online means a live session, not that a subscription row exists.
+ */
+export function subscriberState(
+  facts: SubscriberFacts,
+  now: Date,
+): SubscriberLiveState {
+  if (isDeleted(facts)) return { key: "deleted", label: "Deleted", tone: "neutral" };
+  if (facts.isTrial) {
+    if (facts.trialEndsAt && facts.trialEndsAt.getTime() <= now.getTime()) {
+      return { key: "trial_ended", label: "Trial ended", tone: "warn" };
+    }
+    return { key: "trial", label: "Trial", tone: "info" };
+  }
+  if (facts.status === "suspended") {
+    return facts.suspendReason === "operator_pause"
+      ? { key: "paused", label: "Paused", tone: "warn" }
+      : { key: "suspended", label: "Suspended", tone: "danger" };
+  }
+  if (facts.status === "pending") return { key: "pending", label: "Pending", tone: "info" };
+  if (isExpired(facts, now)) return { key: "expired", label: "Expired", tone: "danger" };
+  if (isOnline(facts, now)) {
+    if (isConnectedWithoutInternet(facts, now)) {
+      return { key: "connected_no_internet", label: "Connected, no internet", tone: "warn" };
+    }
+    return { key: "online", label: "Online", tone: "ok" };
+  }
+  if (isDormant(facts, now)) return { key: "dormant", label: "Dormant", tone: "warn" };
+  return { key: "offline", label: "Offline", tone: "neutral" };
+}
 
 /** Midnight UTC on the first of the month `monthsAgo` months before `now`. */
 export function startOfMonth(now: Date, monthsAgo = 0): Date {
@@ -234,13 +308,22 @@ export function matchesMetric(
       return true;
 
     case "online":
-      return isOnline(facts, now);
+      return (
+        !isDeleted(facts) &&
+        !isExpired(facts, now) &&
+        isOnline(facts, now)
+      );
 
     case "connected_no_internet":
       return isConnectedWithoutInternet(facts, now);
 
     case "offline":
-      return !isOnline(facts, now);
+      return (
+        !isDeleted(facts) &&
+        !isExpired(facts, now) &&
+        !isDormant(facts, now) &&
+        !isOnline(facts, now)
+      );
 
     case "active_subscription":
       return facts.status === "active" || facts.status === "grace";
@@ -261,13 +344,10 @@ export function matchesMetric(
       return facts.status === "disabled" || facts.status === "suspended";
 
     case "deleted":
-      return facts.status === "cancelled" || facts.status === "deleted";
+      return isDeleted(facts);
 
     case "dormant":
-      // In service, and nothing seen on the network for a month.
-      if (facts.status !== "active" && facts.status !== "grace") return false;
-      if (!facts.lastSessionAt) return true;
-      return now.getTime() - facts.lastSessionAt.getTime() > 30 * DAY;
+      return isDormant(facts, now);
 
     case "renewed_today":
       return (
@@ -279,10 +359,7 @@ export function matchesMetric(
       return facts.paidInAdvance;
 
     case "expired":
-      return (
-        facts.currentPeriodEnd.getTime() <= now.getTime() &&
-        (facts.status === "expired" || facts.status === "active")
-      );
+      return isExpired(facts, now);
 
     case "expiring_today":
       return (

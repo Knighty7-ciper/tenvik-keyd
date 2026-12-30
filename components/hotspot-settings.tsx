@@ -6,18 +6,6 @@ import { Button } from "@/components/ui";
 import { Panel } from "@/components/platform/ui";
 import { HotspotPortalPreview } from "@/components/hotspot-portal";
 
-/**
- * Setting the hotspot portal up.
- *
- * Three things, in the order an operator does them:
- *
- *   1. What it looks like — the name, the colour, the number to call.
- *   2. What is on the shelf — which packages the customer can buy.
- *   3. Pointing a router at it — one button, and the router is done.
- *
- * The third one is the one that used to be a forum post.
- */
-
 interface Branding {
   portalTitle: string;
   tagline: string;
@@ -51,6 +39,17 @@ interface RouterRow {
   name: string;
   host: string;
   hotspotPortal: boolean;
+  radiusServerIp: string | null;
+  hasRadiusSecret: boolean;
+  isActive: boolean;
+}
+
+interface StepReport {
+  router: string;
+  ok: boolean;
+  changes: Array<{ step: string; action: string; detail?: string }>;
+  checks: Array<{ step: string; ok: boolean; detail: string }>;
+  error: string | null;
 }
 
 export function HotspotSettings({
@@ -72,14 +71,7 @@ export function HotspotSettings({
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-
-  const [busyRouter, setBusyRouter] = useState<string | null>(null);
-  const [report, setReport] = useState<{
-    router: string;
-    ok: boolean;
-    lines: string[];
-    commands: string[];
-  } | null>(null);
+  const [busyPlan, setBusyPlan] = useState<string | null>(null);
 
   async function saveBranding() {
     setSaving(true);
@@ -91,14 +83,12 @@ export function HotspotSettings({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ section: "hotspot", values: form }),
       });
-      const payload = (await response.json().catch(() => ({}))) as {
-        error?: string;
-      };
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) {
         setError(payload.error ?? "The settings could not be saved.");
         return;
       }
-      setSaved("Saved. The portal shows it on the next load.");
+      setSaved("Saved. The portal shows these changes on the next load.");
       router.refresh();
     } catch {
       setError("The platform could not be reached.");
@@ -107,8 +97,6 @@ export function HotspotSettings({
     }
   }
 
-  // The rest of the console confirms a copy in the button itself, so this
-  // one does too rather than leaving the operator to guess.
   async function copyAddress() {
     try {
       await navigator.clipboard.writeText(portalUrl);
@@ -120,65 +108,27 @@ export function HotspotSettings({
 
   async function toggleShelf(plan: PlanRow) {
     setError(null);
+    setBusyPlan(plan.id);
     try {
       const response = await fetch("/api/plans", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          planId: plan.id,
-          isHotspot: !plan.isHotspot,
-        }),
+        body: JSON.stringify({ planId: plan.id, isHotspot: !plan.isHotspot }),
       });
       if (!response.ok) {
-        const payload = (await response.json().catch(() => ({}))) as {
-          error?: string;
-        };
+        const payload = (await response.json().catch(() => ({}))) as { error?: string };
         setError(payload.error ?? "That change could not be saved.");
         return;
       }
       router.refresh();
     } catch {
       setError("The platform could not be reached.");
+    } finally {
+      setBusyPlan(null);
     }
   }
 
-  async function pointRouter(device: RouterRow) {
-    setBusyRouter(device.id);
-    setError(null);
-    setReport(null);
-    try {
-      const response = await fetch("/api/network/hotspot-portal", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ nasDeviceId: device.id }),
-      });
-      const payload = (await response.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        router?: { name?: string };
-        changes?: Array<{ step: string; action: string; detail?: string }>;
-        commands?: string[];
-      };
-      if (!response.ok) {
-        setError(payload.error ?? "The router could not be changed.");
-        return;
-      }
-      setReport({
-        router: payload.router?.name ?? device.name,
-        ok: Boolean(payload.ok),
-        lines: (payload.changes ?? []).map(
-          (change) =>
-            `${change.step}: ${change.action}${change.detail ? ` — ${change.detail}` : ""}`,
-        ),
-        commands: payload.commands ?? [],
-      });
-      router.refresh();
-    } catch {
-      setError("The platform could not be reached.");
-    } finally {
-      setBusyRouter(null);
-    }
-  }
+  const onShelf = plans.filter((plan) => plan.isHotspot);
 
   return (
     <div className="space-y-4">
@@ -188,37 +138,62 @@ export function HotspotSettings({
         </p>
       )}
 
-      {/* The address, in the shape the rest of the console uses for a
-          value: a title with a line saying what it is, the value itself, and
-          one action that confirms it happened. */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <SetupStep
+          number="1"
+          title="Your portal"
+          detail={portalUrl ? "Address ready and brandable below." : "Set a public address first."}
+          ready={Boolean(portalUrl)}
+        />
+        <SetupStep
+          number="2"
+          title="Packages on sale"
+          detail={
+            onShelf.length > 0
+              ? `${onShelf.length} package${onShelf.length === 1 ? "" : "s"} visible on the portal.`
+              : "No package is on the shelf yet."
+          }
+          ready={onShelf.length > 0}
+        />
+        <SetupStep
+          number="3"
+          title="Router setup"
+          detail={
+            routers.some((device) => device.hotspotPortal)
+              ? "At least one router points at this portal."
+              : "Set up a hotspot and point the router here."
+          }
+          ready={routers.some((device) => device.hotspotPortal)}
+        />
+      </div>
+
       <Panel
-        title="The portal's address"
-        description="Where a customer lands when they join the wifi, and what a router redirects to"
+        title="Portal address"
+        description="Where customers land when they join the WiFi. The router adds /login to this address."
       >
         <div className="flex flex-wrap items-center gap-3">
           <code className="min-w-0 truncate rounded-xl border border-platform-line bg-platform-panel px-3 py-2 font-mono text-xs text-platform-ink">
-            {portalUrl}
+            {portalUrl || "No public portal address configured"}
           </code>
-          <Button variant="secondary" onClick={copyAddress}>
+          <Button variant="secondary" onClick={copyAddress} disabled={!portalUrl}>
             {copied ? "Copied" : "Copy address"}
           </Button>
-          <a
-            href={portalUrl}
-            className="text-xs font-medium text-platform-ok hover:text-platform-accent"
-          >
-            Open it →
-          </a>
+          {portalUrl && (
+            <a
+              href={portalUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs font-medium text-platform-ok hover:text-platform-accent"
+            >
+              Open portal →
+            </a>
+          )}
         </div>
-        <p className="mt-3 text-xs text-platform-faint">
-          MikroTik adds &ldquo;/login&rdquo; to it and the platform answers
-          there, so this is the only address to give a router.
-        </p>
       </Panel>
 
-      {/* What it looks like. */}
       <Panel
-        title="What it looks like"
-        description="Your name, your colour, your number. Your customers never see ours."
+        title="1. Brand the portal"
+        description="Your name, colour and contact details. Customers never see Tenvik branding here."
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <Field
@@ -269,22 +244,19 @@ export function HotspotSettings({
           <input
             type="checkbox"
             checked={form.showPackages}
-            onChange={(event) =>
-              setForm({ ...form, showPackages: event.target.checked })
-            }
+            onChange={(event) => setForm({ ...form, showPackages: event.target.checked })}
             className="h-4 w-4 rounded border-platform-rule bg-platform-panel text-platform-ok"
           />
           Offer packages on the portal
         </label>
 
-        <div className="mt-4 flex items-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button onClick={saveBranding} disabled={saving}>
-            {saving ? "Saving…" : "Save"}
+            {saving ? "Saving…" : "Save portal changes"}
           </Button>
           {saved && <span className="text-xs text-platform-ok">{saved}</span>}
         </div>
 
-        {/* This preview uses the same header and package cards as the public portal. */}
         <div className="mt-5 rounded-xl border border-platform-line bg-platform-surface p-4">
           <p className="mb-3 text-[11px] font-medium uppercase tracking-wide text-platform-faint">
             Live customer preview
@@ -314,114 +286,67 @@ export function HotspotSettings({
                 sessionTimeoutSeconds: plan.sessionTimeoutSeconds,
                 onlineTimeLimitSeconds: plan.onlineTimeLimitSeconds,
                 maxDevices: plan.maxDevices,
-                hotspotDataLimitBytes: plan.hotspotDataLimitBytes.toString(),
+                hotspotDataLimitBytes: plan.hotspotDataLimitBytes,
               }))}
           />
         </div>
       </Panel>
 
-      {/* The shelf. */}
       <Panel
-        title="What is on the shelf"
-        description="The packages a customer can buy on the portal"
+        title="2. Choose packages"
+        description="Packages marked On sale appear on the portal. Removing one does not delete it or change existing customers."
       >
-        <ul className="space-y-2">
-          {plans.map((plan) => (
-            <li
-              key={plan.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-platform-line bg-platform-panel px-3 py-2.5"
-            >
-              <div>
-                <div className="text-sm text-platform-ink">{plan.name}</div>
-                <div className="font-mono text-[12px] text-platform-faint">
-                  KES {Number(plan.priceMinor) / 100}
-                </div>
-              </div>
-              <Button
-                variant={plan.isHotspot ? "primary" : "secondary"}
-                onClick={() => toggleShelf(plan)}
-              >
-                {plan.isHotspot ? "On the shelf" : "Add to the shelf"}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </Panel>
-
-      {/* The live router. */}
-      <HotspotLiveSetup routers={routers} />
-
-      {/* The routers. */}
-      <Panel title="Point a router at it">
-        {routers.length === 0 ? (
-          <p className="text-sm text-platform-faint">
-            No router is registered yet.
-          </p>
+        {plans.length === 0 ? (
+          <p className="text-sm text-platform-faint">No package exists yet. Create one under Packages first.</p>
         ) : (
           <ul className="space-y-2">
-            {routers.map((device) => (
+            {plans.map((plan) => (
               <li
-                key={device.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-platform-line bg-platform-panel px-3 py-2.5"
+                key={plan.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-platform-line bg-platform-panel px-3 py-3"
               >
                 <div>
-                  <div className="text-sm text-platform-ink">{device.name}</div>
-                  <div className="font-mono text-[12px] text-platform-faint">
-                    {device.host}
-                    {device.hotspotPortal ? " · portal on" : ""}
+                  <div className="flex items-center gap-2 text-sm text-platform-ink">
+                    {plan.name}
+                    {plan.isHotspot ? (
+                      <span className="rounded-full bg-platform-ok/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-platform-ok">
+                        On sale
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[12px] text-platform-faint">
+                    KES {Number(plan.priceMinor) / 100} · {plan.validityDays} day{plan.validityDays === 1 ? "" : "s"}
                   </div>
                 </div>
                 <Button
-                  onClick={() => pointRouter(device)}
-                  disabled={busyRouter === device.id}
+                  variant={plan.isHotspot ? "secondary" : "primary"}
+                  onClick={() => toggleShelf(plan)}
+                  disabled={busyPlan === plan.id}
                 >
-                  {busyRouter === device.id
-                    ? "Working…"
-                    : device.hotspotPortal
-                      ? "Point it again"
-                      : "Point it at the portal"}
+                  {busyPlan === plan.id
+                    ? "Saving…"
+                    : plan.isHotspot
+                      ? "Remove from shelf"
+                      : "Add to shelf"}
                 </Button>
               </li>
             ))}
           </ul>
         )}
-
-        {report && (
-          <div className="mt-4 rounded-xl border border-platform-line bg-platform-surface p-3">
-            <p className="text-xs font-medium text-platform-ink">
-              {report.router} — {report.ok ? "done" : "not finished"}
-            </p>
-            <ul className="mt-2 space-y-1">
-              {report.lines.map((line, index) => (
-                <li key={index} className="text-[11px] text-platform-muted">
-                  {line}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-platform-faint">
-              Or run these yourself
-            </p>
-            <pre className="mt-1.5 overflow-x-auto rounded-md bg-platform-panel p-2 font-mono text-[10.5px] leading-relaxed text-platform-muted">
-              {report.commands.join("\n")}
-            </pre>
-          </div>
-        )}
       </Panel>
+
+      <HotspotRouterSetup routers={routers} />
     </div>
   );
 }
 
 /**
- * The hotspot on the live router, set up from here.
+ * The complete router setup panel.
  *
- * This is the replacement for pasting commands into WinBox. The operator
- * picks a router, reads what it actually has, picks the interface that
- * carries customer traffic, and presses one button. The platform writes the
- * gateway address, the customer pool, the hotspot profile and the hotspot
- * server over the RouterOS API, then reads each one back.
- *
- * Nothing is guessed: the interface comes from the router's own list, and
- * the pool has to sit inside the subnet that was typed.
+ * The operator reads the router through the site LAN agent, picks the
+ * customer bridge and runs one setup. The agent writes the gateway, pool,
+ * DHCP, hotspot server, portal binding, firewall/NAT and RADIUS wiring
+ * (when configured), then verifies every step by reading RouterOS back.
  */
 interface LiveState {
   interfaces: Array<{ name: string; type: string; running: boolean }>;
@@ -431,16 +356,21 @@ interface LiveState {
   activeSessions: number;
 }
 
-function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
+function HotspotRouterSetup({ routers }: { routers: RouterRow[] }) {
   const [routerId, setRouterId] = useState(routers[0]?.id ?? "");
   const [live, setLive] = useState<LiveState | null>(null);
   const [reading, setReading] = useState(false);
   const [interfaceName, setInterfaceName] = useState("");
   const [addressCidr, setAddressCidr] = useState("10.20.0.1/24");
   const [poolRange, setPoolRange] = useState("10.20.0.10-10.20.0.254");
+  const [configurePortal, setConfigurePortal] = useState(true);
+  const [wireRadius, setWireRadius] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [report, setReport] = useState<{ ok: boolean; lines: string[] } | null>(null);
+  const [report, setReport] = useState<StepReport | null>(null);
+
+  const selected = routers.find((row) => row.id === routerId) ?? null;
+  const radiusReady = Boolean(selected?.radiusServerIp && selected?.hasRadiusSecret);
 
   async function readRouter(clearReport = true) {
     if (!routerId) return;
@@ -452,9 +382,7 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
         `/api/network/hotspot/live?nasDeviceId=${encodeURIComponent(routerId)}`,
         { cache: "no-store" },
       );
-      const payload = (await response.json().catch(() => ({}))) as Partial<LiveState> & {
-        error?: string;
-      };
+      const payload = (await response.json().catch(() => ({}))) as Partial<LiveState> & { error?: string };
       if (!response.ok) {
         setError(payload.error ?? "The router did not answer.");
         setLive(null);
@@ -467,21 +395,20 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
         pools: payload.pools ?? [],
         activeSessions: payload.activeSessions ?? 0,
       });
-      const bridge = (payload.interfaces ?? []).find(
-        (row) => row.type.toLowerCase() === "bridge" && row.name.toLowerCase().includes("hotspot"),
+      const bridges = (payload.interfaces ?? []).filter(
+        (row) => row.type.toLowerCase() === "bridge",
       );
-      const firstServerInterface = payload.servers?.[0]?.interface ?? null;
-      setInterfaceName(
-        firstServerInterface ?? bridge?.name ?? (payload.interfaces ?? [])[0]?.name ?? "",
-      );
+      const existing = payload.servers?.[0]?.interface ?? null;
+      const named = bridges.find((row) => row.name.toLowerCase().includes("hotspot"))?.name ?? null;
+      setInterfaceName(existing ?? named ?? bridges[0]?.name ?? "");
     } catch {
-      setError("The platform could not reach the router.");
+      setError("The platform could not reach the LAN agent.");
     } finally {
       setReading(false);
     }
   }
 
-  async function createHotspot() {
+  async function setupHotspot() {
     if (!routerId || !interfaceName) return;
     setBusy(true);
     setError(null);
@@ -490,34 +417,46 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
       const response = await fetch("/api/network/hotspot/setup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ nasDeviceId: routerId, interfaceName, addressCidr, poolRange }),
+        body: JSON.stringify({
+          nasDeviceId: routerId,
+          interfaceName,
+          addressCidr,
+          poolRange,
+          configurePortal,
+          wireRadius: radiusReady && wireRadius,
+        }),
       });
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
-        changes?: Array<{ step: string; action: string; detail?: string }>;
+        router?: { name?: string };
+        changes?: StepReport["changes"];
+        checks?: StepReport["checks"];
       };
       if (!response.ok) {
         setError(payload.error ?? "The router could not be changed.");
         return;
       }
       setReport({
+        router: payload.router?.name ?? selected?.name ?? "Router",
         ok: Boolean(payload.ok),
-        lines: (payload.changes ?? []).map(
-          (change) =>
-            `${change.step}: ${change.action}${change.detail ? ` — ${change.detail}` : ""}`,
-        ),
+        changes: payload.changes ?? [],
+        checks: payload.checks ?? [],
+        error: payload.error ?? null,
       });
       await readRouter(false);
     } catch {
-      setError("The platform could not be reached.");
+      setError("The platform could not reach the LAN agent.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Panel title="Set the hotspot up on the router">
+    <Panel
+      title="3. Set up the router"
+      description="Read the router through the site LAN agent, then set up the hotspot and point it at your portal in one verified run."
+    >
       {error && (
         <p className="mb-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
           {error}
@@ -525,9 +464,11 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
       )}
 
       {routers.length === 0 ? (
-        <p className="text-sm text-platform-faint">No router is registered yet. Add one on the network page first.</p>
+        <p className="text-sm text-platform-faint">
+          No router is registered yet. Add one on the Network page first.
+        </p>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <label className="block">
               <span className="mb-1 block text-[13px] text-platform-faint">Router</span>
@@ -537,110 +478,218 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
                   setRouterId(event.target.value);
                   setLive(null);
                   setReport(null);
+                  setInterfaceName("");
                 }}
                 className="w-full rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-sm text-platform-ink focus-ring-console focus:border-platform-accent"
               >
                 {routers.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name} — {row.host}
+                  <option key={row.id} value={row.id} disabled={!row.isActive}>
+                    {row.name} — {row.host} · {row.hotspotPortal ? "portal on" : "not set up"}
                   </option>
                 ))}
               </select>
             </label>
             <div className="flex items-end">
-              <Button variant="secondary" onClick={() => readRouter()} disabled={reading}>
-                {reading ? "Reading…" : live ? "Read again" : "Read the live router"}
+              <Button variant="secondary" onClick={() => readRouter()} disabled={reading || !routerId}>
+                {reading ? "Reading router…" : live ? "Read again" : "Read the router"}
               </Button>
             </div>
           </div>
 
+          {!live && !reading && (
+            <p className="rounded-xl border border-dashed border-platform-line bg-platform-surface px-3 py-3 text-xs text-platform-muted">
+              Start by reading the router. The agent lists its bridges, hotspot servers, profiles and pools so you can choose safe values.
+            </p>
+          )}
+
           {live && (
-            <div className="rounded-xl border border-platform-line bg-platform-panel px-3 py-2.5 text-[12px] text-platform-muted">
-              {live.servers.length > 0 ? (
-                <p>
-                  Hotspot on this router:{" "}
-                  <span className="text-platform-ink">
-                    {live.servers.map((row) => `${row.name ?? "unnamed"} on ${row.interface ?? "?"}`).join(", ")}
+            <>
+              <div className="grid gap-2 text-[12px] sm:grid-cols-3">
+                <StatusTile
+                  label="Hotspot servers"
+                  value={
+                    live.servers.length > 0
+                      ? live.servers.map((row) => `${row.name ?? "unnamed"} on ${row.interface ?? "?"}`).join(", ")
+                      : "None yet"
+                  }
+                />
+                <StatusTile label="Customers online" value={String(live.activeSessions)} />
+                <StatusTile
+                  label="Router resources"
+                  value={`${live.interfaces.length} interfaces · ${live.profiles.length} package profiles · ${live.pools.length} pools`}
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="block">
+                  <span className="mb-1 block text-[13px] text-platform-faint">Customer bridge</span>
+                  <select
+                    value={interfaceName}
+                    onChange={(event) => setInterfaceName(event.target.value)}
+                    className="w-full rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-sm text-platform-ink focus-ring-console focus:border-platform-accent"
+                  >
+                    <option value="">Choose a bridge…</option>
+                    {live.interfaces.map((row) => (
+                      <option key={row.name} value={row.name}>
+                        {row.name} ({row.type}{row.running ? ", up" : ", down"})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Field
+                  label="Gateway address"
+                  value={addressCidr}
+                  placeholder="10.20.0.1/24"
+                  onChange={setAddressCidr}
+                />
+                <Field
+                  label="Customer address range"
+                  value={poolRange}
+                  placeholder="10.20.0.10-10.20.0.254"
+                  onChange={setPoolRange}
+                />
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-platform-line bg-platform-surface p-3 text-xs text-platform-muted">
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={configurePortal}
+                    onChange={(event) => setConfigurePortal(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-platform-rule bg-platform-panel text-platform-ok"
+                  />
+                  <span>
+                    <span className="font-medium text-platform-ink">Point the router at this portal</span>
+                    <span className="block text-platform-faint">
+                      Installs the local redirect page and adds the portal and payment hosts to the walled garden.
+                    </span>
                   </span>
-                  {" · "}
-                  {live.activeSessions} customer{live.activeSessions === 1 ? "" : "s"} online
+                </label>
+                {radiusReady ? (
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      checked={wireRadius}
+                      onChange={(event) => setWireRadius(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-platform-rule bg-platform-panel text-platform-ok"
+                    />
+                    <span>
+                      <span className="font-medium text-platform-ink">
+                        Wire RADIUS at {selected?.radiusServerIp}
+                      </span>
+                      <span className="block text-platform-faint">
+                        Sets the RADIUS client, interim accounting, CoA incoming and the firewall accept rule.
+                      </span>
+                    </span>
+                  </label>
+                ) : (
+                  <p className="rounded-lg border border-platform-warn/30 bg-platform-warn/10 px-2.5 py-2 text-platform-warn">
+                    RADIUS is not configured for this router. The hotspot uses local accounts until a RADIUS server and shared secret are saved.
+                  </p>
+                )}
+                <p className="text-platform-faint">
+                  Every run also adds the gateway address, customer pool, DHCP server/network, hotspot profile, hotspot server and NAT masquerade rule. Existing entries are kept and verified.
                 </p>
-              ) : (
-                <p>No hotspot server on this router yet.</p>
-              )}
-              <p className="mt-1 text-platform-faint">
-                {live.interfaces.length} interface{live.interfaces.length === 1 ? "" : "s"} ·{" "}
-                {live.profiles.length} profile{live.profiles.length === 1 ? "" : "s"} ·{" "}
-                {live.pools.length} address pool{live.pools.length === 1 ? "" : "s"}
-              </p>
-            </div>
-          )}
+              </div>
 
-          {live && (
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block">
-                <span className="mb-1 block text-[13px] text-platform-faint">Customer interface</span>
-                <select
-                  value={interfaceName}
-                  onChange={(event) => setInterfaceName(event.target.value)}
-                  className="w-full rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-sm text-platform-ink focus-ring-console focus:border-platform-accent"
-                >
-                  <option value="">Choose…</option>
-                  {live.interfaces.map((row) => (
-                    <option key={row.name} value={row.name}>
-                      {row.name} ({row.type}{row.running ? ", up" : ", down"})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Field
-                label="Gateway address"
-                value={addressCidr}
-                placeholder="10.20.0.1/24"
-                onChange={setAddressCidr}
-              />
-              <Field
-                label="Customer range"
-                value={poolRange}
-                placeholder="10.20.0.10-10.20.0.254"
-                onChange={setPoolRange}
-              />
-            </div>
-          )}
-
-          {live && (
-            <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={createHotspot} disabled={busy || !interfaceName}>
-                {busy ? "Writing to the router…" : "Create the hotspot"}
-              </Button>
-              <p className="text-[11px] text-platform-faint">
-                Runs on the live router. It changes nothing that is already there.
-              </p>
-            </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button onClick={setupHotspot} disabled={busy || !interfaceName || !selected?.isActive}>
+                  {busy ? "Setting up on router…" : "Set up hotspot and portal"}
+                </Button>
+                {!selected?.isActive && (
+                  <p className="text-[11px] text-platform-danger">This router is inactive. Activate it first.</p>
+                )}
+              </div>
+            </>
           )}
 
           {report && (
-            <div className="rounded-xl border border-platform-line bg-platform-surface p-3">
-              <p className="text-xs font-medium text-platform-ink">
-                {report.ok ? "The router is configured." : "Not finished."}
+            <div
+              className={`rounded-xl border p-3 ${
+                report.ok
+                  ? "border-platform-ok/35 bg-platform-ok/10"
+                  : "border-platform-danger/35 bg-platform-danger/10"
+              }`}
+            >
+              <p className="text-xs font-semibold text-platform-ink">
+                {report.router} — {report.ok ? "setup complete" : "setup needs attention"}
               </p>
-              {report.ok && (
-                <p className="mt-1 text-[11px] text-platform-faint">
-                  Next: point the router at the portal, below. That is what serves this page to a customer.
-                </p>
+              {report.error && (
+                <p className="mt-1 text-[12px] text-platform-danger">{report.error}</p>
               )}
-              <ul className="mt-2 space-y-1">
-                {report.lines.map((line, index) => (
-                  <li key={index} className="text-[11px] text-platform-muted">
-                    {line}
-                  </li>
-                ))}
-              </ul>
+              {report.checks.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {report.checks.map((check, index) => (
+                    <li key={`${check.step}-${index}`} className="flex gap-2 text-[11px] text-platform-muted">
+                      <span className={check.ok ? "text-platform-ok" : "text-platform-danger"}>
+                        {check.ok ? "✓" : "✕"}
+                      </span>
+                      <span>
+                        <span className="font-medium text-platform-ink">{check.step}:</span> {check.detail}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {report.changes.length > 0 && (
+                <details className="mt-2 text-[11px] text-platform-muted">
+                  <summary className="cursor-pointer font-medium text-platform-ink">
+                    What changed on the router ({report.changes.length})
+                  </summary>
+                  <ul className="mt-1.5 space-y-1">
+                    {report.changes.map((change, index) => (
+                      <li key={index}>
+                        {change.step}: {change.action}
+                        {change.detail ? ` — ${change.detail}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </div>
           )}
         </div>
       )}
     </Panel>
+  );
+}
+
+function SetupStep({
+  number,
+  title,
+  detail,
+  ready,
+}: {
+  number: string;
+  title: string;
+  detail: string;
+  ready: boolean;
+}) {
+  return (
+    <div className="rounded-xl border border-platform-line bg-platform-panel p-3.5 shadow-console">
+      <div className="flex items-center gap-2">
+        <span
+          className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold ${
+            ready
+              ? "bg-platform-ok/15 text-platform-ok"
+              : "bg-platform-surface text-platform-faint"
+          }`}
+        >
+          {ready ? "✓" : number}
+        </span>
+        <span className="text-sm font-medium text-platform-ink">{title}</span>
+      </div>
+      <p className="mt-1.5 text-[12px] leading-relaxed text-platform-muted">{detail}</p>
+    </div>
+  );
+}
+
+function StatusTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-platform-line bg-platform-panel px-3 py-2.5">
+      <div className="text-[10px] font-medium uppercase tracking-wide text-platform-faint">{label}</div>
+      <div className="mt-0.5 text-[12px] text-platform-ink">{value}</div>
+    </div>
   );
 }
 

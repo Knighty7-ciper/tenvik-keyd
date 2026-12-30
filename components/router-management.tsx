@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -68,22 +68,6 @@ type DiscoveryResponse = {
   error?: string;
 };
 
-type CollectorRow = {
-  id: string;
-  siteId: string;
-  name: string;
-  tokenPrefix: string;
-  status: string;
-  version: string | null;
-  lastSeenAt: string | null;
-  lastError: string | null;
-};
-
-type CollectorsResponse = {
-  collectors?: CollectorRow[];
-  error?: string;
-};
-
 const EMPTY_DRAFT: RouterDraft = {
   name: "",
   nasName: "",
@@ -96,39 +80,27 @@ const EMPTY_DRAFT: RouterDraft = {
 const FIELD =
   "w-full rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13px] text-platform-ink placeholder:text-platform-faint outline-none transition focus:border-platform-accent focus:ring-2 focus:ring-platform-accent/15";
 
+const LIVE_WINDOW_MS = 90_000;
+
+function isFresh(value: string | null): boolean {
+  if (!value) return false;
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) && Date.now() - time <= LIVE_WINDOW_MS;
+}
+
 function routerState(row: RouterRow): { tone: StatusTone; label: string } {
   if (!row.isActive) return { tone: "neutral", label: "Switched off" };
-  switch (row.healthStatus) {
-    case "online":
-      return { tone: "ok", label: "Working" };
-    case "offline":
-      return { tone: "danger", label: "Offline" };
-    case "degraded":
-      return { tone: "warn", label: "Needs a check" };
-    default:
-      return { tone: "neutral", label: "Not checked" };
+  if (row.healthStatus === "online" && isFresh(row.healthCheckedAt)) {
+    return { tone: "ok", label: "Online" };
   }
+  return { tone: "danger", label: "Offline" };
 }
 
 function checkedAt(value: string | null): string {
-  if (!value) return "Never checked";
+  if (!value) return "Not checked";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Never checked";
+  if (Number.isNaN(date.getTime())) return "Not checked";
   return `Checked ${date.toLocaleString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "UTC",
-  })} UTC`;
-}
-
-function collectorSeenAt(value: string | null): string {
-  if (!value) return "Never checked in";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Never checked in";
-  return `Last seen ${date.toLocaleString("en-GB", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -141,12 +113,10 @@ function collectorSeenAt(value: string | null): string {
 function SummaryCard({
   label,
   value,
-  hint,
   tone = "ink",
 }: {
   label: string;
   value: string | number;
-  hint: string;
   tone?: "ink" | "ok" | "danger" | "muted";
 }) {
   const valueTone =
@@ -158,12 +128,11 @@ function SummaryCard({
           ? "text-platform-faint"
           : "text-platform-ink";
   return (
-    <div className="rounded-2xl border border-platform-line bg-platform-panel px-4 py-3.5 shadow-console">
-      <div className="text-[12.5px] font-medium text-platform-muted">{label}</div>
-      <div className={`metric-number mt-2 text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${valueTone}`}>
+    <div className="border-r border-platform-line px-4 py-3.5 last:border-r-0">
+      <div className="text-[12px] font-medium text-platform-muted">{label}</div>
+      <div className={`metric-number mt-2 text-[24px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${valueTone}`}>
         {value}
       </div>
-      <div className="mt-2 text-[12px] text-platform-faint">{hint}</div>
     </div>
   );
 }
@@ -191,13 +160,8 @@ export function RouterManagement({
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
   const [discoveryResult, setDiscoveryResult] = useState<DiscoveryResponse | null>(null);
   const [discoverySiteId, setDiscoverySiteId] = useState(initialSiteFilter ?? sites[0]?.id ?? "");
-  const [collectors, setCollectors] = useState<CollectorRow[]>([]);
-  const [collectorName, setCollectorName] = useState("Site LAN agent");
-  const [collectorSiteId, setCollectorSiteId] = useState(sites[0]?.id ?? "");
-  const [collectorToken, setCollectorToken] = useState<string | null>(null);
-  const [collectorBusy, setCollectorBusy] = useState(false);
-  const [collectorError, setCollectorError] = useState<string | null>(null);
-  const [discoveredDevices, setDiscoveredDevices] = useState<DiscoveredRow[]>([]);
+  const rowsRef = useRef<RouterRow[]>([]);
+  const probingRef = useRef<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -217,54 +181,77 @@ export function RouterManagement({
     }
   }, []);
 
-  const loadCollectors = useCallback(async () => {
-    try {
-      const response = await fetch("/api/network/collectors", { cache: "no-store" });
-      const payload = (await response.json().catch(() => ({}))) as CollectorsResponse;
-      if (response.ok) setCollectors(payload.collectors ?? []);
-    } catch {
-      // The router list must still load when collector status is unavailable.
-    }
-  }, []);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
 
-  const loadDiscovery = useCallback(async () => {
-    try {
-      const response = await fetch("/api/network/discovery", { cache: "no-store" });
-      const payload = (await response.json().catch(() => ({}))) as { devices?: DiscoveredRow[] };
-      if (response.ok) {
-        setDiscoveredDevices((payload.devices ?? []).filter((device) => device.status !== "ignored"));
+  const silentProbe = useCallback(
+    async (id: string) => {
+      if (probingRef.current.has(id)) return;
+      probingRef.current.add(id);
+      try {
+        const response = await fetch(`/api/network/routers/${id}/check`, { method: "POST" });
+        const payload = (await response.json().catch(() => ({}))) as {
+          pending?: boolean;
+          jobId?: string;
+        };
+        if (response.status === 202 && payload.pending && payload.jobId) {
+          for (let attempt = 0; attempt < 12; attempt += 1) {
+            await new Promise((resolve) => window.setTimeout(resolve, 1500));
+            const statusResponse = await fetch(
+              `/api/network/routers/${id}/check?jobId=${encodeURIComponent(payload.jobId)}`,
+              { cache: "no-store" },
+            );
+            const statusPayload = (await statusResponse.json().catch(() => ({}))) as { pending?: boolean };
+            if (!statusPayload.pending) break;
+          }
+        }
+      } catch {
+        // A quiet background check must not interrupt the operator.
+      } finally {
+        probingRef.current.delete(id);
+        await load();
       }
-    } catch {
-      // The router list must still load when discovery history is unavailable.
-    }
-  }, []);
+    },
+    [load],
+  );
 
   useEffect(() => {
     void load();
-    void loadCollectors();
-    void loadDiscovery();
-  }, [load, loadCollectors, loadDiscovery]);
+  }, [load]);
 
   useEffect(() => {
-    if (discoveryResult?.status !== "pending") return;
-    let attempts = 0;
     const timer = window.setInterval(() => {
-      attempts += 1;
-      void loadDiscovery();
-      if (attempts >= 15) window.clearInterval(timer);
-    }, 2000);
+      void load();
+      const now = Date.now();
+      for (const row of rowsRef.current) {
+        if (!row.isActive) continue;
+        const checked = row.healthCheckedAt ? new Date(row.healthCheckedAt).getTime() : 0;
+        if (now - checked > 20_000 && !probingRef.current.has(row.id)) {
+          void silentProbe(row.id);
+        }
+      }
+    }, 10_000);
     return () => window.clearInterval(timer);
-  }, [discoveryResult?.status, loadDiscovery]);
+  }, [load, silentProbe]);
+
+  useEffect(() => {
+    const now = Date.now();
+    for (const row of rows) {
+      if (!row.isActive) continue;
+      const checked = row.healthCheckedAt ? new Date(row.healthCheckedAt).getTime() : 0;
+      if (now - checked > 20_000 && !probingRef.current.has(row.id)) {
+        void silentProbe(row.id);
+      }
+    }
+  }, [rows, silentProbe]);
 
   const summary = useMemo(() => {
     const active = rows.filter((row) => row.isActive);
     return {
       total: rows.length,
-      working: active.filter((row) => row.healthStatus === "online").length,
-      offline: active.filter((row) => row.healthStatus === "offline").length,
-      unchecked: active.filter(
-        (row) => row.healthStatus !== "online" && row.healthStatus !== "offline" && row.healthStatus !== "degraded",
-      ).length,
+      online: active.filter((row) => routerState(row).label === "Online").length,
+      offline: active.filter((row) => routerState(row).label === "Offline").length,
     };
   }, [rows]);
 
@@ -328,37 +315,6 @@ export function RouterManagement({
       setDiscoveryError(cause instanceof Error ? cause.message : "The LAN scan could not run.");
     } finally {
       setDiscoveryBusy(false);
-    }
-  }
-
-  async function enrollCollector(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const siteId = collectorSiteId || sites[0]?.id || "";
-    if (!siteId) {
-      setCollectorError("Create a site before enrolling a collector.");
-      return;
-    }
-    setCollectorBusy(true);
-    setCollectorError(null);
-    setCollectorToken(null);
-    setNotice(null);
-    try {
-      const response = await fetch("/api/network/collectors", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ siteId, name: collectorName.trim() || "Site LAN agent" }),
-      });
-      const payload = (await response.json().catch(() => ({}))) as { token?: string; error?: string };
-      if (!response.ok || !payload.token) {
-        throw new Error(payload.error ?? "Could not enroll the collector.");
-      }
-      setCollectorToken(payload.token);
-      setCollectorName("Site LAN agent");
-      await loadCollectors();
-    } catch (cause) {
-      setCollectorError(cause instanceof Error ? cause.message : "Could not enroll the collector.");
-    } finally {
-      setCollectorBusy(false);
     }
   }
 
@@ -434,7 +390,7 @@ export function RouterManagement({
 
       setDraft(null);
       setNotice(draft.id ? "Router updated." : "Router added.");
-      await Promise.all([load(), loadDiscovery()]);
+      await load();
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save the router.");
@@ -450,18 +406,13 @@ export function RouterManagement({
     try {
       const response = await fetch(`/api/network/routers/${row.id}/check`, { method: "POST" });
       const payload = (await response.json().catch(() => ({}))) as {
-        summary?: string;
         error?: string;
-        detail?: string;
         pending?: boolean;
         jobId?: string;
+        reachable?: boolean | null;
       };
       if (!response.ok) throw new Error(payload.error ?? "The router check could not run.");
       if (response.status === 202 && payload.pending && payload.jobId) {
-        setNotice(
-          [payload.summary, payload.detail].filter(Boolean).join(" ") ||
-            "Check sent to the LAN agent. Waiting for it to report…",
-        );
         for (let attempt = 0; attempt < 25; attempt += 1) {
           await new Promise((resolve) => window.setTimeout(resolve, 2000));
           const statusResponse = await fetch(
@@ -470,27 +421,23 @@ export function RouterManagement({
           );
           const statusPayload = (await statusResponse.json().catch(() => ({}))) as {
             pending?: boolean;
-            summary?: string;
-            detail?: string;
             error?: string;
+            reachable?: boolean | null;
           };
           if (!statusResponse.ok) {
             throw new Error(statusPayload.error ?? "Could not read the router check result.");
           }
           if (!statusPayload.pending) {
-            setNotice(
-              [statusPayload.summary, statusPayload.detail].filter(Boolean).join(" ") ||
-                "Router check finished.",
-            );
+            if (statusPayload.reachable === false) setError("Router is offline.");
             await load();
             return;
           }
         }
-        setNotice("The LAN agent did not report in time. Press Check again.");
+        setError("Router check timed out.");
         await load();
         return;
       }
-      setNotice([payload.summary, payload.detail].filter(Boolean).join(" ") || "Router check finished.");
+      if (payload.reachable === false) setError("Router is offline.");
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The router check could not run.");
@@ -620,16 +567,10 @@ export function RouterManagement({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <SummaryCard label="Routers" value={summary.total} hint="Registered in this workspace" />
-        <SummaryCard label="Working" value={summary.working} hint="Answered the last check" tone="ok" />
-        <SummaryCard
-          label="Offline"
-          value={summary.offline}
-          hint={summary.offline > 0 ? "Cannot be reached" : "None reported offline"}
-          tone={summary.offline > 0 ? "danger" : "muted"}
-        />
-        <SummaryCard label="Not checked" value={summary.unchecked} hint="Press Check on a router" tone="muted" />
+      <div className="grid grid-cols-3 overflow-hidden rounded-2xl border border-platform-line bg-platform-panel">
+        <SummaryCard label="Routers" value={summary.total} />
+        <SummaryCard label="Online" value={summary.online} tone="ok" />
+        <SummaryCard label="Offline" value={summary.offline} tone={summary.offline > 0 ? "danger" : "muted"} />
       </div>
 
       {error ? <FormError message={error} /> : null}
@@ -641,95 +582,8 @@ export function RouterManagement({
 
       {canManage ? (
         <Panel
-          title="Local discovery agent"
-          description="Discovery must run on the site LAN. Enroll a collector for a site, start the Go gateway on that LAN with the token, then choose the site and scan. The router is not changed."
-        >
-          {collectors.length === 0 ? (
-            <p className="text-[12.5px] text-platform-muted">
-              No collector enrolled yet. Create one below, then start it on the LAN host.
-            </p>
-          ) : (
-            <div className="divide-y divide-platform-line rounded-xl border border-platform-line">
-              {collectors.map((collector) => (
-                <div key={collector.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-platform-ink">{collector.name}</div>
-                    <div className="mt-0.5 text-[11px] text-platform-faint">
-                      {sites.find((site) => site.id === collector.siteId)?.name ?? "Unknown site"}
-                      {" · "}Token {collector.tokenPrefix}…{" · "}{collectorSeenAt(collector.lastSeenAt)}
-                      {collector.version ? ` · ${collector.version}` : ""}
-                    </div>
-                  </div>
-                  <StatusPill tone={collector.status === "online" ? "ok" : collector.status === "pending" ? "warn" : "neutral"}>
-                    {collector.status}
-                  </StatusPill>
-                </div>
-              ))}
-            </div>
-          )}
-          <form onSubmit={(event) => void enrollCollector(event)} className="mt-3 flex flex-wrap items-end gap-2">
-            <label className="min-w-[160px]">
-              <span className="mb-1.5 block text-[12px] font-medium text-platform-muted">Site</span>
-              <select
-                required
-                value={collectorSiteId || sites[0]?.id || ""}
-                onChange={(event) => setCollectorSiteId(event.target.value)}
-                className={FIELD}
-              >
-                <option value="">Choose a site</option>
-                {sites.map((site) => (
-                  <option key={site.id} value={site.id}>{site.name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="min-w-[180px] flex-1">
-              <span className="mb-1.5 block text-[12px] font-medium text-platform-muted">Collector name</span>
-              <input
-                required
-                value={collectorName}
-                onChange={(event) => setCollectorName(event.target.value)}
-                placeholder="Site LAN agent"
-                className={FIELD}
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={collectorBusy || sites.length === 0}
-              className={`${shellTokens.buttonSecondary} ${platformFocusRing} disabled:cursor-not-allowed disabled:opacity-50`}
-            >
-              {collectorBusy ? "Enrolling…" : "Create collector token"}
-            </button>
-          </form>
-          {collectorError ? (
-            <div className="mt-3">
-              <FormError message={collectorError} />
-            </div>
-          ) : null}
-          {collectorToken ? (
-            <div className="mt-3 rounded-xl border border-platform-warn/35 bg-platform-warn/10 px-3 py-3 text-[12.5px] text-platform-ink">
-              <p className="font-semibold">Copy this token now. It is shown once and cannot be read again.</p>
-              <code className="mt-2 block break-all rounded-lg border border-platform-line bg-platform-panel px-3 py-2 font-mono text-[12px]">
-                {collectorToken}
-              </code>
-              <p className="mt-2 text-[12px] text-platform-muted">
-                On the LAN host, set TENVIK_COLLECTOR_PLATFORM_URL to this platform address and TENVIK_COLLECTOR_TOKEN to this token, then start tenvik-router-gateway.
-              </p>
-              <button
-                type="button"
-                onClick={() => setCollectorToken(null)}
-                className={`mt-2 ${shellTokens.buttonSecondary} ${platformFocusRing}`}
-              >
-                I copied the token
-              </button>
-            </div>
-          ) : null}
-        </Panel>
-      ) : null}
-
-      {canManage ? (
-        <Panel
-          title="Find MikroTiks on your LAN"
-          description="Run a private-range sweep through the local agent. Choose the site that has an online collector; the scan does not change the router."
+          title="Find MikroTik routers"
+          description="Scan this site's local network. The scan does not change any router."
         >
           <form onSubmit={(event) => void runScan(event)} className="flex flex-wrap items-end gap-2 border-b border-platform-line pb-3">
             <label className="min-w-[170px]">
@@ -772,8 +626,7 @@ export function RouterManagement({
             <div className="mt-3 space-y-2">
               {discoveryResult.status === "pending" ? (
                 <p className="text-[12.5px] text-platform-muted">
-                  {discoveryResult.collectors?.[0]?.detail ?? "Scan queued for the local collector."}
-                  {" "}The agent will report when it finishes. Press Refresh after a few seconds.
+                  Scanning the local network…
                 </p>
               ) : (
                 <p className="text-[12.5px] text-platform-muted">
@@ -826,60 +679,8 @@ export function RouterManagement({
       ) : null}
 
       <Panel
-        title="Discovered on the LAN"
-        description="Devices reported by the local collector. Pick one to prefill the Add router form; discovery does not change the router."
-      >
-        {discoveredDevices.length === 0 ? (
-          <p className="text-[12.5px] text-platform-muted">No devices reported yet.</p>
-        ) : (
-          <div className="divide-y divide-platform-line rounded-xl border border-platform-line">
-            {discoveredDevices.map((device) => (
-              <div key={device.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
-                <div className="min-w-0">
-                  <div className="text-[13px] font-semibold text-platform-ink">
-                    {device.hostname ?? device.model ?? "MikroTik router"}
-                  </div>
-                  <div className="mt-0.5 text-[12px] text-platform-muted">
-                    <span className="font-mono">
-                      {device.ipAddress ?? (device.macAddress ? `MAC ${device.macAddress}` : "unknown address")}
-                    </span>
-                    {device.ipAddress && device.macAddress ? ` · MAC ${device.macAddress}` : ""}
-                    {device.model ? ` · ${device.model}` : ""}
-                    {device.osVersion ? ` · RouterOS ${device.osVersion}` : ""}
-                    {device.apiPort ? ` · API ${device.apiPort}` : ""}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-platform-faint">
-                    {discoveredRegistered(device)
-                      ? "Already registered"
-                      : device.ipAddress
-                        ? "Ready to add"
-                        : "Found by MNDP without an IPv4 address. Platform API checks need an IP address or MAC-layer management."}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => pickDiscovered(device)}
-                  disabled={!canManage || discoveredRegistered(device) || sites.length === 0 || !device.ipAddress}
-                  title={
-                    sites.length === 0
-                      ? "Create a site first"
-                      : !device.ipAddress
-                        ? "API checks need an IP address or MAC-layer management"
-                        : undefined
-                  }
-                  className={`${shellTokens.buttonSecondary} ${platformFocusRing} disabled:cursor-not-allowed disabled:opacity-50`}
-                >
-                  Use this router
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </Panel>
-
-      <Panel
         title="Registered routers"
-        description="Routers are MikroTik devices assigned to a site. Check reads RouterOS live and saves the result."
+        description="MikroTik routers at your sites. Status updates by itself."
         actions={
           canManage ? (
             <button
@@ -934,18 +735,9 @@ export function RouterManagement({
               <option value="none">No site</option>
             </select>
           </label>
-          <button
-            type="button"
-            onClick={() =>
-              void Promise.all([load(), loadCollectors(), loadDiscovery()])
-            }
-            disabled={loading}
-            className={`${shellTokens.buttonSecondary} ${platformFocusRing} disabled:opacity-50`}
-          >
-            {loading ? "Refreshing…" : "Refresh"}
-          </button>
-          <span className="ml-auto text-[12px] text-platform-faint">
-            {filtered.length} of {rows.length}
+          <span className="ml-auto flex items-center gap-1.5 text-[12px] text-platform-faint">
+            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-platform-ok" />
+            Live · {filtered.length} of {rows.length}
           </span>
         </div>
 

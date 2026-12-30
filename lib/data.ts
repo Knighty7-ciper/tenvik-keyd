@@ -123,6 +123,8 @@ export interface SubscriberListFilters {
   billing?: string;
   /** Exact subscription ids, used when a computed metric picks the rows. */
   ids?: string[];
+  /** Order the list: newest | name | account | package | paid_until. */
+  sort?: string;
 }
 
 /**
@@ -181,11 +183,22 @@ export async function listSubscribers(
       : {}),
   };
 
+  const orderBy: Prisma.SubscriptionOrderByWithRelationInput =
+    filters.sort === "name"
+      ? { customer: { fullName: "asc" } }
+      : filters.sort === "account"
+        ? { customer: { accountNumber: "asc" } }
+        : filters.sort === "package"
+          ? { plan: { name: "asc" } }
+          : filters.sort === "paid_until"
+            ? { currentPeriodEnd: "asc" }
+            : { updatedAt: "desc" };
+
   return withTenant(session.tenantId, (tx) =>
     tx.subscription.findMany({
       where,
       take: limit,
-      orderBy: { updatedAt: "desc" },
+      orderBy,
       include: {
         customer: true,
         plan: true,

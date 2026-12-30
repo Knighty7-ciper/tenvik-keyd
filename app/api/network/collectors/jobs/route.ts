@@ -66,6 +66,8 @@ export async function GET(request: Request) {
           ...(job.action ? { action: job.action } : {}),
           ...(job.account ? { account: job.account } : {}),
           ...(job.profile ? { profile: job.profile } : {}),
+          ...(job.operation ? { operation: job.operation } : {}),
+          ...(job.options ? { options: job.options } : {}),
         }
       : null,
   });

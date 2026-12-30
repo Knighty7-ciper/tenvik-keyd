@@ -73,6 +73,8 @@ export function describeSubscriberStatus(input: {
       return { label: "Expired", tone: "danger" };
     case "cancelled":
       return { label: "Cancelled", tone: "neutral" };
+    case "deleted":
+      return { label: "Deleted", tone: "neutral" };
     default:
       return {
         label: input.status.replace(/_/g, " ") || "Unknown",

@@ -11,11 +11,10 @@ import { SubscriberEditForm } from "@/components/subscriber-edit-form";
 import { RadiusReadBack } from "@/components/radius-readback";
 import { load, loadTogether } from "@/lib/safe-load";
 import { SubscriberConnection } from "@/components/subscriber-connection";
-import { DetailTabs } from "@/components/console/detail-tabs";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { SubscriberActionsMenu } from "@/components/console/subscriber-actions-menu";
 import { PlanDialog } from "@/components/console/plan-dialog";
 import { DangerZone } from "@/components/console/danger-zone";
-import { parseDetailTab } from "@/lib/console/tabs";
 import {
   accessTypeLabel,
   describeSubscriberStatus,
@@ -85,11 +84,10 @@ export default async function SubscriberDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; renewed?: string; message?: string }>;
+  searchParams: Promise<{ renewed?: string; message?: string }>;
 }) {
   const { id } = await params;
-  const { tab, renewed, message } = await searchParams;
-  const activeTab = parseDetailTab(tab);
+  const { renewed, message } = await searchParams;
 
   const session = await requireStaff(`/dashboard/subscribers/${id}`);
 
@@ -261,12 +259,39 @@ export default async function SubscriberDetailPage({
 
   const trialDays = sub.trialEndsAt ? trialDaysRemaining(sub.trialEndsAt) : null;
   const expiry = formatExpiry(sub.currentPeriodEnd);
-  const status = describeSubscriberStatus({
+  const liveSessionRead = await load(
+    withTenant(session.tenantId, (tx) =>
+      tx.networkSessionLog.findFirst({
+        where: {
+          tenantId: session.tenantId,
+          subscriberId: sub.id,
+          endedAt: null,
+          startedAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) },
+        },
+        select: { id: true },
+      }),
+    ),
+  );
+  const liveSession = liveSessionRead.ok ? liveSessionRead.value : null;
+  const baseStatus = describeSubscriberStatus({
     status: sub.status,
     isTrial: sub.isTrial,
     suspendReason: sub.suspendReason,
     trialDays,
   });
+  const status = sub.isTrial
+    ? baseStatus
+    : sub.status === "deleted" || sub.status === "cancelled"
+      ? { label: "Deleted", tone: "neutral" as const }
+      : sub.status === "suspended" || sub.status === "pending"
+        ? baseStatus
+        : sub.currentPeriodEnd.getTime() <= Date.now()
+          ? { label: "Expired", tone: "danger" as const }
+          : liveSession
+            ? { label: "Online", tone: "ok" as const }
+            : sub.status === "active" || sub.status === "grace"
+              ? { label: "Offline", tone: "neutral" as const }
+              : baseStatus;
 
   const daysSinceInstall = Math.max(
     0,
@@ -316,6 +341,7 @@ export default async function SubscriberDetailPage({
 
   return (
     <div className="space-y-5">
+      <AutoRefresh />
       <header>
         {backLink}
 
@@ -399,18 +425,9 @@ export default async function SubscriberDetailPage({
           </p>
         ) : null}
 
-        <div className="mt-5">
-          <DetailTabs
-            id={sub.id}
-            active={activeTab}
-            canEdit={canManage}
-            canViewBilling={canViewBilling}
-          />
-        </div>
       </header>
 
-      {activeTab === "overview" ? (
-        <>
+      <>
           <div
             className={`grid items-start gap-4 ${
               canViewBilling ? "lg:grid-cols-3" : "lg:grid-cols-2"
@@ -525,10 +542,9 @@ export default async function SubscriberDetailPage({
               accountNumber={sub.customer.accountNumber}
             />
           ) : null}
-        </>
-      ) : null}
+      </>
 
-      {activeTab === "billing" && !canViewBilling ? (
+      {!canViewBilling ? (
         <Panel>
           <EmptyState
             title="Bills are not available for your role"
@@ -537,7 +553,7 @@ export default async function SubscriberDetailPage({
         </Panel>
       ) : null}
 
-      {activeTab === "billing" && canViewBilling ? (
+      {canViewBilling ? (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <Panel title="Bills">
             <DataTable
@@ -650,7 +666,7 @@ export default async function SubscriberDetailPage({
         </div>
       ) : null}
 
-      {activeTab === "network" ? (
+      <>
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <SubscriberConnection subscriptionId={sub.id} />
 
@@ -742,10 +758,9 @@ export default async function SubscriberDetailPage({
             <RadiusReadBack subscriptionId={sub.id} />
           </Panel>
         </div>
-      ) : null}
+      </>
 
-      {activeTab === "edit" ? (
-        canManage ? (
+      {canManage ? (
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <Panel
               title="Customer and connection details"
@@ -810,14 +825,6 @@ export default async function SubscriberDetailPage({
               </div>
             </Panel>
           </div>
-        ) : (
-          <Panel>
-            <EmptyState
-              title="View only"
-              message="Only staff who manage subscribers can edit this account."
-            />
-          </Panel>
-        )
       ) : null}
     </div>
   );

@@ -1,21 +1,14 @@
 import { NextResponse } from "next/server";
 import { json } from "@/lib/http";
 import { apiPermission } from "@/lib/auth";
-import { resolveRouter } from "@/lib/network/router-target";
-import { RouterOsClient } from "@/lib/network/routeros";
-import {
-  gatewayRouterRead,
-  routerGatewayConfigured,
-  type GatewayHotspotLiveData,
-} from "@/lib/network/router-gateway";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 
 export const dynamic = "force-dynamic";
 
 /**
- * The live hotspot state of one router, read over the RouterOS API.
- *
- * Read-only, and useful before a change: the console needs the interface
- * names the router actually has, and whether a hotspot is already running.
+ * Read the live hotspot state through the online LAN agent at the router's
+ * site. The agent does the RouterOS read on the private network; no cloud
+ * socket is opened to the router.
  */
 export async function GET(req: Request) {
   const auth = await apiPermission("manageNetwork");
@@ -28,69 +21,32 @@ export async function GET(req: Request) {
     return json({ error: "which router?" }, { status: 400 });
   }
 
-  const resolved = await resolveRouter(auth.session.tenantId, nasDeviceId);
-  if (!resolved.ok) {
-    return json({ error: resolved.error, detail: resolved.detail }, { status: resolved.status });
-  }
-
-  const router = resolved.router;
-
-  if (routerGatewayConfigured()) {
-    try {
-      const live = await gatewayRouterRead<GatewayHotspotLiveData>({
-        host: router.host,
-        port: router.apiPort,
-        username: router.username,
-        password: router.password,
-        operation: "hotspot_live",
-      });
-      return json({
-        ok: true,
-        router: { id: router.id, name: router.name, host: router.host },
-        ...live,
-      });
-    } catch (error) {
-      return json(
-        {
-          ok: false,
-          error:
-            error instanceof Error
-              ? error.message
-              : "the router did not answer the RouterOS API",
-        },
-        { status: 502 },
-      );
-    }
-  }
-
-  const client = new RouterOsClient({
-    host: router.host,
-    port: router.apiPort,
-    username: router.username,
-    password: router.password,
-    timeoutMs: 10000,
+  const outcome = await runAgentRouterOperation({
+    tenantId: auth.session.tenantId,
+    routerId: nasDeviceId,
+    operation: "hotspot_live",
+    waitMs: 20_000,
   });
 
-  try {
-    await client.login();
-    const live = await client.readHotspotLive();
-    return json({
-      ok: true,
-      router: { id: router.id, name: router.name, host: router.host },
-      ...live,
-    });
-  } catch (error) {
+  if (!outcome.ok) {
     return json(
       {
         ok: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "the router did not answer the RouterOS API",
+        error: outcome.detail,
+        router: { id: nasDeviceId, name: outcome.routerName },
       },
       { status: 502 },
     );
-  } finally {
-    client.close();
   }
+
+  const data = (outcome.result.data ?? {}) as Record<string, unknown>;
+  return json({
+    ok: true,
+    router: { id: nasDeviceId, name: outcome.routerName },
+    interfaces: data.interfaces ?? [],
+    servers: data.servers ?? [],
+    profiles: data.profiles ?? [],
+    pools: data.pools ?? [],
+    activeSessions: data.activeSessions ?? 0,
+  });
 }
