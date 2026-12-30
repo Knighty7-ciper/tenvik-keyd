@@ -34,7 +34,7 @@ export default async function NetworkPage({
     <div className="space-y-5">
       <PageHeader
         title="Routers"
-        description="Add MikroTik routers, assign each one to a site and check whether it is working."
+        description="MikroTik routers at your sites. Status updates by itself."
         actions={
           <Link
             href="/dashboard/sites"

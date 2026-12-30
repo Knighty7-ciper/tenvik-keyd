@@ -11,11 +11,14 @@ import { load, loadTogether } from "@/lib/safe-load";
 import {
   METRICS,
   countMetric,
+  matchesMetric,
   selectMetric,
+  subscriberState,
   type SubscriberFacts,
   type SubscriberMetric,
 } from "@/lib/subscriber-metrics";
 import { SubscriberRowActions } from "@/components/subscriber-row-actions";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { formatMoney } from "@/lib/analytics";
 import {
   accessTypeLabel,
@@ -42,15 +45,19 @@ type AccessAccountRow = Awaited<ReturnType<typeof loadAccessAccounts>>[number];
 const FIELD =
   "rounded-xl border border-platform-line bg-platform-panel px-3 py-2 text-[13px] text-platform-ink placeholder:text-platform-faint outline-none transition focus:border-platform-accent focus:ring-2 focus:ring-platform-accent/15";
 
+type SummaryKey = "total" | SubscriberMetric;
+
 const SUMMARY_CARDS: Array<{
-  key: SubscriberMetric;
+  key: SummaryKey;
   label: string;
-  tone: "ok" | "info" | "warn" | "danger";
+  tone: "ok" | "info" | "warn" | "danger" | "neutral";
 }> = [
-  { key: "online", label: "On now", tone: "ok" },
-  { key: "active_subscription", label: "Active", tone: "info" },
-  { key: "expiring_4_days", label: "Ends in 4 days", tone: "warn" },
+  { key: "total", label: "Total", tone: "info" },
+  { key: "online", label: "Online", tone: "ok" },
+  { key: "offline", label: "Offline", tone: "neutral" },
   { key: "expired", label: "Expired", tone: "danger" },
+  { key: "dormant", label: "Dormant", tone: "warn" },
+  { key: "deleted", label: "Deleted", tone: "neutral" },
 ];
 
 const SUMMARY_DOT: Record<string, string> = {
@@ -58,19 +65,47 @@ const SUMMARY_DOT: Record<string, string> = {
   info: "bg-platform-accent",
   warn: "bg-platform-warn",
   danger: "bg-platform-danger",
+  neutral: "bg-platform-faint",
 };
+
+const SORT_OPTIONS = [
+  ["newest", "Newest first"],
+  ["name", "Name (A–Z)"],
+  ["account", "Account number"],
+  ["package", "Package"],
+  ["paid_until", "Paid until (soonest)"],
+] as const;
 
 function sentenceCase(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+function displayStatus(
+  fact: SubscriberFacts | undefined,
+  row: SubscriberRow,
+  now: Date,
+) {
+  if (fact) return subscriberState(fact, now);
+  return describeSubscriberStatus({
+    status: row.status,
+    isTrial: row.isTrial,
+    suspendReason: row.suspendReason,
+    trialDays: row.trialEndsAt ? trialDaysRemaining(row.trialEndsAt) : null,
+  });
+}
+
 function matchesStatusFact(
   fact: SubscriberFacts,
   status: string | undefined,
+  now: Date,
 ): boolean {
   if (!status || status === "all") return true;
+  if (status === "online" || status === "offline" || status === "expired" || status === "dormant" || status === "deleted") {
+    return matchesMetric(fact, status, now);
+  }
   if (status === "trial") return fact.isTrial;
-  if (status === "active") return fact.status === "active" && !fact.isTrial;
+  if (status === "suspended") return fact.status === "suspended";
+  if (status === "pending") return fact.status === "pending";
   return fact.status === status;
 }
 
@@ -84,9 +119,11 @@ export default async function SubscribersPage({
     site?: string;
     billing?: string;
     accessType?: string;
+    sort?: string;
   }>;
 }) {
-  const { q, status, metric, site, billing, accessType } = await searchParams;
+  const { q, status, metric, site, billing, accessType, sort } = await searchParams;
+  const activeSort = SORT_OPTIONS.some(([value]) => value === sort) ? sort! : "newest";
   const session = await requireStaff("/dashboard/subscribers");
   const canManage = can(session.role, "manageSubscribers");
 
@@ -98,7 +135,7 @@ export default async function SubscribersPage({
   const header = (
     <PageHeader
       title="Subscribers"
-      description="People with internet service on this account."
+      description="Every subscriber on record: online, offline, expired, dormant and deleted."
       actions={
         canManage ? (
           <Link
@@ -141,17 +178,21 @@ export default async function SubscribersPage({
 
   const now = new Date();
 
-  const activeMetric: SubscriberMetric =
-    METRICS.some((entry) => entry.key === metric) || metric === "all"
-      ? (metric as SubscriberMetric)
-      : "all";
+  const activeMetric: SummaryKey =
+    metric === "total"
+      ? "total"
+      : METRICS.some((entry) => entry.key === metric) || metric === "all"
+        ? (metric as SubscriberMetric)
+        : "all";
 
   const summaryFacts =
     accessType && accessType !== "all"
       ? allFacts.filter((fact) => fact.accessType === accessType)
       : allFacts;
   const inMetric = new Set(
-    selectMetric(allFacts, activeMetric, now).map((fact) => fact.id),
+    activeMetric === "all" || activeMetric === "total"
+      ? allFacts.map((fact) => fact.id)
+      : selectMetric(allFacts, activeMetric, now).map((fact) => fact.id),
   );
 
   const sites = Array.from(
@@ -167,8 +208,8 @@ export default async function SubscribersPage({
 
   const needle = q?.trim().toLowerCase() ?? "";
   const matchesFilters = (fact: SubscriberFacts): boolean => {
-    if (activeMetric !== "all" && !inMetric.has(fact.id)) return false;
-    if (!matchesStatusFact(fact, status)) return false;
+    if (activeMetric !== "all" && activeMetric !== "total" && !inMetric.has(fact.id)) return false;
+    if (!matchesStatusFact(fact, status, now)) return false;
     if (accessType && accessType !== "all" && fact.accessType !== accessType) return false;
     if (site && site !== "all" && fact.siteId !== site) return false;
     if (billing === "staff" && !fact.isStaff) return false;
@@ -184,19 +225,15 @@ export default async function SubscribersPage({
       fact.siteName ?? "",
     ].some((value) => value.toLowerCase().includes(needle));
   };
-  const matchingCount = allFacts.filter(matchesFilters).length;
+  const matchingFacts = allFacts.filter(matchesFilters);
+  const matchingCount = matchingFacts.length;
 
-  // The list itself is filtered in SQL so old subscribers past the first
-  // page are still found by search and by the other filters.
+  // The list is ordered in SQL from the same set the totals counted.
   const listFilters: SubscriberListFilters = {
-    q,
-    status,
-    siteId: site,
-    accessType,
-    billing,
-    ids: activeMetric === "all" ? undefined : Array.from(inMetric),
+    ids: matchingFacts.map((fact) => fact.id),
+    sort: activeSort,
   };
-  const rowsLoaded = await load(listSubscribers(session, 100, listFilters));
+  const rowsLoaded = await load(listSubscribers(session, 200, listFilters));
   if (!rowsLoaded.ok) {
     return (
       <div className="space-y-5">
@@ -219,9 +256,10 @@ export default async function SubscribersPage({
     );
   }
   const filtered = rowsLoaded.value;
+  const factsById = new Map(allFacts.map((fact) => [fact.id, fact]));
 
   const metricLabel =
-    activeMetric === "all"
+    activeMetric === "all" || activeMetric === "total"
       ? null
       : METRICS.find((entry) => entry.key === activeMetric)?.label ?? activeMetric;
   const filterCount =
@@ -229,10 +267,11 @@ export default async function SubscribersPage({
     (site && site !== "all" ? 1 : 0) +
     (billing && billing !== "all" ? 1 : 0) +
     (accessType && accessType !== "all" ? 1 : 0);
-  const hasFilters = Boolean(needle) || activeMetric !== "all" || filterCount > 0;
+  const hasFilters = Boolean(needle) || (activeMetric !== "all" && activeMetric !== "total") || filterCount > 0;
 
   return (
     <div className="space-y-5">
+      <AutoRefresh />
       <PageHeader
         title="Subscribers"
         description="People with internet service on this account."
@@ -265,27 +304,28 @@ export default async function SubscribersPage({
         }
       />
 
-      <section aria-label="Subscriber totals" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <section
+        aria-label="Subscriber totals"
+        className="grid grid-cols-2 overflow-hidden rounded-2xl border border-platform-line bg-platform-panel sm:grid-cols-3 lg:grid-cols-6"
+      >
         {SUMMARY_CARDS.map((card) => {
           const active = activeMetric === card.key;
-          const count = countMetric(summaryFacts, card.key, now);
+          const count = card.key === "total" ? summaryFacts.length : countMetric(summaryFacts, card.key, now);
           return (
             <Link
               key={card.key}
               href={active ? "/dashboard/subscribers" : `?metric=${card.key}`}
               scroll={false}
               aria-current={active ? "true" : undefined}
-              className={`rounded-2xl border bg-platform-panel p-4 shadow-console transition-colors ${platformFocusRing} ${
-                active
-                  ? "border-platform-accent ring-1 ring-platform-accent/25"
-                  : "border-platform-line hover:border-platform-accent/45"
+              className={`border-b border-r border-platform-line px-4 py-3.5 transition-colors last:border-r-0 ${platformFocusRing} ${
+                active ? "bg-platform-accent/[0.07]" : "hover:bg-platform-elevated/60"
               }`}
             >
-              <span className="flex items-center gap-2 text-[12.5px] font-medium text-platform-muted">
+              <span className="flex items-center gap-2 text-[12px] font-medium text-platform-muted">
                 <span aria-hidden className={`h-2 w-2 rounded-full ${SUMMARY_DOT[card.tone]}`} />
                 {card.label}
               </span>
-              <span className="mt-2 block text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-platform-ink">
+              <span className="mt-1.5 block text-[24px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-platform-ink">
                 {count.toLocaleString("en-GB")}
               </span>
             </Link>
@@ -313,7 +353,7 @@ export default async function SubscribersPage({
               type="submit"
               className={`${shellTokens.buttonSecondary} shrink-0 px-4 ${platformFocusRing}`}
             >
-              Search
+              Apply
             </button>
           </div>
 
@@ -328,12 +368,14 @@ export default async function SubscribersPage({
               >
                 {[
                   ["all", "All statuses"],
-                  ["active", "Active"],
+                  ["online", "Online now"],
+                  ["offline", "Offline"],
+                  ["expired", "Expired"],
+                  ["dormant", "Dormant"],
+                  ["deleted", "Deleted"],
                   ["trial", "Trial"],
                   ["suspended", "Suspended or paused"],
-                  ["expired", "Expired"],
                   ["pending", "Pending"],
-                  ["cancelled", "Cancelled"],
                 ].map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
@@ -389,6 +431,20 @@ export default async function SubscribersPage({
               </select>
             </label>
 
+            <label>
+              <span className="sr-only">Sort</span>
+              <select
+                name="sort"
+                defaultValue={activeSort}
+                className={FIELD}
+                aria-label="Sort"
+              >
+                {SORT_OPTIONS.map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+
             {hasFilters ? (
               <Link
                 href="/dashboard/subscribers"
@@ -399,7 +455,7 @@ export default async function SubscribersPage({
             ) : null}
           </div>
 
-          {activeMetric !== "all" && metricLabel ? (
+          {metricLabel ? (
             <p className="text-[12.5px] text-platform-muted">
               Showing: <span className="font-medium text-platform-ink">{metricLabel}</span>
             </p>
@@ -447,6 +503,8 @@ export default async function SubscribersPage({
                 <SubscriberCard
                   key={subscriber.id}
                   subscriber={subscriber}
+                  fact={factsById.get(subscriber.id) ?? null}
+                  now={now}
                   accessAccount={accountsBySubscription.get(subscriber.id) ?? null}
                   canManage={canManage}
                 />
@@ -494,12 +552,7 @@ export default async function SubscribersPage({
                     key: "status",
                     header: "Status",
                     render: (row) => {
-                      const statusInfo = describeSubscriberStatus({
-                        status: row.status,
-                        isTrial: row.isTrial,
-                        suspendReason: row.suspendReason,
-                        trialDays: row.trialEndsAt ? trialDaysRemaining(row.trialEndsAt) : null,
-                      });
+                      const statusInfo = displayStatus(factsById.get(row.id), row, now);
                       return <StatusPill tone={statusInfo.tone}>{statusInfo.label}</StatusPill>;
                     },
                   },
@@ -586,20 +639,19 @@ export default async function SubscribersPage({
 
 function SubscriberCard({
   subscriber: row,
+  fact,
+  now,
   accessAccount,
   canManage,
 }: {
   subscriber: SubscriberRow;
+  fact: SubscriberFacts | null;
+  now: Date;
   accessAccount: AccessAccountRow | null;
   canManage: boolean;
 }) {
   const expiry = formatExpiry(row.currentPeriodEnd);
-  const status = describeSubscriberStatus({
-    status: row.status,
-    isTrial: row.isTrial,
-    suspendReason: row.suspendReason,
-    trialDays: row.trialEndsAt ? trialDaysRemaining(row.trialEndsAt) : null,
-  });
+  const status = displayStatus(fact ?? undefined, row, now);
   const provision = accessAccount ? describeProvision(accessAccount) : null;
   const provisionClass: Record<string, string> = {
     good: "text-platform-ok",

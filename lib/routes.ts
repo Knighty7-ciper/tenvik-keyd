@@ -602,6 +602,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/dashboard/customers",
     label: "Customers",
+    hidden: true,
     group: "Daily work",
     access: "authenticated",
     roles: ["admin", "manager", "technician", "accountant"],

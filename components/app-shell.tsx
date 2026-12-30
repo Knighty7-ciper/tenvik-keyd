@@ -4,16 +4,15 @@
  * Tenvik operator workspace shell.
  *
  * A light, clear service-desk layout: the operator's own brand and the
- * workspace switcher in the top bar, one search box, a quick "Add
- * subscriber" button, and a flat sidebar with every permitted task visible.
- * Groups are always open, because staff should not have to hunt inside
- * collapsible sections.
+ * workspace switcher in the top bar, one search box and a flat sidebar with
+ * every permitted task visible. Groups are always open, because staff should
+ * not have to hunt inside collapsible sections.
  */
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { can, matchRoute, navFor, type StaffRole } from "@/lib/routes";
+import { matchRoute, navFor, type StaffRole } from "@/lib/routes";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { MobileNav } from "@/components/console/mobile-nav";
 import { NavIcon } from "@/components/console/nav-icon";
@@ -88,7 +87,6 @@ export function AppShell({
     : (nameParts[0] ?? "T").slice(0, 2)
   ).toUpperCase();
   const pathname = usePathname();
-  const canAddSubscriber = can(role, "manageSubscribers");
   const roleCanOpen = (path: string) => {
     const route = matchRoute(path);
     return !route?.roles || route.roles.includes(role);
@@ -219,25 +217,6 @@ export function AppShell({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {canAddSubscriber ? (
-            <Link
-              href="/dashboard/subscribers/new"
-              className={`${shellTokens.buttonPrimary} hidden lg:inline-flex ${platformFocusRing}`}
-            >
-              <svg
-                aria-hidden
-                viewBox="0 0 20 20"
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-              >
-                <path d="M10 4.5v11M4.5 10h11" />
-              </svg>
-              Add subscriber
-            </Link>
-          ) : null}
           <ThemeToggle />
           <div ref={profileMenuRef} className="relative">
             <button

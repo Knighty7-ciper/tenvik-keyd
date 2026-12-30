@@ -351,12 +351,13 @@ export function SubscriberForm({
           </Field>
           <Field
             label="Account number"
-            hint="Used on the bill. Keep this number or type your own."
+            hint="Your own number for this customer. Any format is fine; it must be unique."
           >
             <input
               name="accountNumber"
+              required
               defaultValue={nextAccountNumber}
-              placeholder="ACC-0009"
+              placeholder="e.g. TEN-001 or 0712345678"
               className={`${FIELD} font-mono`}
             />
           </Field>

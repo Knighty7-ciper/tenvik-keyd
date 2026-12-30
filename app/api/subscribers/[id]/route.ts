@@ -429,9 +429,8 @@ export async function POST(
     }
 
     case "delete": {
-      // Remove network access first, then delete the subscription row so the
-      // subscriber disappears from the active subscriber list. The customer,
-      // invoices, payments and ledger history stay attached to the customer.
+      // Remove network access first. Keep the subscription row as a deleted
+      // record so the operator can still see who was removed and when.
       const removed = await deleteAccessAccount({
         tenantId: auth.session.tenantId,
         actor,
@@ -441,55 +440,20 @@ export async function POST(
       const deleted = await withTenant(auth.session.tenantId, async (tx) => {
         const subscription = await tx.subscription.findFirst({
           where: { id, tenantId: auth.session.tenantId },
-          select: { id: true, radiusUsername: true },
+          select: { id: true, radiusUsername: true, status: true },
         });
         if (!subscription) return null;
+        if (subscription.status === "deleted") return subscription;
 
-        // Preserve billing and network evidence while releasing the foreign
-        // keys that would otherwise block deleting the subscription row.
-        await tx.invoice.updateMany({
-          where: { tenantId: auth.session.tenantId, subscriptionId: id },
-          data: { subscriptionId: null },
-        });
-        await tx.paymentIntent.updateMany({
-          where: { tenantId: auth.session.tenantId, subscriptionId: id },
-          data: { subscriptionId: null },
-        });
-        await tx.networkSessionLog.updateMany({
-          where: { tenantId: auth.session.tenantId, subscriberId: id },
-          data: { subscriberId: null },
-        });
-        await tx.ipAllocation.updateMany({
-          where: { tenantId: auth.session.tenantId, subscriptionId: id },
-          data: { subscriptionId: null },
-        });
-        await tx.agentSale.updateMany({
-          where: { tenantId: auth.session.tenantId, subscriptionId: id },
-          data: { subscriptionId: null },
-        });
-        await tx.technicianJob.updateMany({
-          where: { tenantId: auth.session.tenantId, subscriptionId: id },
-          data: { subscriptionId: null },
-        });
-        await tx.usageRollup.deleteMany({
-          where: { tenantId: auth.session.tenantId, subscriptionId: id },
-        });
-        await tx.usageAlert.deleteMany({
-          where: { tenantId: auth.session.tenantId, subscriptionId: id },
-        });
-        await tx.radiusProvision.deleteMany({
-          where: { tenantId: auth.session.tenantId, subscriptionId: id },
-        });
-        await tx.fairUseEnforcementState.deleteMany({
-          where: { tenantId: auth.session.tenantId, subscriptionId: id },
-        });
-        await tx.jobQueue.deleteMany({
-          where: {
-            tenantId: auth.session.tenantId,
-            idempotencyKey: `provision:${id}`,
+        // Release the login name so a new subscriber can use it later.
+        await tx.subscription.update({
+          where: { id },
+          data: {
+            status: "deleted",
+            endedAt: new Date(),
+            radiusUsername: `${subscription.radiusUsername}.deleted.${id.slice(0, 8)}`,
           },
         });
-        await tx.subscription.delete({ where: { id } });
         return subscription;
       });
 
@@ -511,7 +475,7 @@ export async function POST(
         status: "deleted",
         detail:
           "The subscriber was deleted and the internet login was removed. " +
-          "The customer record, invoices and payment history were kept.",
+          "The record is kept under Deleted with the billing history.",
         network: removed.detail,
         routers: removed.routers,
       });

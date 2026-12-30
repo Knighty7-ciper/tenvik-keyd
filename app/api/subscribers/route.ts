@@ -24,7 +24,7 @@ const Body = z.object({
   fullName: z.string().min(1),
   firstName: z.string().trim().max(120).optional(),
   lastName: z.string().trim().max(120).optional(),
-  accountNumber: z.string().optional(),
+  accountNumber: z.string().trim().max(64, "Account number is too long").optional(),
   phone: z.preprocess(
     (value) =>
       typeof value === "string" && value.trim()
@@ -156,21 +156,15 @@ export async function POST(req: Request) {
 
   }
 
-  let accountNumber = input.accountNumber?.trim() ?? "";
+  const accountNumber = input.accountNumber?.trim() ?? "";
   if (!accountNumber) {
-    const last = await withTenant(session.tenantId, (tx) =>
-      tx.customer.findFirst({
-        where: { tenantId: session.tenantId, accountNumber: { startsWith: "ACC-" } },
-        orderBy: { accountNumber: "desc" },
-        select: { accountNumber: true },
-      }),
+    return NextResponse.json(
+      {
+        error:
+          "Enter the account number your ISP uses for this customer. It can be any format, but it must be unique.",
+      },
+      { status: 400 },
     );
-    const lastNumber = Number.parseInt(
-      (last?.accountNumber ?? "ACC-0000").replace("ACC-", ""),
-      10,
-    );
-    const next = Number.isFinite(lastNumber) ? lastNumber + 1 : 1;
-    accountNumber = `ACC-${String(next).padStart(4, "0")}`;
   }
 
   if (!input.radiusPassword) {

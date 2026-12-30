@@ -69,11 +69,11 @@ export async function GET(
   if (!job) return json({ error: "that router check job was not found" }, { status: 404 });
 
   if (job.status === "pending" || job.status === "running") {
-    return json({ pending: true, summary: "The LAN agent is checking the router.", detail: null });
+    return json({ pending: true, summary: "Checking router.", detail: null });
   }
   if (job.status === "failed") {
     const failure = job.error ?? "the router check failed";
-    return json({ pending: false, ok: false, reachable: false, error: failure, summary: "The router check failed.", detail: failure });
+    return json({ pending: false, ok: false, reachable: false, error: failure, summary: "Offline.", detail: failure });
   }
 
   const diagnostics =
@@ -81,28 +81,14 @@ export async function GET(
       ? (job.diagnostics as Record<string, unknown>)
       : {};
   const reachable = diagnostics.reachable === true;
-  const model = typeof diagnostics.model === "string" ? diagnostics.model : null;
-  const version = typeof diagnostics.version === "string" ? diagnostics.version : null;
-  const uptimeSeconds =
-    typeof diagnostics.uptimeSeconds === "number" ? diagnostics.uptimeSeconds : null;
   const error = typeof diagnostics.error === "string" ? diagnostics.error : null;
 
   return json({
     pending: false,
     ok: reachable,
     reachable,
-    summary: reachable
-      ? "The LAN agent confirmed the router is reachable."
-      : "The router did not answer.",
-    detail: reachable
-      ? [
-          model ? `It is a ${model}.` : null,
-          version ? `RouterOS ${version}.` : null,
-          uptimeSeconds !== null ? `Uptime ${uptimeSeconds} seconds.` : null,
-        ]
-          .filter(Boolean)
-          .join(" ") || "RouterOS system resources were read successfully."
-      : (error ?? "the router did not answer"),
+    summary: reachable ? "Online." : "Offline.",
+    detail: reachable ? null : (error ?? "the router did not answer"),
   });
 }
 
@@ -167,8 +153,8 @@ export async function POST(
           ok: false,
           reachable: null,
           pending: true,
-          summary: "The remote router check is still pending.",
-          detail: remote.detail,
+          summary: "Checking router.",
+          detail: null,
         },
         { status: 202 },
       );
@@ -245,12 +231,8 @@ export async function POST(
       reachable: true,
       transport: "site_connector",
       checkedAt: checkedAt.toISOString(),
-      summary: `${remote.connectorName} confirmed the router is reachable.`,
-      detail: [
-        model ? `It is a ${model}.` : null,
-        version ? `RouterOS ${version}.` : null,
-        uptime ? `Uptime ${uptime}.` : null,
-      ].filter(Boolean).join(" ") || "RouterOS system resources were read successfully.",
+      summary: "Online.",
+      detail: null,
       identity: { model, version, uptime, freeMemory: attributes["free-memory"] ?? null, cpuLoad: attributes["cpu-load"] ?? null },
     });
   }
@@ -297,8 +279,8 @@ export async function POST(
           reachable: null,
           pending: true,
           jobId: job.id,
-          summary: "Check sent to the LAN agent.",
-          detail: `${collectorState.collector.name} will check ${router.name} and report back.`,
+          summary: "Checking router.",
+          detail: null,
         },
         { status: 202 },
       );
@@ -391,19 +373,8 @@ export async function POST(
     reachable: live.reachable,
     checkedAt: checkedAt.toISOString(),
     durationMs: live.durationMs,
-    summary: live.reachable
-      ? `The router answered in ${live.durationMs} ms.`
-      : "The router did not answer.",
-    detail: live.reachable
-      ? [
-          live.identity?.model
-            ? `It is a ${live.identity.model} on RouterOS ${live.identity.version ?? "of an unknown version"}.`
-            : null,
-          `${live.leases.length} DHCP lease(s) and ${live.sessions.length} live session(s) were read from it.`,
-        ]
-          .filter(Boolean)
-          .join(" ")
-      : (live.error ?? "the router did not answer"),
+    summary: live.reachable ? "Online." : "Offline.",
+    detail: live.reachable ? null : (live.error ?? "the router did not answer"),
     identity: live.identity,
     leases: live.leases.length,
     sessions: live.sessions.length,

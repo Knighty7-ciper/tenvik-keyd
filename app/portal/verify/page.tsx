@@ -60,7 +60,7 @@ export default async function PortalVerifyPage({
               name="accountNumber"
               required
               defaultValue={account}
-              placeholder="ACC-0001"
+              placeholder="Your account number"
               className="w-full rounded-panel border border-hair bg-paper px-3 py-2 text-sm text-ink focus-ring placeholder:text-ink-faint focus:border-viridian"
             />
           </label>
