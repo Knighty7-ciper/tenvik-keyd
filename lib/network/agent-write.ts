@@ -10,6 +10,11 @@
 
 import { encryptSecret, secretContext } from "@/lib/crypto";
 import { withTenant } from "@/lib/db";
+import {
+  ROUTER_OPERATION_MIN_VERSION,
+  gatewaySupportsRouterOperations,
+  gatewayVersionText,
+} from "@/lib/network/gateway-version";
 
 export type AgentWriteAction =
   | "account_apply"
@@ -298,8 +303,8 @@ export async function runAgentRouterOperation(input: {
     return { ok: false, detail: `Router ${router.name} is not assigned to a site. Assign it to a site with a LAN agent first.`, routerName: router.name, executed: false, result: empty };
   }
   const freshAfter = new Date(Date.now() - ONLINE_WINDOW_MS);
-  const collector = await withTenant(input.tenantId, (tx) =>
-    tx.siteCollector.findFirst({
+  const onlineCollectors = await withTenant(input.tenantId, (tx) =>
+    tx.siteCollector.findMany({
       where: {
         tenantId: input.tenantId,
         siteId: router.siteId!,
@@ -307,13 +312,26 @@ export async function runAgentRouterOperation(input: {
         lastSeenAt: { gte: freshAfter },
       },
       orderBy: { lastSeenAt: "desc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, version: true },
     }),
   );
-  if (!collector) {
+  if (onlineCollectors.length === 0) {
     return {
       ok: false,
       detail: `No online LAN agent is reporting for router ${router.name}'s site. Start or reconnect the site agent before changing router settings. Direct cloud writes are disabled.`,
+      routerName: router.name,
+      executed: false,
+      result: empty,
+    };
+  }
+  const collector = onlineCollectors.find((candidate) =>
+    gatewaySupportsRouterOperations(candidate.version),
+  );
+  if (!collector) {
+    const stale = onlineCollectors[0];
+    return {
+      ok: false,
+      detail: `The LAN agent (${stale.name}) is on ${gatewayVersionText(stale.version)}. Router operations need gateway ${ROUTER_OPERATION_MIN_VERSION} or newer. Install the new gateway on the site LAN, then try again.`,
       routerName: router.name,
       executed: false,
       result: empty,

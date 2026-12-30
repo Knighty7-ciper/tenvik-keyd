@@ -22,7 +22,41 @@ import (
 	"github.com/tenvik/tenvik-keyd/services/network/internal/routeros"
 )
 
-const defaultPollerVersion = "tenvik-router-gateway/1.0"
+// Version is sent to the platform on every collector poll and result.
+// Router operations need at least 1.1; older gateways skip those jobs on
+// the platform side, and this binary refuses them as a second guard.
+const Version = "tenvik-router-gateway/1.1"
+
+const defaultPollerVersion = Version
+
+// gatewaySupportsRouterOperations reports whether this gateway build can run
+// router_operation jobs. Kept small and dependency-free so it can guard job
+// decoding before any RouterOS connection is opened.
+func gatewaySupportsRouterOperations(version string) bool {
+	text := strings.TrimSpace(version)
+	prefix := "tenvik-router-gateway/"
+	if !strings.HasPrefix(text, prefix) {
+		return false
+	}
+	semver := strings.TrimPrefix(text, prefix)
+	parts := strings.SplitN(semver, ".", 3)
+	if len(parts) < 2 {
+		return false
+	}
+	major, majorErr := strconv.Atoi(parts[0])
+	minorPart := parts[1]
+	if idx := strings.IndexAny(minorPart, "-+"); idx >= 0 {
+		minorPart = minorPart[:idx]
+	}
+	minor, minorErr := strconv.Atoi(minorPart)
+	if majorErr != nil || minorErr != nil {
+		return false
+	}
+	if major != 1 {
+		return major > 1
+	}
+	return minor >= 1
+}
 
 // CollectorPollerOptions configures the outbound discovery poller.
 //
@@ -338,6 +372,9 @@ func pollForCollectorJob(ctx context.Context, client *http.Client, platformURL, 
 		}
 		if !allowedRouterHost(strings.TrimSpace(job.Router.Host)) {
 			return nil, errors.New("collector router operation job has a non-private router host")
+		}
+		if !gatewaySupportsRouterOperations(version) {
+			return nil, fmt.Errorf("router operation jobs need gateway 1.1 or newer, got %q", version)
 		}
 		switch job.Operation {
 		case "hotspot_live", "hotspot_setup", "hotspot_portal", "radius_wire":

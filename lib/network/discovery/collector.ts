@@ -43,6 +43,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { withTenant } from "@/lib/db";
 import { decryptSecret, secretContext } from "@/lib/crypto";
+import { gatewaySupportsRouterOperations } from "@/lib/network/gateway-version";
 
 /** The prefix every collector token carries. */
 export const COLLECTOR_TOKEN_PREFIX = "isc";
@@ -210,6 +211,7 @@ export async function recordCollectorSeen(
       },
     }),
   );
+  if (version) collector.version = version;
 }
 
 /** A router target sent to a site collector for a read-only check. */
@@ -293,12 +295,16 @@ async function failAgentJob(
 async function nextAgentWriteJob(
   collector: CollectorRecord,
 ): Promise<CollectorJob | null> {
+  const supportsRouterOperations = gatewaySupportsRouterOperations(collector.version);
   const job = await withTenant(collector.tenantId, (tx) =>
     tx.agentJob.findFirst({
       where: {
         tenantId: collector.tenantId,
         siteId: collector.siteId,
         status: "pending",
+        // Older gateways cannot run router operations. Leave those jobs
+        // pending for a current gateway instead of claiming and stalling them.
+        ...(supportsRouterOperations ? {} : { kind: { not: "router_operation" } }),
       },
       orderBy: { createdAt: "asc" },
       select: { id: true, kind: true, routerId: true, request: true },
