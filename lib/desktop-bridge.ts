@@ -13,6 +13,7 @@ export type TenvikDesktopBridge = {
     mode?: DesktopSignInMode,
     selectAccount?: boolean,
   ) => Promise<DesktopSignInResult | undefined>;
+  cancelNativeLogin?: () => Promise<unknown>;
   onNativeLoginError?: (callback: (message: string) => void) => () => void;
   getSiteRuntimeStatus?: () => Promise<{
     state: "running";

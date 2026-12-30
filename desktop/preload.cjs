@@ -23,6 +23,7 @@ if (isPlatformPage) {
       ipcRenderer.invoke("tenvik:native-login", mode, selectAccount, "browser"),
     copyNativeLoginLink: (mode = "login", selectAccount = false) =>
       ipcRenderer.invoke("tenvik:native-login", mode, selectAccount, "copy"),
+    cancelNativeLogin: () => ipcRenderer.invoke("tenvik:cancel-native-login"),
     getSiteRuntimeStatus: () => ipcRenderer.invoke("tenvik:site-runtime-status"),
     openSetupBroker: () => ipcRenderer.invoke("tenvik:open-setup-broker"),
     onNativeLoginError: (callback) => {

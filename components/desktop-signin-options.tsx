@@ -150,6 +150,7 @@ export function DesktopSignInOptions({
         </button>
         <a
           href={inWindowHref}
+          onClick={() => void window.tenvikDesktop?.cancelNativeLogin?.()}
           className="focus-ring flex min-h-12 w-full items-center justify-center rounded-xl border border-site-hair bg-transparent px-5 text-sm font-semibold text-site-ink transition-colors hover:bg-site-raised"
         >
           Continue in this window

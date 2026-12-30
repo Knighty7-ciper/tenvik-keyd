@@ -3,11 +3,17 @@
 import { useEffect, useState } from "react";
 import { DesktopSignInOptions } from "@/components/desktop-signin-options";
 import type { DesktopSignInMode } from "@/lib/desktop-bridge";
+import { auth0BridgeReturnTo } from "@/lib/return-to";
 
-const inWindowHrefFor = (mode: DesktopSignInMode) =>
-  mode === "signup"
-    ? "/auth/login?screen_hint=signup&returnTo=%2Fdesktop"
-    : "/auth/login?returnTo=%2Fdesktop";
+// The in-window Auth0 round trip must return through the session bridge:
+// `/desktop` only renders a signed-in workspace once the bridge has set the
+// platform session cookie, and Auth0's callback alone does not set it.
+const inWindowHrefFor = (mode: DesktopSignInMode) => {
+  const url = new URL("/auth/login", "https://tenvik.invalid");
+  if (mode === "signup") url.searchParams.set("screen_hint", "signup");
+  url.searchParams.set("returnTo", auth0BridgeReturnTo("/desktop"));
+  return `${url.pathname}${url.search}`;
+};
 
 export function DesktopWelcomeActions() {
   const [isDesktop, setIsDesktop] = useState(false);

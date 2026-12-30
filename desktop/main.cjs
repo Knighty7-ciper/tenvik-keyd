@@ -112,6 +112,113 @@ async function readPendingNativeLogin() {
   }
 }
 
+const NATIVE_POLL_INTERVAL_MS = 3000;
+let nativePollTimer = null;
+let nativePollInFlight = false;
+let completedNativeState = null;
+
+function isValidNativeSession(result) {
+  return (
+    Boolean(result) &&
+    typeof result.token === "string" &&
+    typeof result.expiresAt === "string" &&
+    typeof result.redirectTo === "string" &&
+    result.redirectTo.startsWith("/") &&
+    !result.redirectTo.startsWith("//")
+  );
+}
+
+function stopNativePolling() {
+  if (nativePollTimer) {
+    clearInterval(nativePollTimer);
+    nativePollTimer = null;
+  }
+}
+
+async function clearPendingNativeLogin() {
+  stopNativePolling();
+  try {
+    await fs.unlink(nativeVerifierPath);
+  } catch {
+    // The pending attempt was already consumed or never written.
+  }
+}
+
+function pendingNativeLoginIsFresh(pending) {
+  return Boolean(
+    pending &&
+      typeof pending.state === "string" &&
+      typeof pending.verifier === "string" &&
+      Number.isFinite(pending.createdAt) &&
+      Date.now() - pending.createdAt < NATIVE_LOGIN_TTL_MS,
+  );
+}
+
+/**
+ * Collects a browser sign-in that finished in another tab or browser.
+ *
+ * Browsers do not follow a server redirect to `tenvik://` without a user
+ * click, so the browser cannot be the only way the session returns. This
+ * poll presents the state and the PKCE verifier stored on this device; that
+ * verifier is what lets the service release the waiting session.
+ */
+async function pollPendingNativeLogin() {
+  if (nativePollInFlight) return;
+  nativePollInFlight = true;
+  try {
+    const pending = await readPendingNativeLogin();
+    if (!pendingNativeLoginIsFresh(pending)) {
+      stopNativePolling();
+      return;
+    }
+
+    const response = await fetch(new URL("/api/auth/native/poll", trustedOrigin), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ state: pending.state, verifier: pending.verifier }),
+    });
+    if (!response.ok) return;
+
+    const result = await response.json().catch(() => null);
+    if (!result || result.status !== "ready" || !isValidNativeSession(result)) return;
+
+    // A newer attempt may have replaced the pending file while this request
+    // was in flight; its result must not sign in the newer attempt.
+    const current = await readPendingNativeLogin();
+    if (!current || current.state !== pending.state) return;
+
+    completedNativeState = pending.state;
+    await clearPendingNativeLogin();
+    const session = {
+      token: result.token,
+      expiresAt: result.expiresAt,
+      redirectTo: result.redirectTo,
+    };
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      pendingNativeSession = session;
+      createWindow();
+    } else {
+      await applyNativeSession(mainWindow, session);
+    }
+  } catch {
+    // A network blip is expected while the browser is still working; the
+    // next tick tries again until the pending attempt expires.
+  } finally {
+    nativePollInFlight = false;
+  }
+}
+
+function startNativePolling() {
+  if (nativePollTimer) return;
+  nativePollTimer = setInterval(() => void pollPendingNativeLogin(), NATIVE_POLL_INTERVAL_MS);
+  void pollPendingNativeLogin();
+}
+
+async function startNativePollingIfPending() {
+  const pending = await readPendingNativeLogin();
+  if (pendingNativeLoginIsFresh(pending)) startNativePolling();
+}
+
 /**
  * Builds the PKCE sign-in link for the system browser.
  *
@@ -222,13 +329,6 @@ async function handleNativeCallback(rawUrl) {
   }
 
   try {
-    await fs.unlink(nativeVerifierPath);
-  } catch {
-    nativeCallbackInProgress = false;
-    return;
-  }
-
-  try {
     const response = await fetch(new URL("/api/auth/native/exchange", trustedOrigin), {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -237,16 +337,12 @@ async function handleNativeCallback(rawUrl) {
     if (!response.ok) throw new Error("The sign-in handoff expired. Start sign-in again.");
 
     const result = await response.json();
-    if (
-      typeof result.token !== "string" ||
-      typeof result.expiresAt !== "string" ||
-      typeof result.redirectTo !== "string" ||
-      !result.redirectTo.startsWith("/") ||
-      result.redirectTo.startsWith("//")
-    ) {
+    if (!isValidNativeSession(result)) {
       throw new Error("The sign-in service returned an invalid session.");
     }
 
+    completedNativeState = state;
+    await clearPendingNativeLogin();
     pendingNativeSession = result;
     if (!mainWindow || mainWindow.isDestroyed()) {
       createWindow();
@@ -254,12 +350,15 @@ async function handleNativeCallback(rawUrl) {
       await applyNativeSession(mainWindow, result);
     }
   } catch (error) {
-    const message = error && error.stack ? error.stack : String(error);
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(
-        "tenvik:native-login-error",
-        `Tenvik could not complete sign-in: ${message.slice(0, 180)}`,
-      );
+    // The polling path may have completed this same attempt first.
+    if (completedNativeState !== state) {
+      const message = error && error.stack ? error.stack : String(error);
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(
+          "tenvik:native-login-error",
+          `Tenvik could not complete sign-in: ${message.slice(0, 180)}`,
+        );
+      }
     }
   } finally {
     nativeCallbackInProgress = false;
@@ -267,6 +366,7 @@ async function handleNativeCallback(rawUrl) {
 }
 
 async function applyNativeSession(window, result) {
+  stopNativePolling();
   const expiresAt = new Date(result.expiresAt).getTime() / 1000;
   if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() / 1000) {
     throw new Error("The native sign-in session has expired.");
@@ -721,9 +821,12 @@ ipcMain.handle(
     }
 
     try {
-      return delivery === "copy"
-        ? await copyNativeLoginLink(mode, selectAccount)
-        : await startNativeLogin(mode, selectAccount);
+      const result =
+        delivery === "copy"
+          ? await copyNativeLoginLink(mode, selectAccount)
+          : await startNativeLogin(mode, selectAccount);
+      if (result?.ok) startNativePolling();
+      return result;
     } catch (error) {
       return {
         ok: false,
@@ -737,6 +840,14 @@ ipcMain.handle(
     }
   },
 );
+
+ipcMain.handle("tenvik:cancel-native-login", async (event) => {
+  if (!isTrustedMainFrameSender(event)) {
+    return { ok: false };
+  }
+  await clearPendingNativeLogin();
+  return { ok: true };
+});
 
 ipcMain.on("tenvik:update-check", (event) => {
   if (isTrustedSender(event)) void checkForUpdates(true);
@@ -1062,10 +1173,9 @@ app.whenReady().then(async () => {
   // The window opens now. The hosted sign-in origin is only needed when the
   // operator reaches the secure page, so it is fetched alongside the first
   // page instead of holding the window back by up to five seconds.
-  try { console.log("about to createWindow"); } catch(e){}
   void loadHostedAuthOrigin();
   createWindow();
-  try { console.log("createWindow called"); } catch(e){}
+  void startNativePollingIfPending();
 
   if (app.isPackaged && ["win32", "linux"].includes(process.platform)) {
     setTimeout(() => void checkForUpdates(false), 8000);

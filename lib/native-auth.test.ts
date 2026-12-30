@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import {
+  claimNativePolledHandoffWith,
   exchangeNativeHandoffWith,
   validNativeState,
   validPkceChallenge,
@@ -185,6 +186,97 @@ test("creates a session only after revalidating active tenant membership", async
   assert.equal(sessionData.ipAddress, "192.0.2.10");
   assert.match(String(sessionData.tokenHash), /^[a-f0-9]{64}$/);
   assert.notEqual(sessionData.tokenHash, result.token, "only a hash of the new session token may be persisted.");
+});
+
+function createPollFixture(payload: object | null) {
+  let usedAt: Date | null = null;
+  const tx = {
+    identityToken: {
+      async findFirst() {
+        if (!payload) return null;
+        return { id: "poll-1", payload: JSON.stringify(payload) };
+      },
+      async updateMany(args: { data: { usedAt: Date } }) {
+        if (usedAt) return { count: 0 };
+        usedAt = args.data.usedAt;
+        return { count: 1 };
+      },
+    },
+  };
+  const runWithToken = async <T,>(
+    hash: string,
+    callback: (client: TenantClient) => Promise<T>,
+  ) => {
+    assert.equal(
+      hash,
+      createHash("sha256").update(`native_poll:${state}`).digest("hex"),
+    );
+    return callback(tx as unknown as TenantClient);
+  };
+  return {
+    runWithToken,
+    get used() {
+      return usedAt !== null;
+    },
+  };
+}
+
+test("desktop poll is pending until a browser sign-in finishes", async () => {
+  const fixture = createPollFixture(null);
+  const outcome = await claimNativePolledHandoffWith(
+    { state, verifier, userAgent: "Tenvik Desktop", ipAddress: "192.0.2.10" },
+    fixture.runWithToken,
+    async () => assert.fail("exchange must not run while nothing is waiting"),
+  );
+  assert.deepEqual(outcome, { status: "pending" });
+});
+
+test("desktop poll rejects a verifier that does not match the waiting challenge", async () => {
+  const fixture = createPollFixture({ code, challenge, state });
+  let exchanged = false;
+  const outcome = await claimNativePolledHandoffWith(
+    { state, verifier: "W".repeat(43), userAgent: null, ipAddress: null },
+    fixture.runWithToken,
+    async () => {
+      exchanged = true;
+      return null;
+    },
+  );
+  assert.deepEqual(outcome, { status: "invalid" });
+  assert.equal(exchanged, false);
+  assert.equal(fixture.used, false);
+});
+
+test("desktop poll exchanges the waiting code with the device verifier and consumes the record", async () => {
+  const fixture = createPollFixture({ code, challenge, state });
+  const expiresAt = new Date(Date.now() + 60_000);
+  let received: { code: string; verifier: string; state: string } | null = null;
+  const outcome = await claimNativePolledHandoffWith(
+    { state, verifier, userAgent: "Tenvik Desktop", ipAddress: "192.0.2.10" },
+    fixture.runWithToken,
+    async (input) => {
+      received = { code: input.code, verifier: input.verifier, state: input.state };
+      return { token: "T".repeat(43), expiresAt, tenantId };
+    },
+  );
+  assert.deepEqual(received, { code, verifier, state });
+  assert.equal(outcome.status, "ready");
+  if (outcome.status !== "ready") return;
+  assert.equal(outcome.token, "T".repeat(43));
+  assert.equal(outcome.tenantId, tenantId);
+  assert.equal(outcome.expiresAt, expiresAt);
+  assert.equal(fixture.used, true);
+});
+
+test("desktop poll stays claimable when the exchange fails transiently", async () => {
+  const fixture = createPollFixture({ code, challenge, state });
+  const outcome = await claimNativePolledHandoffWith(
+    { state, verifier, userAgent: null, ipAddress: null },
+    fixture.runWithToken,
+    async () => null,
+  );
+  assert.deepEqual(outcome, { status: "pending" });
+  assert.equal(fixture.used, false);
 });
 
 test("native intent is accepted only for the matching Auth0 callback nonce", () => {
