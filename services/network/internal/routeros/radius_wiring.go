@@ -404,56 +404,103 @@ func (c *Client) ConfigureFirewallAndNat(ctx context.Context, radius *RadiusOpti
 	return changes, nil
 }
 
-// VerifyHotspotSetup checks the written hotspot server, address, pool and
-// profile against RouterOS read-back.
+// VerifyHotspotSetup checks the hotspot server, address, pool and profile
+// against RouterOS read-back.
+//
+// It is checked by interface and by what the router actually holds, not by
+// the names in the request: a router that already runs a Hotspot keeps its
+// own server name, profile and address pool, and a run that adopted it has
+// still set the interface up. Requiring our own names here would fail every
+// router that was configured before Tenvik managed it.
 func (c *Client) VerifyHotspotSetup(ctx context.Context, opts HotspotOptions, readback HotspotReadback) []Check {
 	checks := []Check{}
 	serverFound := false
-	serverEnabled := false
+	serverName := opts.ServerName
+	profileName := opts.ProfileName
 	for _, server := range readback.Live.Servers {
-		if server.Name != nil && *server.Name == opts.ServerName {
-			serverFound = true
-			serverEnabled = server.Interface != nil && *server.Interface == opts.InterfaceName
-			break
+		if server.Interface == nil || *server.Interface != opts.InterfaceName {
+			continue
 		}
+		serverFound = true
+		if server.Name != nil && strings.TrimSpace(*server.Name) != "" {
+			serverName = strings.TrimSpace(*server.Name)
+		}
+		if server.Profile != nil && strings.TrimSpace(*server.Profile) != "" {
+			profileName = strings.TrimSpace(*server.Profile)
+		}
+		break
 	}
-	checks = append(checks, Check{Step: "hotspot server", OK: serverFound && serverEnabled, Detail: fmt.Sprintf("%s on %s", opts.ServerName, opts.InterfaceName)})
+	checks = append(checks, Check{Step: "hotspot server", OK: serverFound, Detail: fmt.Sprintf("%s on %s", serverName, opts.InterfaceName)})
 
 	addresses, err := c.printRows(ctx, "/ip/address/print")
 	addressOK := false
+	addressDetail := "no address on " + opts.InterfaceName
 	if err == nil {
 		for _, row := range addresses {
-			if strings.TrimSpace(row["address"]) == opts.AddressCIDR {
-				addressOK = true
+			if strings.TrimSpace(row["interface"]) != opts.InterfaceName {
+				continue
+			}
+			address := strings.TrimSpace(row["address"])
+			if address == "" {
+				continue
+			}
+			addressOK = true
+			addressDetail = address
+			if address == opts.AddressCIDR {
 				break
 			}
 		}
 	}
-	checks = append(checks, Check{Step: "gateway address", OK: addressOK, Detail: opts.AddressCIDR})
+	checks = append(checks, Check{Step: "gateway address", OK: addressOK, Detail: addressDetail})
 
 	pools, err := c.printRows(ctx, "/ip/pool/print")
+	poolNames := map[string]bool{}
 	poolOK := false
+	poolDetail := opts.PoolName
 	if err == nil {
 		for _, row := range pools {
-			if strings.TrimSpace(row["name"]) == opts.PoolName && strings.TrimSpace(row["ranges"]) == opts.PoolRange {
+			name := strings.TrimSpace(row["name"])
+			if name == "" {
+				continue
+			}
+			poolNames[name] = true
+			if name == opts.PoolName && strings.TrimSpace(row["ranges"]) == opts.PoolRange {
 				poolOK = true
-				break
+				poolDetail = name
 			}
 		}
 	}
-	checks = append(checks, Check{Step: "address pool", OK: poolOK, Detail: opts.PoolName})
+	if !poolOK {
+		// An adopted Hotspot serves customers from its own pool, named by
+		// the DHCP server on the same interface.
+		dhcpServers, dhcpErr := c.printRows(ctx, "/ip/dhcp-server/print")
+		if dhcpErr == nil {
+			for _, row := range dhcpServers {
+				if strings.TrimSpace(row["interface"]) != opts.InterfaceName {
+					continue
+				}
+				pool := strings.TrimSpace(row["address-pool"])
+				if pool != "" && pool != "static-only" && poolNames[pool] {
+					poolOK = true
+					poolDetail = pool
+					break
+				}
+			}
+		}
+	}
+	checks = append(checks, Check{Step: "address pool", OK: poolOK, Detail: poolDetail})
 
 	profiles, err := c.printRows(ctx, "/ip/hotspot/profile/print")
 	profileOK := false
 	if err == nil {
 		for _, row := range profiles {
-			if strings.TrimSpace(row["name"]) == opts.ProfileName {
+			if strings.TrimSpace(row["name"]) == profileName {
 				profileOK = true
 				break
 			}
 		}
 	}
-	checks = append(checks, Check{Step: "hotspot profile", OK: profileOK, Detail: opts.ProfileName})
+	checks = append(checks, Check{Step: "hotspot profile", OK: profileOK, Detail: profileName})
 	return checks
 }
 

@@ -525,7 +525,7 @@ model Subscription {
   // Plan change scheduled for the end of the current period.
   pendingPlanId String? @map("pending_plan_id") @db.Uuid
 
-  // active | grace | pending | suspended | expired | cancelled
+  // active | grace | pending | suspended | expired | cancelled | deleted
   status String @default("active")
 
   // Why the subscription was suspended.

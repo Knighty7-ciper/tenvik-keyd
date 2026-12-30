@@ -205,6 +205,41 @@ func (c *Client) EnsureHotspotServer(ctx context.Context, opts HotspotOptions) (
 		return changes, nil
 	}
 
+	// ONE HOTSPOT SERVER PER INTERFACE.
+	//
+	// A router that already runs a Hotspot — the MikroTik default, or one
+	// set up by hand before Tenvik managed it — refuses a second server on
+	// the same bridge. Trying to add one fails the entire run, and leaves
+	// the operator looking at a working Hotspot and a console claiming it
+	// was never set up. So an existing server on the chosen interface is
+	// adopted: its name, profile and address pool are kept, and only what
+	// is missing gets written.
+	servers, err := c.printRows(ctx, "/ip/hotspot/print")
+	if err != nil {
+		return changes, err
+	}
+	var adopted Row
+	for _, row := range servers {
+		if strings.TrimSpace(row["interface"]) == opts.InterfaceName {
+			adopted = row
+			break
+		}
+	}
+	serverName := opts.ServerName
+	profileName := opts.ProfileName
+	poolName := opts.PoolName
+	if adopted != nil {
+		if name := strings.TrimSpace(adopted["name"]); name != "" {
+			serverName = name
+		}
+		if profile := strings.TrimSpace(adopted["profile"]); profile != "" {
+			profileName = profile
+		}
+		if pool := strings.TrimSpace(adopted["address-pool"]); pool != "" {
+			poolName = pool
+		}
+	}
+
 	addresses, err := c.printRows(ctx, "/ip/address/print")
 	if err != nil {
 		return changes, err
@@ -219,25 +254,45 @@ func (c *Client) EnsureHotspotServer(ctx context.Context, opts HotspotOptions) (
 		}
 	}
 
+	// The gateway an adopted Hotspot already hands out wins over the one in
+	// the request: adding a second subnet to the same bridge would split the
+	// customers between two networks.
+	addressCIDR := opts.AddressCIDR
+	if adopted != nil {
+		for _, row := range addresses {
+			if strings.TrimSpace(row["interface"]) != opts.InterfaceName {
+				continue
+			}
+			existingGateway, existingSubnet, ok := gatewaySubnet(strings.TrimSpace(row["address"]))
+			if !ok {
+				continue
+			}
+			addressCIDR = strings.TrimSpace(row["address"])
+			gateway = existingGateway
+			subnet = existingSubnet
+			break
+		}
+	}
+
 	existingAddress := false
 	for _, row := range addresses {
-		if strings.TrimSpace(row["address"]) == opts.AddressCIDR {
+		if strings.TrimSpace(row["address"]) == addressCIDR && strings.TrimSpace(row["interface"]) == opts.InterfaceName {
 			existingAddress = true
 			break
 		}
 	}
 	if existingAddress {
-		pushChange(&changes, "gateway address", "unchanged", opts.AddressCIDR)
+		pushChange(&changes, "gateway address", "unchanged", addressCIDR)
 	} else {
 		if _, _, err := c.command(ctx, []string{
 			"/ip/address/add",
-			"=address=" + opts.AddressCIDR,
+			"=address=" + addressCIDR,
 			"=interface=" + opts.InterfaceName,
 			"=comment=Tenvik HotSpot gateway",
 		}); err != nil {
 			return changes, err
 		}
-		pushChange(&changes, "gateway address", "created", opts.AddressCIDR+" on "+opts.InterfaceName)
+		pushChange(&changes, "gateway address", "created", addressCIDR+" on "+opts.InterfaceName)
 	}
 
 	pools, err := c.printRows(ctx, "/ip/pool/print")
@@ -246,21 +301,23 @@ func (c *Client) EnsureHotspotServer(ctx context.Context, opts HotspotOptions) (
 	}
 	var pool Row
 	for _, row := range pools {
-		if strings.TrimSpace(row["name"]) == opts.PoolName {
+		if strings.TrimSpace(row["name"]) == poolName {
 			pool = row
 			break
 		}
 	}
 	if pool != nil {
-		if strings.TrimSpace(pool["ranges"]) != opts.PoolRange {
-			pushChange(&changes, "address pool", "failed", fmt.Sprintf("a pool named %s already exists with ranges %s; rename it or choose another name", opts.PoolName, pool["ranges"]))
+		existingRanges := strings.TrimSpace(pool["ranges"])
+		adoptedPool := adopted != nil && poolName != opts.PoolName
+		if existingRanges != opts.PoolRange && !adoptedPool {
+			pushChange(&changes, "address pool", "failed", fmt.Sprintf("a pool named %s already exists with ranges %s; rename it or choose another name", poolName, existingRanges))
 			return changes, nil
 		}
-		pushChange(&changes, "address pool", "unchanged", opts.PoolName)
+		pushChange(&changes, "address pool", "unchanged", poolName)
 	} else {
 		if _, _, err := c.command(ctx, []string{
 			"/ip/pool/add",
-			"=name=" + opts.PoolName,
+			"=name=" + poolName,
 			"=ranges=" + opts.PoolRange,
 			"=comment=Tenvik HotSpot customers",
 		}); err != nil {
@@ -285,7 +342,7 @@ func (c *Client) EnsureHotspotServer(ctx context.Context, opts HotspotOptions) (
 			"/ip/dhcp-server/add",
 			"=name=" + opts.ServerName + "-dhcp",
 			"=interface=" + opts.InterfaceName,
-			"=address-pool=" + opts.PoolName,
+			"=address-pool=" + poolName,
 			"=disabled=no",
 		}); err != nil {
 			return changes, err
@@ -321,7 +378,7 @@ func (c *Client) EnsureHotspotServer(ctx context.Context, opts HotspotOptions) (
 	}
 	var profile Row
 	for _, row := range profiles {
-		if strings.TrimSpace(row["name"]) == opts.ProfileName {
+		if strings.TrimSpace(row["name"]) == profileName {
 			profile = row
 			break
 		}
@@ -340,7 +397,7 @@ func (c *Client) EnsureHotspotServer(ctx context.Context, opts HotspotOptions) (
 		useRadius = &detected
 	}
 	if profile != nil {
-		pushChange(&changes, "hotspot profile", "unchanged", opts.ProfileName)
+		pushChange(&changes, "hotspot profile", "unchanged", profileName)
 	} else {
 		dnsName := strings.TrimSpace(opts.DNSName)
 		if dnsName == "" {
@@ -352,7 +409,7 @@ func (c *Client) EnsureHotspotServer(ctx context.Context, opts HotspotOptions) (
 		}
 		if _, _, err := c.command(ctx, []string{
 			"/ip/hotspot/profile/add",
-			"=name=" + opts.ProfileName,
+			"=name=" + profileName,
 			"=hotspot-address=" + gateway,
 			"=dns-name=" + dnsName,
 			"=login-by=http-chap,cookie,mac-cookie",
@@ -361,34 +418,30 @@ func (c *Client) EnsureHotspotServer(ctx context.Context, opts HotspotOptions) (
 		}); err != nil {
 			return changes, err
 		}
-		pushChange(&changes, "hotspot profile", "created", opts.ProfileName)
+		pushChange(&changes, "hotspot profile", "created", profileName)
 	}
 
-	servers, err := c.printRows(ctx, "/ip/hotspot/print")
-	if err != nil {
-		return changes, err
-	}
 	existingServer := false
 	for _, row := range servers {
-		if strings.TrimSpace(row["name"]) == opts.ServerName {
+		if strings.TrimSpace(row["name"]) == serverName {
 			existingServer = true
 			break
 		}
 	}
 	if existingServer {
-		pushChange(&changes, "hotspot server", "unchanged", fmt.Sprintf("%s on %s", opts.ServerName, opts.InterfaceName))
+		pushChange(&changes, "hotspot server", "unchanged", fmt.Sprintf("%s on %s", serverName, opts.InterfaceName))
 	} else {
 		if _, _, err := c.command(ctx, []string{
 			"/ip/hotspot/add",
-			"=name=" + opts.ServerName,
+			"=name=" + serverName,
 			"=interface=" + opts.InterfaceName,
-			"=address-pool=" + opts.PoolName,
-			"=profile=" + opts.ProfileName,
+			"=address-pool=" + poolName,
+			"=profile=" + profileName,
 			"=disabled=no",
 		}); err != nil {
 			return changes, err
 		}
-		pushChange(&changes, "hotspot server", "created", fmt.Sprintf("%s on %s, pool %s, profile %s", opts.ServerName, opts.InterfaceName, opts.PoolName, opts.ProfileName))
+		pushChange(&changes, "hotspot server", "created", fmt.Sprintf("%s on %s, pool %s, profile %s", serverName, opts.InterfaceName, poolName, profileName))
 	}
 
 	after, err := c.printRows(ctx, "/ip/hotspot/print")
@@ -397,7 +450,7 @@ func (c *Client) EnsureHotspotServer(ctx context.Context, opts HotspotOptions) (
 	}
 	running := false
 	for _, row := range after {
-		if strings.TrimSpace(row["name"]) == opts.ServerName {
+		if strings.TrimSpace(row["name"]) == serverName {
 			if isYes(row["disabled"]) {
 				pushChange(&changes, "read back", "failed", "the router lists the hotspot server as disabled")
 				return changes, nil
@@ -409,7 +462,7 @@ func (c *Client) EnsureHotspotServer(ctx context.Context, opts HotspotOptions) (
 	if !running {
 		pushChange(&changes, "read back", "failed", "the router does not list the hotspot server after the write")
 	} else {
-		pushChange(&changes, "read back", "unchanged", opts.ServerName+" is enabled")
+		pushChange(&changes, "read back", "unchanged", serverName+" is enabled")
 	}
 	return changes, nil
 }
@@ -879,6 +932,12 @@ func (c *Client) RunHotspotLiveReads(ctx context.Context) (OperationResult, erro
 	live, err := c.ReadHotspotLive(ctx)
 	if err != nil {
 		return OperationResult{Operation: "hotspot_live", Changes: []Change{}}, err
+	}
+	// Whether the router is pointed at the portal is part of the live state
+	// the console shows. A portal read that fails does not fail the live
+	// read; it just leaves the binding unreported.
+	if portal, portalErr := c.ReadHotspotPortal(ctx); portalErr == nil {
+		live.Portal = &portal
 	}
 	return OperationResult{OK: true, Operation: "hotspot_live", Changes: []Change{}, Data: &live}, nil
 }

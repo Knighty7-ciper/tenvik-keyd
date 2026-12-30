@@ -312,6 +312,97 @@ func TestRunHotspotSetupWritesEverythingAndVerifies(t *testing.T) {
 	}
 }
 
+func TestRunHotspotSetupAdoptsExistingHotspot(t *testing.T) {
+	fake := startStatefulRouter(t)
+	// A router that already runs a Hotspot — the MikroTik default, or one set
+	// up by hand before Tenvik managed it: its own server name, profile, pool
+	// and gateway on the customer bridge.
+	fake.mu.Lock()
+	fake.tables["/ip/address"] = append(fake.tables["/ip/address"], Row{
+		".id": "*40", "address": "10.5.50.1/24", "network": "10.5.50.0", "interface": "bridge-hotspot",
+	})
+	fake.tables["/ip/pool"] = append(fake.tables["/ip/pool"], Row{
+		".id": "*41", "name": "dhcp-pool", "ranges": "10.5.50.100-10.5.50.200",
+	})
+	fake.tables["/ip/dhcp-server"] = append(fake.tables["/ip/dhcp-server"], Row{
+		".id": "*42", "name": "dhcp1", "interface": "bridge-hotspot", "address-pool": "dhcp-pool",
+	})
+	fake.tables["/ip/dhcp-server/network"] = append(fake.tables["/ip/dhcp-server/network"], Row{
+		".id": "*43", "address": "10.5.50.0/24", "gateway": "10.5.50.1",
+	})
+	fake.tables["/ip/hotspot/profile"] = append(fake.tables["/ip/hotspot/profile"], Row{
+		".id": "*44", "name": "hsprof1", "login-by": "http-chap", "html-directory-override": "",
+		"add-mac-cookie": "no", "mac-cookie-timeout": "0s", "http-cookie-lifetime": "0s",
+		"use-radius": "no", "radius-accounting": "no", "radius-interim-update": "0s",
+	})
+	fake.tables["/ip/hotspot"] = append(fake.tables["/ip/hotspot"], Row{
+		".id": "*45", "name": "hotspot1", "interface": "bridge-hotspot", "profile": "hsprof1",
+		"address-pool": "dhcp-pool", "disabled": "no",
+	})
+	fake.mu.Unlock()
+
+	client, err := NewClient(Options{
+		Addr:           fake.addr(),
+		Username:       "admin",
+		Password:       "secret",
+		Timeout:        5 * time.Second,
+		AllowPlaintext: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	ctx := context.Background()
+	if err := client.Connect(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := client.RunHotspotSetup(ctx, HotspotOptions{
+		ServerName:     "tenvik-hotspot",
+		InterfaceName:  "bridge-hotspot",
+		AddressCIDR:    "10.20.0.1/24",
+		PoolName:       "tenvik-hotspot-pool",
+		PoolRange:      "10.20.0.10-10.20.0.254",
+		ProfileName:    "tenvik-hotspot",
+		ManagementHost: "192.168.88.1",
+		Portal: &HotspotPortalOptions{
+			PortalURL:         "https://app.example.test/hotspot/portal",
+			RouterID:          "router-1",
+			WalledGardenHosts: []string{"app.example.test"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.OK {
+		t.Fatalf("adopted setup failed: %s; changes=%+v checks=%+v", result.Error, result.Changes, result.Checks)
+	}
+
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	for _, table := range []string{"/ip/hotspot", "/ip/hotspot/profile", "/ip/pool", "/ip/dhcp-server"} {
+		if got := len(fake.tables[table]); got != 1 {
+			t.Fatalf("expected one %s row (the existing one kept), got %d: %+v", table, got, fake.tables[table])
+		}
+	}
+	if got := len(fake.tables["/ip/address"]); got != 2 {
+		t.Fatalf("expected no second gateway address on the bridge, got %+v", fake.tables["/ip/address"])
+	}
+	foundServer := false
+	for _, change := range result.Changes {
+		if change.Step != "hotspot server" {
+			continue
+		}
+		foundServer = true
+		if change.Action != "unchanged" || change.Detail != "hotspot1 on bridge-hotspot" {
+			t.Fatalf("hotspot server was not adopted: %+v", change)
+		}
+	}
+	if !foundServer {
+		t.Fatalf("no hotspot server change recorded: %+v", result.Changes)
+	}
+}
+
 func TestRunHotspotSetupRejectsManagementInterface(t *testing.T) {
 	fake := startStatefulRouter(t)
 	client, err := NewClient(Options{
