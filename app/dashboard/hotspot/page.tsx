@@ -4,7 +4,7 @@ import { withTenant } from "@/lib/db";
 import { hotspotBranding, portalUrlOrNull } from "@/lib/hotspot/portal";
 import { requestOriginOrNull } from "@/lib/request-origin";
 import { priceForSalesChannel } from "@/lib/plans/pricing";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/platform/ui";
 import { HotspotSettings } from "@/components/hotspot-settings";
 import { PanelProblem } from "@/components/panel-status";
 import { loadTogether } from "@/lib/safe-load";
