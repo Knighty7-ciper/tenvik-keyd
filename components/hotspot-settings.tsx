@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card } from "@/components/ui";
+import { Button } from "@/components/ui";
+import { Panel } from "@/components/platform/ui";
 import { HotspotPortalPreview } from "@/components/hotspot-portal";
 
 /**
@@ -190,7 +191,7 @@ export function HotspotSettings({
       {/* The address, in the shape the rest of the console uses for a
           value: a title with a line saying what it is, the value itself, and
           one action that confirms it happened. */}
-      <Card
+      <Panel
         title="The portal's address"
         description="Where a customer lands when they join the wifi, and what a router redirects to"
       >
@@ -212,10 +213,10 @@ export function HotspotSettings({
           MikroTik adds &ldquo;/login&rdquo; to it and the platform answers
           there, so this is the only address to give a router.
         </p>
-      </Card>
+      </Panel>
 
       {/* What it looks like. */}
-      <Card
+      <Panel
         title="What it looks like"
         description="Your name, your colour, your number. Your customers never see ours."
       >
@@ -317,10 +318,10 @@ export function HotspotSettings({
               }))}
           />
         </div>
-      </Card>
+      </Panel>
 
       {/* The shelf. */}
-      <Card
+      <Panel
         title="What is on the shelf"
         description="The packages a customer can buy on the portal"
       >
@@ -345,13 +346,13 @@ export function HotspotSettings({
             </li>
           ))}
         </ul>
-      </Card>
+      </Panel>
 
       {/* The live router. */}
       <HotspotLiveSetup routers={routers} />
 
       {/* The routers. */}
-      <Card title="Point a router at it">
+      <Panel title="Point a router at it">
         {routers.length === 0 ? (
           <p className="text-sm text-platform-faint">
             No router is registered yet.
@@ -405,7 +406,7 @@ export function HotspotSettings({
             </pre>
           </div>
         )}
-      </Card>
+      </Panel>
     </div>
   );
 }
@@ -516,7 +517,7 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
   }
 
   return (
-    <Card title="Set the hotspot up on the router">
+    <Panel title="Set the hotspot up on the router">
       {error && (
         <p className="mb-3 rounded-xl border border-platform-danger/35 bg-platform-danger/10 px-3 py-2 text-xs text-platform-danger">
           {error}
@@ -639,7 +640,7 @@ function HotspotLiveSetup({ routers }: { routers: RouterRow[] }) {
           )}
         </div>
       )}
-    </Card>
+    </Panel>
   );
 }
 
