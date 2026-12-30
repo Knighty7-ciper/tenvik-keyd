@@ -116,10 +116,32 @@ export async function POST(
   );
 
   if (!job) {
-    return NextResponse.json(
-      { error: "that job is not one of yours" },
-      { status: 404 },
+    const agentJob = await withTenant(collector.tenantId, (tx) =>
+      tx.agentJob.findFirst({
+        where: {
+          id,
+          tenantId: collector.tenantId,
+          siteId: collector.siteId,
+        },
+        select: {
+          id: true,
+          status: true,
+          kind: true,
+          routerId: true,
+          startedAt: true,
+        },
+      }),
     );
+    if (!agentJob) {
+      return NextResponse.json(
+        { error: "that job is not one of yours" },
+        { status: 404 },
+      );
+    }
+    if (agentJob.status !== "running") {
+      return json({ error: "that collector job is no longer awaiting a result" }, { status: 409 });
+    }
+    return recordCollectorAgentWrite(collector, agentJob, body);
   }
   if (job.status !== "running") {
     return json({ error: "that collector job is no longer awaiting a result" }, { status: 409 });
@@ -307,6 +329,73 @@ export async function POST(
     );
     return json({ error: "collector_result_processing_failed" }, { status: 500 });
   }
+}
+
+/**
+ * A collector finished one allowlisted account write on the site LAN.
+ *
+ * The platform does not re-run the write. It records the agent's verified
+ * result on the AgentJob; the waiting request reads it and updates the
+ * subscriber's provisioning record.
+ */
+async function recordCollectorAgentWrite(
+  collector: CollectorRecord,
+  job: { id: string; kind: string; routerId: string; startedAt: Date | null },
+  body: Record<string, unknown>,
+) {
+  const ok = body.ok === true;
+  const detail =
+    typeof body.detail === "string" && body.detail.trim().length > 0
+      ? body.detail.trim().slice(0, 1000)
+      : ok
+        ? "The account change was applied and verified on the router."
+        : null;
+  const failure =
+    typeof body.error === "string" && body.error.trim().length > 0
+      ? body.error.trim().slice(0, 1000)
+      : null;
+
+  const finishedAt = new Date();
+  const claimed = await withTenant(collector.tenantId, (tx) =>
+    tx.agentJob.updateMany({
+      where: {
+        id: job.id,
+        tenantId: collector.tenantId,
+        siteId: collector.siteId,
+        status: "running",
+      },
+      data: {
+        status: ok ? "succeeded" : "failed",
+        result: { ok, detail } as object,
+        error: ok ? null : (failure ?? "the LAN agent reported that the account change failed"),
+        finishedAt,
+      },
+    }),
+  );
+  if (claimed.count !== 1) {
+    return json({ error: "that collector job result has already been received" }, { status: 409 });
+  }
+
+  await audit(
+    systemContext(collector.tenantId),
+    "router.updated",
+    "nas_device",
+    job.routerId,
+    {
+      after: {
+        transport: "site_collector",
+        collector: collector.name,
+        action: job.kind,
+        ok,
+        detail,
+        durationMs: job.startedAt
+          ? Math.max(0, finishedAt.getTime() - job.startedAt.getTime())
+          : 0,
+      },
+    },
+  );
+
+  return json({ ok: true, received: true });
 }
 
 function byteCount(value: unknown): bigint {
