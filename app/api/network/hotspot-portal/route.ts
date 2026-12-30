@@ -68,7 +68,8 @@ export async function POST(req: Request) {
       ? {
           serverIp: radiusServerIp,
           secret: router.secret,
-          services: ["ppp", "hotspot"],
+          // Portal binding only wires the Hotspot service, not PPPoE.
+          services: ["hotspot"],
           coaPort: router.coaPort,
         }
       : undefined;

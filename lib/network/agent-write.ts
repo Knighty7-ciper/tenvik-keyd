@@ -65,7 +65,8 @@ export type AgentRouterOperation =
   | "hotspot_live"
   | "hotspot_setup"
   | "hotspot_portal"
-  | "radius_wire";
+  | "radius_wire"
+  | "radius_verify";
 
 export interface AgentOperationChange {
   step: string;

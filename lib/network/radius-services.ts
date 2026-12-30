@@ -3,7 +3,8 @@ import type { RadiusService } from "@/lib/network/routeros";
 
 /** Map the access methods actually assigned to a NAS to RouterOS RADIUS services. */
 export function radiusServicesForAccessTypes(accessTypes: readonly string[]): RadiusService[] {
-  if (accessTypes.length === 0) return ["ppp", "hotspot"];
+  // No assigned subscribers means no service is enabled by guesswork.
+  if (accessTypes.length === 0) return [];
   const services = new Set<RadiusService>();
   for (const accessType of accessTypes) {
     if (accessType === "hotspot") services.add("hotspot");
@@ -15,8 +16,8 @@ export function radiusServicesForAccessTypes(accessTypes: readonly string[]): Ra
 /**
  * Return only the access services represented by subscribers assigned to this
  * NAS. A subscriber without an explicit NAS is included when this is the
- * unique active router at the subscriber's site. A new router with no assigned
- * subscribers is prepared for the two currently supported access methods.
+ * unique active router at the subscriber's site. A router with no assigned
+ * subscribers gets no RADIUS service until one is assigned.
  */
 export async function radiusServicesForNas(
   tenantId: string,

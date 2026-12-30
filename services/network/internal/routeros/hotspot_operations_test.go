@@ -396,3 +396,76 @@ func TestRunRadiusWireIsIdempotent(t *testing.T) {
 		}
 	}
 }
+
+func TestHotspotOnlyRadiusLeavesPppAloneAndVerifyIsReadOnly(t *testing.T) {
+	fake := startStatefulRouter(t)
+	client, err := NewClient(Options{
+		Addr:           fake.addr(),
+		Username:       "admin",
+		Password:       "secret",
+		Timeout:        5 * time.Second,
+		AllowPlaintext: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	ctx := context.Background()
+	if err := client.Connect(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	profile, err := client.RunHotspotSetup(ctx, HotspotOptions{
+		ServerName:    "hs",
+		InterfaceName: "bridge-hotspot",
+		AddressCIDR:   "10.30.0.1/24",
+		PoolName:      "hs-pool",
+		PoolRange:     "10.30.0.10-10.30.0.254",
+		ProfileName:   "hs-profile",
+	})
+	if err != nil || !profile.OK {
+		t.Fatalf("setup prerequisite failed: %v %+v", err, profile)
+	}
+
+	opts := RadiusOptions{
+		ServerIP: "192.168.88.20",
+		Secret:   "shared-secret",
+		Services: []string{"hotspot"},
+	}
+	wired := client.RunRadiusWire(ctx, opts)
+	if !wired.OK {
+		t.Fatalf("hotspot radius wire failed: %s changes=%+v checks=%+v", wired.Error, wired.Changes, wired.Checks)
+	}
+	for _, check := range wired.Checks {
+		if check.Step == "ppp authentication and accounting" {
+			t.Fatalf("hotspot-only wiring checked PPP: %+v", wired.Checks)
+		}
+	}
+	ppp := fake.table("/ppp/aaa")
+	if len(ppp) == 0 || ppp[0]["use-radius"] != "no" || ppp[0]["accounting"] != "no" {
+		t.Fatalf("hotspot-only wiring changed PPP AAA: %+v", ppp)
+	}
+
+	verified := client.RunRadiusVerify(ctx, opts)
+	if !verified.OK {
+		t.Fatalf("radius verify failed: %s checks=%+v", verified.Error, verified.Checks)
+	}
+	if len(verified.Changes) != 0 {
+		t.Fatalf("radius verify changed the router: %+v", verified.Changes)
+	}
+}
+
+func (f *statefulRouter) table(path string) []Row {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	rows := f.tables[path]
+	out := make([]Row, len(rows))
+	for i, row := range rows {
+		copyRow := Row{}
+		for key, value := range row {
+			copyRow[key] = value
+		}
+		out[i] = copyRow
+	}
+	return out
+}
