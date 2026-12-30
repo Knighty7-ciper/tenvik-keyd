@@ -59,8 +59,13 @@ export async function GET(request: Request) {
     job: job
       ? {
           id: job.id,
+          kind: job.kind,
           siteId: job.siteId,
           range: job.range,
+          ...(job.router ? { router: job.router } : {}),
+          ...(job.action ? { action: job.action } : {}),
+          ...(job.account ? { account: job.account } : {}),
+          ...(job.profile ? { profile: job.profile } : {}),
         }
       : null,
   });

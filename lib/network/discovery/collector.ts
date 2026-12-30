@@ -42,6 +42,7 @@
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { withTenant } from "@/lib/db";
+import { decryptSecret, secretContext } from "@/lib/crypto";
 
 /** The prefix every collector token carries. */
 export const COLLECTOR_TOKEN_PREFIX = "isc";
@@ -211,52 +212,357 @@ export async function recordCollectorSeen(
   );
 }
 
-/**
- * The discovery job a collector should do next.
- *
- * A collector sweeps a range. The range comes from the job, and the job
- * is created by the platform when the operator asks for a discovery at
- * that site.
- */
-export async function nextCollectorJob(
-  collector: CollectorRecord,
-): Promise<{
+/** A router target sent to a site collector for a read-only check. */
+export interface CollectorRouterJob {
   id: string;
+  name: string;
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+}
+
+export interface CollectorAccountJob {
+  username: string;
+  password?: string | null;
+  kind: "pppoe" | "hotspot";
+  profile: string;
+  rateLimit?: string | null;
+  enabled?: boolean;
+  limitUptimeSeconds?: number;
+  limitBytesTotal?: string | null;
+}
+
+export interface CollectorProfileJob {
+  name: string;
+  downloadKbps: number;
+  uploadKbps: number;
+  sessionTimeoutMinutes: number;
+  sharedUsers?: number;
+  hotspot?: boolean;
+  pppoe?: boolean;
+}
+
+export interface CollectorJob {
+  id: string;
+  kind: "discovery" | "router_check" | "router_write";
   range: string | null;
   siteId: string;
-} | null> {
+  router?: CollectorRouterJob;
+  action?: "account_apply" | "account_disable" | "account_remove";
+  account?: CollectorAccountJob;
+  profile?: CollectorProfileJob;
+}
+
+async function failCollectorJob(
+  tenantId: string,
+  jobId: string,
+  message: string,
+): Promise<void> {
+  await withTenant(tenantId, (tx) =>
+    tx.discoveryJob.updateMany({
+      where: { id: jobId, tenantId, status: "pending" },
+      data: { status: "failed", error: message, finishedAt: new Date() },
+    }),
+  );
+}
+
+/**
+ * The job a collector should do next.
+ *
+ * A collector can sweep a private range or run a read-only check for one
+ * router at its own site. Both jobs are created by the platform when the
+ * operator asks for them.
+ */
+async function failAgentJob(
+  tenantId: string,
+  jobId: string,
+  message: string,
+): Promise<void> {
+  await withTenant(tenantId, (tx) =>
+    tx.agentJob.updateMany({
+      where: { id: jobId, tenantId, status: "pending" },
+      data: { status: "failed", error: message, finishedAt: new Date() },
+    }),
+  );
+}
+
+/** Claim one allowlisted account write queued for this site's agent. */
+async function nextAgentWriteJob(
+  collector: CollectorRecord,
+): Promise<CollectorJob | null> {
+  const job = await withTenant(collector.tenantId, (tx) =>
+    tx.agentJob.findFirst({
+      where: {
+        tenantId: collector.tenantId,
+        siteId: collector.siteId,
+        status: "pending",
+      },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, kind: true, routerId: true, request: true },
+    }),
+  );
+  if (!job) return null;
+
+  if (
+    job.kind !== "account_apply" &&
+    job.kind !== "account_disable" &&
+    job.kind !== "account_remove"
+  ) {
+    await failAgentJob(collector.tenantId, job.id, "unsupported agent write operation");
+    return null;
+  }
+
+  const row = await withTenant(collector.tenantId, (tx) =>
+    tx.nasDevice.findFirst({
+      where: {
+        id: job.routerId,
+        tenantId: collector.tenantId,
+        siteId: collector.siteId,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        name: true,
+        nasName: true,
+        ipAddress: true,
+        apiPort: true,
+        routerUsername: true,
+        routerPassword: true,
+      },
+    }),
+  );
+  if (!row) {
+    await failAgentJob(
+      collector.tenantId,
+      job.id,
+      "the router for this write is not active at the collector's site",
+    );
+    return null;
+  }
+
+  let password: string | null = null;
+  if (row.routerPassword) {
+    try {
+      password = decryptSecret(row.routerPassword, {
+        context: secretContext(collector.tenantId, "router_password"),
+      });
+    } catch {
+      await failAgentJob(collector.tenantId, job.id, "the saved RouterOS password could not be read");
+      return null;
+    }
+  } else if (process.env.ROUTEROS_PASSWORD !== undefined) {
+    password = process.env.ROUTEROS_PASSWORD;
+  }
+  if (password === null) {
+    await failAgentJob(collector.tenantId, job.id, "the router has no RouterOS password saved");
+    return null;
+  }
+
+  const host = (row.ipAddress ?? row.nasName ?? "").trim();
+  if (!host) {
+    await failAgentJob(collector.tenantId, job.id, "the router has no address for a LAN write");
+    return null;
+  }
+
+  const request = (job.request ?? {}) as {
+    account?: Partial<CollectorAccountJob>;
+    passwordEnc?: unknown;
+    profile?: Partial<CollectorProfileJob> | null;
+  };
+  const rawAccount = request.account;
+  if (
+    !rawAccount ||
+    typeof rawAccount.username !== "string" ||
+    rawAccount.username.length === 0 ||
+    (rawAccount.kind !== "pppoe" && rawAccount.kind !== "hotspot") ||
+    typeof rawAccount.profile !== "string"
+  ) {
+    await failAgentJob(collector.tenantId, job.id, "the queued account change is incomplete");
+    return null;
+  }
+
+  let accountPassword: string | null = null;
+  if (typeof request.passwordEnc === "string" && request.passwordEnc.length > 0) {
+    try {
+      accountPassword = decryptSecret(request.passwordEnc, {
+        context: secretContext(collector.tenantId, "agent_account_password"),
+      });
+    } catch {
+      await failAgentJob(collector.tenantId, job.id, "the queued account password could not be read");
+      return null;
+    }
+  }
+
+  const account: CollectorAccountJob = {
+    username: rawAccount.username,
+    kind: rawAccount.kind,
+    profile: rawAccount.profile,
+    password: accountPassword,
+    rateLimit: typeof rawAccount.rateLimit === "string" ? rawAccount.rateLimit : null,
+    enabled: typeof rawAccount.enabled === "boolean" ? rawAccount.enabled : undefined,
+    limitUptimeSeconds:
+      typeof rawAccount.limitUptimeSeconds === "number" ? rawAccount.limitUptimeSeconds : undefined,
+    limitBytesTotal:
+      typeof rawAccount.limitBytesTotal === "string" ? rawAccount.limitBytesTotal : null,
+  };
+
+  const profile: CollectorProfileJob | undefined =
+    request.profile && typeof request.profile.name === "string"
+      ? {
+          name: request.profile.name,
+          downloadKbps: Number(request.profile.downloadKbps ?? 0),
+          uploadKbps: Number(request.profile.uploadKbps ?? 0),
+          sessionTimeoutMinutes: Number(request.profile.sessionTimeoutMinutes ?? 0),
+          sharedUsers: Number(request.profile.sharedUsers ?? 1),
+          hotspot: request.profile.hotspot === true,
+          pppoe: request.profile.pppoe === true,
+        }
+      : undefined;
+
+  const claimed = await withTenant(collector.tenantId, (tx) =>
+    tx.agentJob.updateMany({
+      where: {
+        id: job.id,
+        tenantId: collector.tenantId,
+        siteId: collector.siteId,
+        status: "pending",
+      },
+      data: { status: "running", startedAt: new Date() },
+    }),
+  );
+  if (claimed.count !== 1) return null;
+
+  await withTenant(collector.tenantId, (tx) =>
+    tx.siteCollector.update({
+      where: { id: collector.id },
+      data: { lastJobId: job.id },
+    }),
+  );
+
+  return {
+    id: job.id,
+    kind: "router_write",
+    range: null,
+    siteId: collector.siteId,
+    action: job.kind,
+    router: {
+      id: row.id,
+      name: row.name,
+      host,
+      port: row.apiPort,
+      username: row.routerUsername ?? process.env.ROUTEROS_USER ?? "admin",
+      password,
+    },
+    account,
+    ...(profile ? { profile } : {}),
+  };
+}
+
+export async function nextCollectorJob(
+  collector: CollectorRecord,
+): Promise<CollectorJob | null> {
+  const agentWrite = await nextAgentWriteJob(collector);
+  if (agentWrite) return agentWrite;
   const job = await withTenant(collector.tenantId, (tx) =>
     tx.discoveryJob.findFirst({
       where: {
         tenantId: collector.tenantId,
         siteId: collector.siteId,
-        scope: "collector",
+        scope: { in: ["collector", "router_check"] },
         status: "pending",
       },
       orderBy: { createdAt: "asc" },
-      select: { id: true, target: true, siteId: true },
+      select: { id: true, target: true, siteId: true, scope: true },
     }),
   );
 
   if (!job) return null;
   if (!job.target) {
-    await withTenant(collector.tenantId, (tx) =>
-      tx.discoveryJob.updateMany({
+    await failCollectorJob(
+      collector.tenantId,
+      job.id,
+      job.scope === "router_check"
+        ? "collector router check job has no router"
+        : "collector discovery job has no explicit private range",
+    );
+    return null;
+  }
+
+  let router: CollectorRouterJob | undefined;
+  if (job.scope === "router_check") {
+    const row = await withTenant(collector.tenantId, (tx) =>
+      tx.nasDevice.findFirst({
         where: {
-          id: job.id,
+          id: job.target!,
           tenantId: collector.tenantId,
           siteId: collector.siteId,
-          scope: "collector",
-          status: "pending",
         },
-        data: {
-          status: "failed",
-          error: "collector discovery job has no explicit private range",
-          finishedAt: new Date(),
+        select: {
+          id: true,
+          name: true,
+          nasName: true,
+          ipAddress: true,
+          apiPort: true,
+          routerUsername: true,
+          routerPassword: true,
         },
       }),
     );
-    return null;
+    if (!row) {
+      await failCollectorJob(
+        collector.tenantId,
+        job.id,
+        "the router for this check is not registered at the collector's site",
+      );
+      return null;
+    }
+
+    let password: string | null = null;
+    if (row.routerPassword) {
+      try {
+        password = decryptSecret(row.routerPassword, {
+          context: secretContext(collector.tenantId, "router_password"),
+        });
+      } catch {
+        await failCollectorJob(
+          collector.tenantId,
+          job.id,
+          "the saved RouterOS password could not be read",
+        );
+        return null;
+      }
+    } else if (process.env.ROUTEROS_PASSWORD !== undefined) {
+      password = process.env.ROUTEROS_PASSWORD;
+    }
+
+    if (password === null) {
+      await failCollectorJob(
+        collector.tenantId,
+        job.id,
+        "the router has no RouterOS password saved",
+      );
+      return null;
+    }
+
+    const host = (row.ipAddress ?? row.nasName ?? "").trim();
+    if (!host) {
+      await failCollectorJob(
+        collector.tenantId,
+        job.id,
+        "the router has no address for a LAN check",
+      );
+      return null;
+    }
+
+    router = {
+      id: row.id,
+      name: row.name,
+      host,
+      port: row.apiPort,
+      username: row.routerUsername ?? process.env.ROUTEROS_USER ?? "admin",
+      password,
+    };
   }
 
   // The read and claim are separate queries, so two collectors polling at
@@ -268,7 +574,7 @@ export async function nextCollectorJob(
         id: job.id,
         tenantId: collector.tenantId,
         siteId: collector.siteId,
-        scope: "collector",
+        scope: job.scope,
         status: "pending",
       },
       data: { status: "running", startedAt: new Date() },
@@ -284,10 +590,25 @@ export async function nextCollectorJob(
     }),
   );
 
+  if (job.scope === "router_check") {
+    return {
+      id: job.id,
+      kind: "router_check",
+      range: null,
+      siteId: collector.siteId,
+      router,
+    };
+  }
+
   // The site comes from the collector's own record rather than from the
   // job row, because the collector's site is the one that is certainly
   // right: the job was looked up by it.
-  return { id: job.id, range: job.target, siteId: collector.siteId };
+  return {
+    id: job.id,
+    kind: "discovery",
+    range: job.target,
+    siteId: collector.siteId,
+  };
 }
 
 /**

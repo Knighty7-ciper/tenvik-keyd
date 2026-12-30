@@ -2765,6 +2765,35 @@ model SiteCollector {
   @@map("site_collectors")
 }
 
+// Allowlisted account writes executed by the LAN agent at a site. The request
+// holds the account shape and an encrypted password only; the collector poll
+// decrypts it when handing the job to the agent on the site LAN.
+model AgentJob {
+  id             String  @id @default(uuid()) @db.Uuid
+  tenantId       String  @map("tenant_id") @db.Uuid
+  siteId         String  @map("site_id") @db.Uuid
+  routerId       String  @map("router_id") @db.Uuid
+  subscriptionId String? @map("subscription_id") @db.Uuid
+
+  // account_apply | account_disable | account_remove
+  kind   String
+  // pending | running | succeeded | failed
+  status String @default("pending")
+
+  request Json
+  result  Json?
+  error   String?
+
+  createdAt  DateTime  @default(now()) @map("created_at")
+  startedAt  DateTime? @map("started_at")
+  finishedAt DateTime? @map("finished_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@index([tenantId, siteId, status, createdAt])
+  @@index([tenantId, status, createdAt])
+  @@map("agent_jobs")
+}
+
 model SiteRuntimeDeviceAuthorization {
   id           String    @id @default(uuid()) @db.Uuid
   tenantId     String    @map("tenant_id") @db.Uuid
