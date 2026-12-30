@@ -38,8 +38,14 @@
 
 import { withTenant } from "@/lib/db";
 import { audit as writeAudit, type AuditContext } from "@/lib/audit";
-import { RouterOsClient } from "../routeros";
+import { RouterOsClient, type RouterOsReply } from "../routeros";
 import { resolveRouter } from "../router-target";
+import {
+  gatewayDiscover,
+  gatewayRouterRead,
+  routerGatewayConfigured,
+  type GatewayDiscoveryTables,
+} from "../router-gateway";
 import {
   collectArpTable,
   collectCdpNeighbors,
@@ -49,6 +55,7 @@ import {
   collectRouterNeighbors,
   collectSubnetSweep,
   type CollectorOutcome,
+  type RouterCommandReader,
 } from "./collectors";
 import {
   mergeObservations,
@@ -289,36 +296,73 @@ async function collectFromRouter(options: {
   }
 
   const router = resolved.router;
-  const client = new RouterOsClient({
-    host: router.host,
-    port: router.apiPort,
-    username: router.username,
-    password: router.password,
-    timeoutMs: 8000,
-  });
+  let client: RouterOsClient | null = null;
+  let reader: RouterCommandReader;
 
-  try {
-    await client.login();
-  } catch (err) {
-    client.close();
-    const message = err instanceof Error ? err.message : String(err);
-    outcomes.push({
-      source: "mndp",
-      ok: false,
-      observations: [],
-      detail: `the platform could not log in to ${router.host}: ${message}`,
-      error: message,
-      durationMs: Date.now() - started,
+  if (routerGatewayConfigured()) {
+    try {
+      const tables = await gatewayRouterRead<GatewayDiscoveryTables>({
+        host: router.host,
+        port: router.apiPort,
+        username: router.username,
+        password: router.password,
+        operation: "discovery_tables",
+      });
+      const rowsByPath: Record<string, RouterOsReply[]> = {
+        "/ip/neighbor/print": tables.neighbors ?? [],
+        "/ip/dhcp-server/lease/print": tables.leases ?? [],
+        "/ip/arp/print": tables.arp ?? [],
+        "/ip/address/print": tables.addresses ?? [],
+        "/interface/print": tables.interfaces ?? [],
+      };
+      reader = {
+        command: async (words) => rowsByPath[words[0] ?? ""] ?? [],
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      outcomes.push({
+        source: "mndp",
+        ok: false,
+        observations: [],
+        detail: `the router gateway could not read ${router.host}: ${message}`,
+        error: message,
+        durationMs: Date.now() - started,
+      });
+      return outcomes;
+    }
+  } else {
+    client = new RouterOsClient({
+      host: router.host,
+      port: router.apiPort,
+      username: router.username,
+      password: router.password,
+      timeoutMs: 8000,
     });
-    return outcomes;
+
+    try {
+      await client.login();
+    } catch (err) {
+      client.close();
+      const message = err instanceof Error ? err.message : String(err);
+      outcomes.push({
+        source: "mndp",
+        ok: false,
+        observations: [],
+        detail: `the platform could not log in to ${router.host}: ${message}`,
+        error: message,
+        durationMs: Date.now() - started,
+      });
+      return outcomes;
+    }
+    reader = client;
   }
 
   try {
     const [neighbors, leases, arp, interfaces] = await Promise.all([
-      collectRouterNeighbors(client),
-      collectDhcpLeases(client),
-      collectArpTable(client),
-      collectRouterInterfaces(client),
+      collectRouterNeighbors(reader),
+      collectDhcpLeases(reader),
+      collectArpTable(reader),
+      collectRouterInterfaces(reader),
     ]);
 
     outcomes.push(neighbors, leases, arp, interfaces);
@@ -329,20 +373,32 @@ async function collectFromRouter(options: {
     // neighbours — including the LLDP and CDP ones the neighbour table
     // already gave us, which is a useful cross-check.
     if (options.snmpCommunity) {
-      const [lldp, cdp] = await Promise.all([
-        collectLldpNeighbors({
-          host: router.host,
-          community: options.snmpCommunity,
-        }),
-        collectCdpNeighbors({
-          host: router.host,
-          community: options.snmpCommunity,
-        }),
-      ]);
-      outcomes.push(lldp, cdp);
+      if (routerGatewayConfigured()) {
+        const message = "SNMP neighbour reads are not available through the router gateway.";
+        outcomes.push({
+          source: "lldp",
+          ok: false,
+          observations: [],
+          detail: message,
+          error: message,
+          durationMs: 0,
+        });
+      } else {
+        const [lldp, cdp] = await Promise.all([
+          collectLldpNeighbors({
+            host: router.host,
+            community: options.snmpCommunity,
+          }),
+          collectCdpNeighbors({
+            host: router.host,
+            community: options.snmpCommunity,
+          }),
+        ]);
+        outcomes.push(lldp, cdp);
+      }
     }
   } finally {
-    client.close();
+    client?.close();
   }
 
   return outcomes;
@@ -635,13 +691,70 @@ export async function runDiscovery(
 
   try {
     if (request.scope === "subnet") {
-      // Sweep the range directly from the platform. This needs no site
-      // collector: it reaches whatever the server itself can route to.
       if (!request.range) {
         throw new Error("which private network range should the discovery sweep?");
       }
-      const sweep = await collectSubnetSweep({ range: request.range });
-      outcomes.push(sweep);
+      if (routerGatewayConfigured()) {
+        // The hosted platform cannot route to a private LAN. The Go gateway
+        // runs on the operator's network and performs the sweep there.
+        const startedAt = Date.now();
+        try {
+          const result = await gatewayDiscover(request.range);
+          outcomes.push({
+            source: "scan",
+            ok: true,
+            observations: result.routers.map((router) => {
+              const openPorts = router.openPorts ?? [];
+              const capabilities: DeviceObservation["capabilities"] = [];
+              if (openPorts.includes(8728)) capabilities.push("api");
+              if (openPorts.includes(8729)) capabilities.push("api-ssl");
+              if (openPorts.includes(80) || openPorts.includes(443)) capabilities.push("web");
+              if (openPorts.includes(8291)) capabilities.push("winbox");
+              if (capabilities.length === 0) capabilities.push("none");
+              return {
+                ipAddress: router.host || null,
+                macAddress: router.macAddress ?? null,
+                hostname: router.identity,
+                manufacturer: "MikroTik",
+                model: router.model,
+                osVersion: router.version,
+                deviceType: router.fingerprint === "mndp" ? "router" : null,
+                source: "scan" as const,
+                apiPort: router.port || null,
+                apiProtocol: router.port === 8729 ? "api-ssl" : router.port === 8728 ? "api" : null,
+                webPort: openPorts.includes(443) ? 443 : openPorts.includes(80) ? 80 : null,
+                sshPort: null,
+                openPorts,
+                capabilities,
+                metadata: { fingerprint: router.fingerprint, via: "router_gateway" },
+              };
+            }),
+            reachableHosts: result.reachableHosts ?? [],
+            detail:
+              result.routers.length === 0
+                ? `nothing on ${result.range} answered as a MikroTik (${result.hostsChecked} addresses checked through the local router gateway)`
+                : `${result.routers.length} MikroTik(s) answered on ${result.range} through the local router gateway`,
+            error: null,
+            durationMs: result.durationMs ?? Date.now() - startedAt,
+          });
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          outcomes.push({
+            source: "scan",
+            ok: false,
+            observations: [],
+            reachableHosts: [],
+            detail: message,
+            error: message,
+            durationMs: Date.now() - startedAt,
+          });
+        }
+      } else {
+        // Direct sweep for a local/self-hosted deployment that can route to
+        // the private range itself.
+        const sweep = await collectSubnetSweep({ range: request.range });
+        outcomes.push(sweep);
+      }
 
       // A sweep of a range has no seed router to anchor it, so its devices
       // are attached to the site the operator chose, or left unattached.

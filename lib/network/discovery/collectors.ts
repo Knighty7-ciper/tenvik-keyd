@@ -49,7 +49,7 @@
  * throw away the five mechanisms that worked.
  */
 
-import { RouterOsClient, type RouterOsReply } from "../routeros";
+import type { RouterOsReply } from "../routeros";
 import { scanNetwork, probeRouterOsApi, probeWebIdentity } from "../discover";
 import { snmpWalk, oidIndex, type Varbind } from "./snmp";
 import {
@@ -62,6 +62,10 @@ import {
 // ---------------------------------------------------------------------------
 // The outcome of one collector
 // ---------------------------------------------------------------------------
+
+export interface RouterCommandReader {
+  command(words: string[]): Promise<RouterOsReply[]>;
+}
 
 export interface CollectorOutcome {
   source: DiscoverySource;
@@ -115,7 +119,7 @@ function failed(
  * worth reading.
  */
 export async function collectRouterNeighbors(
-  client: RouterOsClient,
+  client: RouterCommandReader,
 ): Promise<CollectorOutcome> {
   const startedAt = Date.now();
 
@@ -212,7 +216,7 @@ function neighborRowToObservation(row: RouterOsReply): DeviceObservation | null 
  * knowing about.
  */
 export async function collectDhcpLeases(
-  client: RouterOsClient,
+  client: RouterCommandReader,
 ): Promise<CollectorOutcome> {
   const startedAt = Date.now();
 
@@ -286,7 +290,7 @@ export async function collectDhcpLeases(
  * address behind it to record.
  */
 export async function collectArpTable(
-  client: RouterOsClient,
+  client: RouterCommandReader,
 ): Promise<CollectorOutcome> {
   const startedAt = Date.now();
 
@@ -353,7 +357,7 @@ export async function collectArpTable(
  * clothing.
  */
 export async function collectRouterInterfaces(
-  client: RouterOsClient,
+  client: RouterCommandReader,
 ): Promise<CollectorOutcome> {
   const startedAt = Date.now();
 
