@@ -23,14 +23,13 @@ import { apiPermission, apiStaff } from "@/lib/auth";
 import { withTenant } from "@/lib/db";
 import { readRouterPassword } from "@/lib/network/router-credentials";
 import { limit, BUDGETS } from "@/lib/rate-limit";
-import { RouterOsClient } from "@/lib/network/routeros";
 import { directRouterAccessFailure } from "@/lib/network/router-target";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 import {
   maxLimitString,
   profileNameFor,
   queueComment,
   queueNameFor,
-  resolveQueueTarget,
 } from "@/lib/network/queues";
 import { audit, auditContext } from "@/lib/audit";
 
@@ -253,84 +252,30 @@ export async function POST(request: Request) {
       continue;
     }
 
-    const client = new RouterOsClient({
-      host: router.nasName,
-      port: router.apiPort,
-      username: router.username,
-      password: router.password,
-      timeoutMs: 8000,
+    const outcome = await runAgentRouterOperation({
+      tenantId: session.tenantId,
+      routerId: router.id,
+      operation: "simple_queue_manage",
+      options:
+        action === "remove"
+          ? { action: "remove", queueName }
+          : {
+              action: "apply",
+              queueName,
+              username: subscription.radiusUsername,
+              maxLimit,
+              comment,
+            },
+      waitMs: 10000,
     });
-
-    try {
-      await client.login();
-
-      // The address comes from the live session, because a simple queue is
-      // per-IP and the traffic arrives at whatever address the session
-      // has.
-      const sessions = await client.activeHotspotUsers();
-      const target = resolveQueueTarget({
-        sessions: sessions.filter(
-          (session) =>
-            String(session["user"] ?? session["name"] ?? "").toLowerCase() ===
-            subscription.radiusUsername.toLowerCase(),
-        ),
-      });
-
-      if (action === "remove") {
-        await client.removeSimpleQueue(queueName);
-        applied.push({
-          router: router.name,
-          ok: true,
-          detail: `Removed queue ${queueName}`,
-        });
-        continue;
-      }
-
-      if (!target.address) {
-        applied.push({
-          router: router.name,
-          ok: false,
-          detail:
-            "The subscriber has no live hotspot session and no allocated " +
-            "address, so there is nothing for the queue to target",
-        });
-        continue;
-      }
-
-      // The queue is updated rather than re-created, so a plan change
-      // takes effect on a connected customer without a disconnection.
-      const existing = await client.listSimpleQueues();
-      const present = existing.some((row) => row["name"] === queueName);
-
-      if (present) {
-        await client.setSimpleQueueLimit(queueName, maxLimit);
-        applied.push({
-          router: router.name,
-          ok: true,
-          detail: `Updated queue ${queueName} to ${maxLimit}`,
-        });
-      } else {
-        await client.addSimpleQueue({
-          name: queueName,
-          target: target.address,
-          maxLimit,
-          comment,
-        });
-        applied.push({
-          router: router.name,
-          ok: true,
-          detail: `Created queue ${queueName} for ${target.address} at ${maxLimit}`,
-        });
-      }
-    } catch (err) {
-      applied.push({
-        router: router.name,
-        ok: false,
-        detail: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      client.close();
-    }
+    applied.push({
+      router: router.name,
+      ok: outcome.ok,
+      detail:
+        outcome.result.detail ??
+        outcome.detail ??
+        `Queue ${queueName} ${outcome.ok ? "applied" : "was not applied"}`,
+    });
   }
 
   await audit(
@@ -417,34 +362,18 @@ export async function DELETE(request: Request) {
     }
     if (!router.username || router.password === null) continue;
 
-    const client = new RouterOsClient({
-      host: router.nasName,
-      port: router.apiPort,
-      username: router.username,
-      password: router.password,
-      timeoutMs: 8000,
+    const outcome = await runAgentRouterOperation({
+      tenantId: session.tenantId,
+      routerId: router.id,
+      operation: "simple_queue_manage",
+      options: { action: "remove", queueName, tolerateMissing: true },
+      waitMs: 10000,
     });
-
-    try {
-      await client.login();
-      await client.removeSimpleQueue(queueName);
-      results.push({
-        router: router.name,
-        ok: true,
-        detail: `Removed queue ${queueName}`,
-      });
-    } catch (err) {
-      // A queue that is already gone is not a failure worth reporting —
-      // the state the operator asked for is the state they have.
-      const message = err instanceof Error ? err.message : String(err);
-      results.push({
-        router: router.name,
-        ok: !message.includes("no simple queue named"),
-        detail: message,
-      });
-    } finally {
-      client.close();
-    }
+    results.push({
+      router: router.name,
+      ok: outcome.ok,
+      detail: outcome.result.detail ?? outcome.detail ?? `Removed queue ${queueName}`,
+    });
   }
 
   return json({ queueName, results });

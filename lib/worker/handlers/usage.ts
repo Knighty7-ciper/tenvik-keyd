@@ -39,21 +39,20 @@ import {
 import { registerJobHandler } from "@/lib/worker/registry";
 import { resolveRadiusTarget } from "@/lib/radius/database";
 import { platformUsernameFor, radiusUsernameFor, tenantPrefix } from "@/lib/radius/username";
-import { resolveRouter } from "@/lib/network/router-target";
-import { RouterOsClient, type RouterOsReply } from "@/lib/network/routeros";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 import { recordRouterSessionSnapshots } from "@/lib/network/session-log";
 import { profileNameFor } from "@/lib/network/mikrotik-profiles";
 import {
   hasFastTrackDegradation,
   mergeFastTrackDegradation,
 } from "@/lib/worker/fair-use-state";
-import { hasActiveFastTrackRule, maxLimitString } from "@/lib/network/queues";
+import { maxLimitString } from "@/lib/network/queues";
 import {
   collectLocalFupTargets,
-  isLocalFupQueueForSubscription,
+  legacyLocalFupQueueComment,
   localFupQueueComment,
+  localFupQueueCommentPrefix,
   localFupQueueName,
-  localFupQueueOwner,
 } from "@/lib/usage/local-fup";
 import { projectPlanToAttributes } from "@/lib/radius/provisioner";
 import type { JobContext, JobResult } from "@/lib/worker/types";
@@ -997,7 +996,7 @@ async function enforceLocalAuthFairUse(
   const allRouterIds = await withTenant(ctx.tenantId, (tx) =>
     tx.nasDevice.findMany({
       where: { isActive: true },
-      select: { id: true },
+      select: { id: true, name: true },
     }),
   );
   const routerIds = allRouterIds;
@@ -1083,50 +1082,11 @@ async function enforceLocalAuthFairUse(
     let routersChecked = 0;
     for (const routerId of routersToCheck) {
       const targets = liveByRouter.get(routerId) ?? [];
-      const resolved = await resolveRouter(ctx.tenantId, routerId);
-      if (!resolved.ok) {
-        problems.push(`${subscription.radiusUsername}: ${resolved.error}`);
-        failed++;
-        writesSucceeded = false;
-        continue;
-      }
-
-      const client = new RouterOsClient({
-        host: resolved.router.host,
-        port: resolved.router.apiPort,
-        username: resolved.router.username,
-        password: resolved.router.password,
-        timeoutMs: 10_000,
-      });
-
-      try {
-        await client.login();
-        if (exceeded && targets.length > 0) {
-          const firewallRules = await client.command([
-            "/ip/firewall/filter/print",
-          ]);
-          if (hasActiveFastTrackRule(firewallRules)) {
-            const reason =
-              "FastTrack is enabled on this router. RouterOS FastTracked traffic bypasses simple queues, so the fair-use throttle is not reported as applied. Exclude this subscriber traffic from FastTrack or use a queue-tree design.";
-            problems.push(`${subscription.radiusUsername} on ${resolved.router.name}: ${reason}`);
-            failed++;
-            writesSucceeded = false;
-            await recordThrottleFailure(ctx.tenantId, subscription.id, reason);
-            continue;
-          }
-        }
-        const queues = await client.listSimpleQueues();
-        routersChecked++;
-        const managed = queues.filter((queue) =>
-          isLocalFupQueueForSubscription(
-            queue.comment,
-            ctx.tenantId,
-            subscription.radiusUsername,
-          ),
-        );
-
-        if (exceeded && targets.length > 0) {
-          const planned = targets.map((target) => ({
+      const routerName =
+        routerIds.find((router) => router.id === routerId)?.name ?? routerId;
+      const throttleActive = exceeded && targets.length > 0;
+      const planned = throttleActive
+        ? targets.map((target) => ({
             target,
             name: localFupQueueName(
               subscription.radiusUsername,
@@ -1138,114 +1098,55 @@ async function enforceLocalAuthFairUse(
               subscription.radiusUsername,
               target,
             ),
-          }));
-          const conflict = planned.find((item) => {
-            const existing = queues.find((queue) => queue.name === item.name);
-            if (existing && existing.comment !== item.comment) return true;
-            const targetOwner = queues.find((queue) =>
-              queue.target === item.target &&
-              !isLocalFupQueueForSubscription(
-                queue.comment,
-                ctx.tenantId,
-                subscription.radiusUsername,
-              ),
-            );
-            return Boolean(targetOwner);
-          });
-          if (conflict) {
-            problems.push(
-              `${subscription.radiusUsername}: queue ${conflict.name} exists but is not Tenvik-managed; it was left untouched`,
-            );
-            failed++;
-            writesSucceeded = false;
-            continue;
-          }
-
-          const maxLimit = maxLimitString(
+          }))
+        : [];
+      const maxLimit = throttleActive
+        ? maxLimitString(
             decision.throttleDownloadKbps ?? decision.throttleKbps,
             decision.throttleUploadKbps ?? decision.throttleKbps,
-          );
-          for (const item of planned) {
-            const existing = queues.find((queue) => queue.name === item.name);
-            if (existing?.comment === item.comment) {
-              if (existing.target === item.target && existing["max-limit"] === maxLimit) {
-                alreadyThrottled++;
-              } else {
-                await client.setSimpleQueue({
-                  name: item.name,
-                  target: item.target,
-                  maxLimit,
-                });
-                throttled++;
-              }
-            } else {
-              await client.addSimpleQueue({
-                name: item.name,
-                target: item.target,
-                maxLimit,
-                comment: item.comment,
-                placeBefore: "0",
-              });
-              throttled++;
-            }
-          }
+          )
+        : "";
 
-          // A successful API command is not the applied state. Read the
-          // queue table again and verify every current target before retiring
-          // any previous queue or recording the throttle as applied.
-          const verifiedQueues = await client.listSimpleQueues();
-          const unverified = planned.find((item) => {
-            const queue = verifiedQueues.find((candidate) => candidate.name === item.name);
-            return !queue ||
-              queue.comment !== item.comment ||
-              queue.target !== item.target ||
-              queue["max-limit"] !== maxLimit;
-          });
-          if (unverified) {
-            throw new Error(
-              `RouterOS acknowledged the fair-use queue write but read-back did not match for ${unverified.name}.`,
-            );
-          }
-
-          // Do not remove old or stale queues until every current IP target
-          // on this router has been successfully written and read back.
-          const expectedComments = new Set(planned.map((item) => item.comment));
-          for (const queue of managed) {
-            if (expectedComments.has(queue.comment ?? "") || !queue.name) continue;
-            await client.removeSimpleQueue(queue.name);
-            restored++;
-          }
-          appliedToLiveSession = true;
-        } else {
-          // The subscriber is under cap or has no live session on this
-          // router. Remove only queues with this tenant/subscriber marker.
-          for (const queue of managed) {
-            if (!queue.name) continue;
-            await client.removeSimpleQueue(queue.name);
-            restored++;
-          }
-          const remainingManaged = (await client.listSimpleQueues()).filter((queue) =>
-            isLocalFupQueueForSubscription(
-              queue.comment,
-              ctx.tenantId,
-              subscription.radiusUsername,
-            ),
-          );
-          if (remainingManaged.length > 0) {
-            throw new Error(
-              `RouterOS acknowledged queue removal but ${remainingManaged.length} Tenvik fair-use queue(s) remain.`,
-            );
-          }
-        }
-      } catch (error) {
+      const outcome = await runAgentRouterOperation({
+        tenantId: ctx.tenantId,
+        routerId,
+        operation: "local_fup_sync",
+        options: {
+          action: "sync",
+          exceeded: throttleActive,
+          maxLimit,
+          planned,
+          managedPrefix: localFupQueueCommentPrefix(
+            ctx.tenantId,
+            subscription.radiusUsername,
+          ),
+          legacyComment: legacyLocalFupQueueComment(
+            ctx.tenantId,
+            subscription.radiusUsername,
+          ),
+        },
+        waitMs: 10000,
+      });
+      if (!outcome.ok) {
+        const reason = outcome.detail ?? "the router operation failed";
         problems.push(
-          `${subscription.radiusUsername} on ${resolved.router.name}: ${message(error)}`,
+          `${subscription.radiusUsername} on ${routerName}: ${reason}`,
         );
         failed++;
         writesSucceeded = false;
-      } finally {
-        client.close();
+        if (reason.startsWith("FastTrack is enabled")) {
+          await recordThrottleFailure(ctx.tenantId, subscription.id, reason);
+        }
+        continue;
       }
+      routersChecked++;
+      const payload = outcome.result.payload as
+        | { throttled?: number; alreadyThrottled?: number; restored?: number }
+        | undefined;
+      throttled += payload?.throttled ?? 0;
+      alreadyThrottled += payload?.alreadyThrottled ?? 0;
+      restored += payload?.restored ?? 0;
+      if (throttleActive) appliedToLiveSession = true;
     }
 
     if (exceeded && liveSessions.length > 0 && appliedToLiveSession && writesSucceeded) {
@@ -1313,36 +1214,26 @@ async function enforceLocalAuthFairUse(
   ]);
   const orphanPrefix = `tenvik:fup:${ctx.tenantId}:`;
   for (const router of routerIds) {
-    const resolved = await resolveRouter(ctx.tenantId, router.id);
-    if (!resolved.ok) {
-      problems.push(`Router ${router.id}: orphaned fair-use queue cleanup could not resolve the router (${resolved.error})`);
+    const outcome = await runAgentRouterOperation({
+      tenantId: ctx.tenantId,
+      routerId: router.id,
+      operation: "local_fup_sync",
+      options: {
+        action: "orphan_cleanup",
+        orphanPrefix,
+        preserveOwners: [...activeUsernames],
+      },
+      waitMs: 10000,
+    });
+    if (!outcome.ok) {
+      problems.push(
+        `Router ${router.name}: orphaned fair-use queue cleanup failed (${outcome.detail ?? "the router operation failed"})`,
+      );
       failed++;
       continue;
     }
-    const client = new RouterOsClient({
-      host: resolved.router.host,
-      port: resolved.router.apiPort,
-      username: resolved.router.username,
-      password: resolved.router.password,
-      timeoutMs: 10_000,
-    });
-    try {
-      await client.login();
-      const queues = await client.listSimpleQueues();
-      for (const queue of queues) {
-        const comment = queue.comment ?? "";
-        if (!comment.startsWith(orphanPrefix)) continue;
-        const owner = localFupQueueOwner(comment, ctx.tenantId);
-        if (!owner || activeUsernames.has(owner) || !queue.name) continue;
-        await client.removeSimpleQueue(queue.name);
-        restored++;
-      }
-    } catch (error) {
-      problems.push(`Router ${resolved.router.name}: orphaned fair-use queue cleanup failed (${message(error)})`);
-      failed++;
-    } finally {
-      client.close();
-    }
+    const payload = outcome.result.payload as { restored?: number } | undefined;
+    restored += payload?.restored ?? 0;
   }
 
   const summary =

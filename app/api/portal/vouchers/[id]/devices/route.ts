@@ -7,6 +7,7 @@ import { withTenant } from "@/lib/db";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
 import { resolveRouter } from "@/lib/network/router-target";
 import { RouterOsClient } from "@/lib/network/routeros";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 
 export const dynamic = "force-dynamic";
 
@@ -318,49 +319,21 @@ export async function DELETE(
   }
 
   for (const router of routers) {
-    const resolved = await resolveRouter(session.tenantId, router.id);
-    if (!resolved.ok) {
-      return json({ error: `Could not verify ${router.name}; the device was not removed.` }, { status: 503 });
-    }
-
-    const client = new RouterOsClient({
-      host: resolved.router.host,
-      port: resolved.router.apiPort,
-      username: resolved.router.username,
-      password: resolved.router.password,
-      timeoutMs: 8000,
+    const outcome = await runAgentRouterOperation({
+      tenantId: session.tenantId,
+      routerId: router.id,
+      operation: "hotspot_device_disconnect",
+      options: {
+        username: voucher.radiusUsername ?? "",
+        macAddress: device.macAddress,
+      },
+      waitMs: 10000,
     });
-    try {
-      await client.login();
-
-      // Revoke remembered browser/MAC-cookie credentials first. Removing
-      // only the active session would let the same device reconnect
-      // automatically with a still-valid RouterOS cookie.
-      const cookies = await client.command(["/ip/hotspot/cookie/print"]);
-      const cookieIds = hotspotEntryIdsForDevice(
-        cookies,
-        voucher.radiusUsername,
-        device.macAddress,
+    if (!outcome.ok) {
+      return json(
+        { error: `Could not verify or disconnect the device on ${router.name}; it was not removed.` },
+        { status: 503 },
       );
-      for (const cookieId of cookieIds) {
-        await client.command(["/ip/hotspot/cookie/remove", `=.id=${cookieId}`]);
-      }
-
-      // Match both the voucher username and station MAC. A MAC by itself
-      // must not disconnect a different account using the same station.
-      const active = await client.activeHotspotUsers();
-      const activeIds = hotspotEntryIdsForDevice(
-        active,
-        voucher.radiusUsername,
-        device.macAddress,
-      );
-      for (const activeId of activeIds) {
-        await client.command(["/ip/hotspot/active/remove", `=.id=${activeId}`]);
-      }
-    } catch {
-      return json({ error: `Could not verify or disconnect the device on ${router.name}; it was not removed.` }, { status: 503 });
-    } finally {
-      client.close();
     }
   }
 

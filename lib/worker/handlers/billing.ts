@@ -50,8 +50,9 @@ import {
   radiusGroupFor,
   type RadiusVendor,
 } from "@/lib/radius/provisioner";
-import { RouterOsClient, type RouterOsReply } from "@/lib/network/routeros";
+import type { RouterOsReply } from "@/lib/network/routeros";
 import { directRouterAccessFailure } from "@/lib/network/router-target";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 import {
   buildDynamicAuthorizationRequest,
   radiusAttribute,
@@ -265,100 +266,67 @@ export async function withdrawAccess(params: {
     return result;
   }
 
-  const routerOs = params.routerOs ?? null;
+  if (!params.tenantId) {
+    result.failures.push(
+      "the tenant context is missing, so the LAN gateway could not be asked to disconnect the live session",
+    );
+    return result;
+  }
 
   for (const device of params.nasDevices) {
-    if (params.tenantId) {
-      const connectorBlock = await directRouterAccessFailure(params.tenantId, device.id);
-      if (connectorBlock) {
-        result.failures.push(`${device.name}: ${connectorBlock.error}`);
-        continue;
-      }
+    const connectorBlock = await directRouterAccessFailure(params.tenantId, device.id);
+    if (connectorBlock) {
+      result.failures.push(`${device.name}: ${connectorBlock.error}`);
+      continue;
     }
     const pending: Array<{ sessionId: string; label: string }> = [];
 
-    // A router registered with its own credentials uses those. The
-    // environment is the fallback for the routers that were configured
-    // before the platform stored per-device credentials.
-    const routerUsername = device.routerUsername ?? routerOs?.username ?? null;
-    const routerPassword = device.routerPassword ?? routerOs?.password ?? null;
+    const outcome = await runAgentRouterOperation({
+      tenantId: params.tenantId,
+      routerId: device.id,
+      operation: "disconnect_user",
+      options: { username },
+      waitMs: params.timeoutMs ?? 8000,
+    });
 
-    if (routerUsername && routerPassword !== null) {
-      const client = new RouterOsClient({
-        host: device.ipAddress ?? device.nasName,
-        port: device.apiPort,
-        username: routerUsername,
-        password: routerPassword,
-        timeoutMs: params.timeoutMs ?? 8000,
-      });
-
-      try {
-        await client.login();
-        result.attempts.push(`RouterOS ${device.nasName} reachable`);
-
-        const ppp = await client.activePppSessions();
-        const hotspot = await client.activeHotspotUsers();
-
-        const matches = [
-          ...findSessionsForUser(ppp, username).map((row) => ({
-            row,
-            kind: "ppp" as const,
-          })),
-          ...findSessionsForUser(hotspot, username).map((row) => ({
-            row,
-            kind: "hotspot" as const,
-          })),
-        ];
-
-        result.sessionsFound += matches.length;
-
-        for (const match of matches) {
-          const id = String(match.row[".id"] ?? "");
-          const radiusSessionId = typeof match.row["session-id"] === "string"
-            ? match.row["session-id"] as string
-            : "";
-          const label = `${match.kind === "ppp" ? "ppp" : "hotspot"} session ${id || "(no id)"} on ${device.nasName}`;
-          try {
-            if (!id) throw new Error("RouterOS did not provide a removable session ID");
-            await client.command([
-              match.kind === "ppp"
-                ? "/ppp/active/remove"
-                : "/ip/hotspot/active/remove",
-              `=.id=${id}`,
-            ]);
-            const remaining = match.kind === "ppp"
-              ? await client.activePppSessions()
-              : await client.activeHotspotUsers();
-            if (remaining.some((row) => String(row[".id"] ?? "") === id)) {
-              throw new Error("RouterOS still reports the session after the remove command");
-            }
-            result.disconnected += 1;
-            result.sessions.push(label);
-            result.attempts.push(`removed and verified ${label}`);
-          } catch (err) {
-            const message = err instanceof Error ? err.message : String(err);
-            result.failures.push(`could not remove ${label}: ${message}`);
-            pending.push({ sessionId: radiusSessionId, label });
-          }
-        }
-
-        if (matches.length === 0) {
-          result.attempts.push(
-            `no live session for ${username} on ${device.nasName}`,
-          );
-        }
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        result.failures.push(
-          `RouterOS on ${device.nasName} is not reachable, so the live session could not be verified or removed: ${message}`,
-        );
-      } finally {
-        client.close();
-      }
-    } else {
+    if (!outcome.executed) {
       result.failures.push(
-        `no RouterOS credentials are configured for ${device.nasName}, so the live session could not be removed directly`,
+        `RouterOS on ${device.nasName} is not reachable, so the live session could not be verified or removed: ${outcome.detail}`,
       );
+    } else if (!outcome.result.payload) {
+      result.failures.push(
+        `RouterOS on ${device.nasName} did not return a disconnect result: ${outcome.detail}`,
+      );
+    } else {
+      const payload = outcome.result.payload as {
+        sessionsFound?: number;
+        disconnected?: number;
+        sessions?: string[];
+        failures?: string[];
+        attempts?: string[];
+        pending?: Array<{ sessionId?: string; label?: string }>;
+      };
+      result.attempts.push(`RouterOS ${device.nasName} reachable`);
+      result.sessionsFound += payload.sessionsFound ?? 0;
+      result.disconnected += payload.disconnected ?? 0;
+      for (const session of payload.sessions ?? []) {
+        result.sessions.push(`${session} on ${device.nasName}`);
+      }
+      for (const attempt of payload.attempts ?? []) {
+        result.attempts.push(`${attempt} on ${device.nasName}`);
+      }
+      for (const failure of payload.failures ?? []) {
+        result.failures.push(`${failure} on ${device.nasName}`);
+      }
+      for (const pendingSession of payload.pending ?? []) {
+        pending.push({
+          sessionId: pendingSession.sessionId ?? "",
+          label: `${pendingSession.label ?? "session"} on ${device.nasName}`,
+        });
+      }
+      if ((payload.sessionsFound ?? 0) === 0) {
+        result.attempts.push(`no live session for ${username} on ${device.nasName}`);
+      }
     }
 
     // Fall back to a Packet of Disconnect for anything the router would not

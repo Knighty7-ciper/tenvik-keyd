@@ -13,6 +13,7 @@ import { readRouterPassword } from "@/lib/network/router-credentials";
 import { limit, BUDGETS } from "@/lib/rate-limit";
 import { RouterOsClient } from "@/lib/network/routeros";
 import { directRouterAccessFailure } from "@/lib/network/router-target";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 import {
   cidrToRange,
   cidrsOverlap,
@@ -283,106 +284,36 @@ export async function POST(request: Request) {
     );
   }
 
-  const client = new RouterOsClient({
-    host: device.nasName,
-    port: device.apiPort,
-    username,
-    password,
-    timeoutMs: 10_000,
+  const outcome = await runAgentRouterOperation({
+    tenantId: session.tenantId,
+    routerId: device.id,
+    operation: "dhcp_sync",
+    options: {
+      apply: body.apply !== false,
+      pools: pools.map((pool) => ({
+        name: pool.name,
+        range: cidrToRange(pool.cidr),
+        comment: managedComment("pool", pool.name),
+      })),
+      dns: [...new Set(pools.flatMap((pool) => dnsServersFor(pool)))],
+    },
   });
-
-  const result: DhcpApplyResult = {
+  if (!outcome.ok) {
+    return json(
+      {
+        error: "router_unreachable",
+        message: outcome.detail ?? "The router could not be reached",
+      },
+      { status: outcome.executed ? 502 : 503 },
+    );
+  }
+  const result: DhcpApplyResult = (outcome.result.payload as DhcpApplyResult | undefined) ?? {
     created: [],
     updated: [],
     removed: [],
     unchanged: [],
     failed: [],
   };
-
-  try {
-    await client.login();
-
-    const existingPools = await client.listIpPools();
-
-    for (const pool of pools) {
-      const range = cidrToRange(pool.cidr);
-      const comment = managedComment("pool", pool.name);
-      const current = existingPools.find((row) => row["name"] === pool.name);
-
-      try {
-        if (!current) {
-          if (body.apply === false) {
-            result.created.push(pool.name);
-            continue;
-          }
-          await client.addIpPool({
-            name: pool.name,
-            ranges: range,
-            comment,
-          });
-          result.created.push(pool.name);
-        } else if (String(current["ranges"] ?? "") !== range) {
-          if (body.apply === false) {
-            result.updated.push(pool.name);
-            continue;
-          }
-          // RouterOS pools are updated by removing and re-adding: the
-          // `ranges` of an existing pool cannot be changed in place.
-          await client.removeIpPool(pool.name);
-          await client.addIpPool({
-            name: pool.name,
-            ranges: range,
-            comment,
-          });
-          result.updated.push(pool.name);
-        } else {
-          result.unchanged.push(pool.name);
-        }
-      } catch (err) {
-        result.failed.push({
-          item: pool.name,
-          reason: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
-
-    // The DNS servers, written as static entries so the router hands them
-    // out to the clients it serves.
-    for (const pool of pools) {
-      for (const server of dnsServersFor(pool)) {
-        try {
-          const existing = await client.listDnsStatic();
-          const present = existing.some(
-            (row) => row["name"] === server && row["address"] === server,
-          );
-          if (present) continue;
-
-          if (body.apply === false) continue;
-
-          await client.addDnsStatic({ name: server, address: server });
-          result.created.push(`dns:${server}`);
-        } catch (err) {
-          result.failed.push({
-            item: `dns:${server}`,
-            reason: err instanceof Error ? err.message : String(err),
-          });
-        }
-      }
-    }
-  } catch (err) {
-    return json(
-      {
-        error: "router_unreachable",
-        message:
-          err instanceof Error
-            ? err.message
-            : "The router could not be reached",
-      },
-      { status: 502 },
-    );
-  } finally {
-    client.close();
-  }
 
   await audit(
     auditContext(session, request),

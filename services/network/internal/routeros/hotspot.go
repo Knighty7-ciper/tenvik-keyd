@@ -88,6 +88,8 @@ type OperationResult struct {
 	Checks    []Check           `json:"checks,omitempty"`
 	ReadBack  *HotspotReadback  `json:"readBack,omitempty"`
 	Data      *HotspotLiveState `json:"data,omitempty"`
+	Payload   any               `json:"payload,omitempty"`
+	Detail    string            `json:"detail,omitempty"`
 	Error     string            `json:"error,omitempty"`
 }
 

@@ -17,6 +17,23 @@ func stringInList(value string, list []string) bool {
 	return false
 }
 
+func normaliseRadiusServices(raw []string) []string {
+	services := []string{}
+	seen := map[string]bool{}
+	for _, service := range raw {
+		service = strings.ToLower(strings.TrimSpace(service))
+		if service == "" || seen[service] {
+			continue
+		}
+		if service != "ppp" && service != "hotspot" && service != "login" && service != "wireless" {
+			continue
+		}
+		seen[service] = true
+		services = append(services, service)
+	}
+	return services
+}
+
 func cidrNetwork(value string) string {
 	ip, network, err := net.ParseCIDR(strings.TrimSpace(value))
 	if err != nil || ip == nil || network == nil {
@@ -52,21 +69,10 @@ func (c *Client) ConfigureRadius(ctx context.Context, options RadiusOptions) []C
 	if interimSeconds > 3600 {
 		interimSeconds = 3600
 	}
-	services := []string{}
-	seenService := map[string]bool{}
-	for _, service := range options.Services {
-		service = strings.ToLower(strings.TrimSpace(service))
-		if service == "" || seenService[service] {
-			continue
-		}
-		if service != "ppp" && service != "hotspot" && service != "login" && service != "wireless" {
-			continue
-		}
-		seenService[service] = true
-		services = append(services, service)
-	}
+	services := normaliseRadiusServices(options.Services)
 	if len(services) == 0 {
-		services = []string{"ppp", "hotspot"}
+		pushChange(&changes, "RADIUS services", "failed", "choose at least one RADIUS service: ppp or hotspot")
+		return changes
 	}
 
 	step := func(name string, run func() (string, string, error)) {
@@ -455,6 +461,10 @@ func (c *Client) VerifyHotspotSetup(ctx context.Context, opts HotspotOptions, re
 // CoA incoming settings on the router.
 func (c *Client) VerifyRadiusWiring(ctx context.Context, options RadiusOptions) []Check {
 	checks := []Check{}
+	services := normaliseRadiusServices(options.Services)
+	if len(services) == 0 {
+		return []Check{{Step: "RADIUS services", OK: false, Detail: "no RADIUS service selected"}}
+	}
 	serverIP := strings.TrimSpace(options.ServerIP)
 	coaPort := 3799
 	if options.CoaPort != nil && *options.CoaPort > 0 {
@@ -474,47 +484,51 @@ func (c *Client) VerifyRadiusWiring(ctx context.Context, options RadiusOptions) 
 	}
 	checks = append(checks, Check{Step: "radius client", OK: clientOK, Detail: clientDetail})
 
-	aaa, err := c.printRows(ctx, "/ppp/aaa/print")
-	pppOK := false
-	if err == nil && len(aaa) > 0 {
-		pppOK = isYes(aaa[0]["use-radius"]) && isYes(aaa[0]["accounting"])
+	if stringInList("ppp", services) {
+		aaa, err := c.printRows(ctx, "/ppp/aaa/print")
+		pppOK := false
+		if err == nil && len(aaa) > 0 {
+			pppOK = isYes(aaa[0]["use-radius"]) && isYes(aaa[0]["accounting"])
+		}
+		checks = append(checks, Check{Step: "ppp authentication and accounting", OK: pppOK, Detail: "use-radius and accounting"})
 	}
-	checks = append(checks, Check{Step: "ppp authentication and accounting", OK: pppOK, Detail: "use-radius and accounting"})
 
-	servers, err := c.printRows(ctx, "/ip/hotspot/print")
-	profiles, profileErr := c.printRows(ctx, "/ip/hotspot/profile/print")
-	hotspotOK := err == nil && profileErr == nil
-	detail := "hotspot profile accounting"
-	if hotspotOK {
-		activeNames := []string{}
-		seen := map[string]bool{}
-		for _, server := range servers {
-			name := strings.TrimSpace(server["profile"])
-			if name != "" && !seen[name] {
-				seen[name] = true
-				activeNames = append(activeNames, name)
+	if stringInList("hotspot", services) {
+		servers, err := c.printRows(ctx, "/ip/hotspot/print")
+		profiles, profileErr := c.printRows(ctx, "/ip/hotspot/profile/print")
+		hotspotOK := err == nil && profileErr == nil
+		detail := "hotspot profile accounting"
+		if hotspotOK {
+			activeNames := []string{}
+			seen := map[string]bool{}
+			for _, server := range servers {
+				name := strings.TrimSpace(server["profile"])
+				if name != "" && !seen[name] {
+					seen[name] = true
+					activeNames = append(activeNames, name)
+				}
 			}
-		}
-		if len(activeNames) == 0 {
-			hotspotOK = false
-			detail = "no hotspot profile configured"
-		}
-		for _, name := range activeNames {
-			found := false
-			for _, profile := range profiles {
-				if strings.TrimSpace(profile["name"]) == name {
-					found = isYes(profile["use-radius"]) && isYes(profile["radius-accounting"]) && strings.TrimSpace(profile["radius-interim-update"]) == "received"
+			if len(activeNames) == 0 {
+				hotspotOK = false
+				detail = "no hotspot profile configured"
+			}
+			for _, name := range activeNames {
+				found := false
+				for _, profile := range profiles {
+					if strings.TrimSpace(profile["name"]) == name {
+						found = isYes(profile["use-radius"]) && isYes(profile["radius-accounting"]) && strings.TrimSpace(profile["radius-interim-update"]) == "received"
+						break
+					}
+				}
+				if !found {
+					hotspotOK = false
+					detail = "RADIUS auth/accounting/interim not enabled on " + name
 					break
 				}
 			}
-			if !found {
-				hotspotOK = false
-				detail = "RADIUS auth/accounting/interim not enabled on " + name
-				break
-			}
 		}
+		checks = append(checks, Check{Step: "hotspot authentication and accounting", OK: hotspotOK, Detail: detail})
 	}
-	checks = append(checks, Check{Step: "hotspot authentication and accounting", OK: hotspotOK, Detail: detail})
 
 	incoming, incomingErr := c.printRows(ctx, "/radius/incoming/print")
 	coaOK := false
@@ -573,6 +587,24 @@ func (c *Client) VerifyFirewallAndNat(ctx context.Context, radius *RadiusOptions
 	}
 	checks = append(checks, Check{Step: "hotspot NAT masquerade", OK: ok, Detail: "srcnat masquerade rule"})
 	return checks
+}
+
+// RunRadiusVerify checks RADIUS wiring and firewall/NAT without changing the
+// router. It is the read-only companion to RunRadiusWire.
+func (c *Client) RunRadiusVerify(ctx context.Context, options RadiusOptions) OperationResult {
+	result := OperationResult{Operation: "radius_verify", Changes: []Change{}}
+	result.Checks = append(result.Checks, c.VerifyRadiusWiring(ctx, options)...)
+	result.Checks = append(result.Checks, c.VerifyFirewallAndNat(ctx, &options)...)
+	result.OK = len(result.Checks) > 0
+	for _, check := range result.Checks {
+		if !check.OK {
+			result.OK = false
+			if result.Error == "" {
+				result.Error = check.Step + ": " + check.Detail
+			}
+		}
+	}
+	return result
 }
 
 // RunRadiusWire runs RADIUS wiring plus firewall/NAT and verifies the result.

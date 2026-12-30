@@ -5,6 +5,7 @@ import { withTenant } from "@/lib/db";
 import { resolveRouter } from "@/lib/network/router-target";
 import { profileNameFor } from "@/lib/network/mikrotik-profiles";
 import { RouterOsClient, RouterOsError } from "@/lib/network/routeros";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 import {
   readAccessAccounts,
   reconcileAccounts,
@@ -144,110 +145,101 @@ export async function POST(req: Request) {
   }
 
   const router = resolved.router;
+  const tenantId = auth.session.tenantId;
 
-  const client = new RouterOsClient({
-    host: router.host,
-    port: router.apiPort,
-    username: router.username,
-    password: router.password,
-    timeoutMs: 10000,
-  });
-
-  try {
-    await client.login();
-
-    switch (action) {
-      case "create-hotspot": {
-        const password = String(form.get("password") ?? "");
-        if (!name || !password) {
-          return json(
-            { error: "a hotspot account needs a name and a password" },
-            { status: 400 },
-          );
-        }
-        const profile = String(form.get("profile") ?? "") || undefined;
-        const created = await client.addHotspotUser({
-          name,
-          password,
-          profile,
-        });
-        return json({ ok: true, action, created });
-      }
-
-      case "create-pppoe": {
-        const password = String(form.get("password") ?? "");
-        if (!name || !password) {
-          return json(
-            { error: "a PPPoE account needs a name and a password" },
-            { status: 400 },
-          );
-        }
-        const profile = String(form.get("profile") ?? "") || undefined;
-        const remoteAddress = String(form.get("remoteAddress") ?? "") || undefined;
-
-        const created = await client.addPppSecret({
-          name,
-          password,
-          profile,
-          remoteAddress,
-        });
-        return json({ ok: true, action, created });
-      }
-
-      case "remove": {
-        const kind = String(form.get("kind") ?? "");
-        if (!name) {
-          return json({ error: "which account?" }, { status: 400 });
-        }
-        if (kind === "pppoe") {
-          await client.removePppSecret(name);
-        } else {
-          await client.removeHotspotUser(name);
-        }
-        return json({ ok: true, action, name, kind });
-      }
-
-      case "set-disabled": {
-        const kind = String(form.get("kind") ?? "");
-        const disabled = String(form.get("disabled") ?? "yes") === "yes";
-        if (!name) {
-          return json({ error: "which account?" }, { status: 400 });
-        }
-
-        const path =
-          kind === "pppoe" ? "/ppp/secret" : "/ip/hotspot/user";
-        const rows = await client.command([`${path}/print`]);
-        const row = rows.find((r) => r["name"] === name);
-        if (!row?.[".id"]) {
-          return json(
-            { error: `no ${kind === "pppoe" ? "PPPoE secret" : "hotspot user"} named ${name}` },
-            { status: 404 },
-          );
-        }
-
-        await client.command([
-          `${path}/set`,
-          `=.id=${row[".id"]}`,
-          `=disabled=${disabled ? "yes" : "no"}`,
-        ]);
-        return json({ ok: true, action, name, kind, disabled });
-      }
-
-      default:
-        return json({ error: "that is not something this does" }, { status: 400 });
-    }
-  } catch (err) {
-    return json(
-      {
-        error:
-          err instanceof RouterOsError
-            ? err.message
-            : `the router refused: ${err instanceof Error ? err.message : String(err)}`,
-        detail: err instanceof RouterOsError ? (err.detail ?? null) : null,
-      },
-      { status: 502 },
+  const fail = (outcome: Awaited<ReturnType<typeof runAgentRouterOperation>>) =>
+    json(
+      { error: outcome.detail ?? "the router refused", detail: outcome.result.error ?? null },
+      { status: outcome.executed ? 502 : 503 },
     );
-  } finally {
-    client.close();
+
+  switch (action) {
+    case "create-hotspot": {
+      const password = String(form.get("password") ?? "");
+      if (!name || !password) {
+        return json(
+          { error: "a hotspot account needs a name and a password" },
+          { status: 400 },
+        );
+      }
+      const profile = String(form.get("profile") ?? "") || undefined;
+      const outcome = await runAgentRouterOperation({
+        tenantId,
+        routerId: router.id,
+        operation: "access_account_manage",
+        options: { action: "create-hotspot", name, password, profile: profile ?? "" },
+      });
+      if (!outcome.ok) return fail(outcome);
+      const payload = outcome.result.payload as { account?: unknown } | undefined;
+      return json({ ok: true, action, created: payload?.account ?? payload ?? null });
+    }
+
+    case "create-pppoe": {
+      const password = String(form.get("password") ?? "");
+      if (!name || !password) {
+        return json(
+          { error: "a PPPoE account needs a name and a password" },
+          { status: 400 },
+        );
+      }
+      const profile = String(form.get("profile") ?? "") || undefined;
+      const remoteAddress = String(form.get("remoteAddress") ?? "") || undefined;
+      const outcome = await runAgentRouterOperation({
+        tenantId,
+        routerId: router.id,
+        operation: "access_account_manage",
+        options: {
+          action: "create-pppoe",
+          name,
+          password,
+          profile: profile ?? "",
+          remoteAddress: remoteAddress ?? "",
+        },
+      });
+      if (!outcome.ok) return fail(outcome);
+      const payload = outcome.result.payload as { account?: unknown } | undefined;
+      return json({ ok: true, action, created: payload?.account ?? payload ?? null });
+    }
+
+    case "remove": {
+      const kind = String(form.get("kind") ?? "") === "pppoe" ? "pppoe" : "hotspot";
+      if (!name) {
+        return json({ error: "which account?" }, { status: 400 });
+      }
+      const outcome = await runAgentRouterOperation({
+        tenantId,
+        routerId: router.id,
+        operation: "access_account_manage",
+        options: { action: "remove", name, kind },
+      });
+      if (!outcome.ok) return fail(outcome);
+      return json({ ok: true, action, name, kind });
+    }
+
+    case "set-disabled": {
+      const kind = String(form.get("kind") ?? "") === "pppoe" ? "pppoe" : "hotspot";
+      const disabled = String(form.get("disabled") ?? "yes") === "yes";
+      if (!name) {
+        return json({ error: "which account?" }, { status: 400 });
+      }
+      const outcome = await runAgentRouterOperation({
+        tenantId,
+        routerId: router.id,
+        operation: "access_account_manage",
+        options: { action: "set-disabled", name, kind, disabled },
+      });
+      if (!outcome.ok) return fail(outcome);
+      const payload = outcome.result.payload as { account?: { existing?: boolean } } | undefined;
+      if (payload?.account?.existing === false) {
+        return json(
+          { error: `no ${kind === "pppoe" ? "PPPoE secret" : "hotspot user"} named ${name}` },
+          { status: 404 },
+        );
+      }
+      return json({ ok: true, action, name, kind, disabled });
+    }
+
+    default:
+      return json({ error: "that is not something this does" }, { status: 400 });
   }
 }

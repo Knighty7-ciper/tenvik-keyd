@@ -15,5 +15,5 @@ test("mixed subscribers enable both services once", () => {
 });
 
 test("an unassigned new NAS is prepared for supported access methods", () => {
-  assert.deepEqual(radiusServicesForAccessTypes([]), ["ppp", "hotspot"]);
+  assert.deepEqual(radiusServicesForAccessTypes([]), []);
 });

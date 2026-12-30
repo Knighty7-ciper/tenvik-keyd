@@ -20,6 +20,7 @@ import { readRouterPassword } from "@/lib/network/router-credentials";
 import { limit, BUDGETS } from "@/lib/rate-limit";
 import { RouterOsClient } from "@/lib/network/routeros";
 import { directRouterAccessFailure } from "@/lib/network/router-target";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 import {
   previewWalledGarden,
   walledGardenHosts,
@@ -235,69 +236,36 @@ export async function POST(request: Request) {
   }
 
   const desired = walledGardenHosts({ appUrl: process.env.APP_URL });
-  const client = new RouterOsClient({
-    host: device.nasName,
-    port: device.apiPort,
-    username,
-    password,
-    timeoutMs: 8000,
+  const outcome = await runAgentRouterOperation({
+    tenantId: session.tenantId,
+    routerId: device.id,
+    operation: "walled_garden_sync",
+    options: { apply: body.apply !== false, hosts: desired },
+    waitMs: 10000,
   });
-
-  const added: string[] = [];
-  const removed: string[] = [];
-  const failed: Array<{ item: string; reason: string }> = [];
-
-  try {
-    await client.login();
-    const current = await client.listWalledGarden();
-    const preview = previewWalledGarden(current, desired);
-
-    if (body.apply !== false) {
-      for (const host of preview.toAdd) {
-        try {
-          await client.addWalledGarden(host);
-          added.push(host);
-        } catch (err) {
-          failed.push({
-            item: host,
-            reason: err instanceof Error ? err.message : String(err),
-          });
-        }
-      }
-
-      for (const host of preview.toRemove) {
-        try {
-          await client.removeWalledGarden(host);
-          removed.push(host);
-        } catch (err) {
-          failed.push({
-            item: host,
-            reason: err instanceof Error ? err.message : String(err),
-          });
-        }
-      }
-    }
-
-    return json({
-      applied: body.apply !== false,
-      router: device.name,
-      added: body.apply === false ? preview.toAdd : added,
-      removed: body.apply === false ? preview.toRemove : removed,
-      unchanged: preview.unchanged,
-      failed,
-    });
-  } catch (err) {
+  if (!outcome.ok) {
     return json(
       {
         error: "router_unreachable",
-        message:
-          err instanceof Error
-            ? err.message
-            : "The router could not be reached",
+        message: outcome.detail ?? "The router could not be reached",
       },
-      { status: 502 },
+      { status: outcome.executed ? 502 : 503 },
     );
-  } finally {
-    client.close();
   }
+  const payload = outcome.result.payload as
+    | {
+        added?: string[];
+        removed?: string[];
+        unchanged?: string[];
+        failed?: Array<{ item: string; reason: string }>;
+      }
+    | undefined;
+  return json({
+    applied: body.apply !== false,
+    router: device.name,
+    added: payload?.added ?? [],
+    removed: payload?.removed ?? [],
+    unchanged: payload?.unchanged ?? [],
+    failed: payload?.failed ?? [],
+  });
 }

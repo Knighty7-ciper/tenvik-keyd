@@ -48,6 +48,7 @@ import { withTenant } from "@/lib/db";
 import { encryptSecret, decryptSecret, secretContext } from "@/lib/crypto";
 import { audit, type AuditContext } from "@/lib/audit";
 import { RouterOsClient } from "../routeros";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 import { directRouterAccessFailure } from "../router-target";
 import { radiusServicesForNas } from "@/lib/network/radius-services";
 import { nasTargetsFrom } from "../nas";
@@ -596,16 +597,32 @@ export async function adoptDevice(
     )[0]!;
 
     try {
-      const applyStart = Date.now();
       const services = await radiusServicesForNas(tenantId, saved.id);
-      await client.configureRadius({
-        serverIp: radiusServerIp,
-        secret: target.secret,
-        coaPort: 3799,
-        services,
-      });
-      timings.apply = Date.now() - applyStart;
-      radiusApplied = true;
+      if (services.length === 0) {
+        radiusReason =
+          "the router was registered, but no RADIUS service is selected because no subscribers are assigned to it yet. Nothing on the router was changed.";
+      } else if (!target.secret) {
+        throw new Error("the generated RADIUS shared secret could not be read back");
+      } else {
+        const applyStart = Date.now();
+        const outcome = await runAgentRouterOperation({
+          tenantId,
+          routerId: saved.id,
+          operation: "radius_wire",
+          waitMs: 45_000,
+          options: {
+            serverIp: radiusServerIp,
+            secret: target.secret,
+            coaPort: 3799,
+            services,
+          },
+        });
+        timings.apply = Date.now() - applyStart;
+        if (!outcome.ok) {
+          throw new Error(outcome.result.error ?? outcome.detail);
+        }
+        radiusApplied = true;
+      }
     } catch (err) {
       radiusFailure = err instanceof Error ? err.message : String(err);
       radiusReason = `the router was registered, but its RADIUS settings could not be written: ${radiusFailure}`;
@@ -621,9 +638,11 @@ export async function adoptDevice(
         wiringStatus: request.applyRadius
           ? radiusApplied
             ? "wired"
-            : "broken"
+            : radiusFailure
+              ? "broken"
+              : "unknown"
           : "unknown",
-        lastVerifiedAt: request.applyRadius ? new Date() : null,
+        lastVerifiedAt: request.applyRadius && radiusApplied ? new Date() : null,
         healthStatus: "unknown",
       },
     }),
