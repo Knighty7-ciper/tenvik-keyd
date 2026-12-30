@@ -578,7 +578,7 @@ function HotspotRouterSetup({ routers }: { routers: RouterRow[] }) {
                         Wire RADIUS at {selected?.radiusServerIp}
                       </span>
                       <span className="block text-platform-faint">
-                        Sets the RADIUS client, interim accounting, CoA incoming and the firewall accept rule.
+                        Enables RADIUS for Hotspot only, with interim accounting, CoA incoming and the firewall accept rule. PPPoE is not changed.
                       </span>
                     </span>
                   </label>

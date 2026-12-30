@@ -392,6 +392,7 @@ async function nextAgentWriteJob(
       "hotspot_setup",
       "hotspot_portal",
       "radius_wire",
+      "radius_verify",
     ]);
     if (typeof request.operation !== "string" || !allowedOperations.has(request.operation)) {
       await failAgentJob(collector.tenantId, job.id, "unsupported router operation");

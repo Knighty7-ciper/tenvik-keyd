@@ -377,7 +377,7 @@ func pollForCollectorJob(ctx context.Context, client *http.Client, platformURL, 
 			return nil, fmt.Errorf("router operation jobs need gateway 1.1 or newer, got %q", version)
 		}
 		switch job.Operation {
-		case "hotspot_live", "hotspot_setup", "hotspot_portal", "radius_wire":
+		case "hotspot_live", "hotspot_setup", "hotspot_portal", "radius_wire", "radius_verify":
 		default:
 			return nil, fmt.Errorf("collector router operation job has unsupported operation %q", job.Operation)
 		}
@@ -537,6 +537,14 @@ func executeRouterOperation(ctx context.Context, target CollectorRouterTarget, o
 			}
 		}
 		return client.RunRadiusWire(ctx, opts), nil
+	case "radius_verify":
+		var opts routeros.RadiusOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("RADIUS verification options are invalid")
+			}
+		}
+		return client.RunRadiusVerify(ctx, opts), nil
 	default:
 		return routeros.OperationResult{}, fmt.Errorf("unsupported router operation %q", operation)
 	}

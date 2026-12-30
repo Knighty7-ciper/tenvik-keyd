@@ -114,7 +114,8 @@ export async function POST(req: Request) {
       ? {
           serverIp: radiusServerIp,
           secret: router.secret,
-          services: ["ppp", "hotspot"],
+          // Hotspot setup must not change PPPoE authentication settings.
+          services: ["hotspot"],
           coaPort: router.coaPort,
         }
       : undefined;
