@@ -348,7 +348,9 @@ async function recordCollectorAgentWrite(
     typeof body.detail === "string" && body.detail.trim().length > 0
       ? body.detail.trim().slice(0, 1000)
       : ok
-        ? "The account change was applied and verified on the router."
+        ? job.kind === "router_operation"
+          ? "The router operation completed and was verified."
+          : "The account change was applied and verified on the router."
         : null;
   const failure =
     typeof body.error === "string" && body.error.trim().length > 0
@@ -366,8 +368,13 @@ async function recordCollectorAgentWrite(
       },
       data: {
         status: ok ? "succeeded" : "failed",
-        result: { ok, detail } as object,
-        error: ok ? null : (failure ?? "the LAN agent reported that the account change failed"),
+        result: { ...body, ok, detail } as object,
+        error: ok
+          ? null
+          : (failure ??
+            (job.kind === "router_operation"
+              ? "the LAN agent reported that the router operation failed"
+              : "the LAN agent reported that the account change failed")),
         finishedAt,
       },
     }),

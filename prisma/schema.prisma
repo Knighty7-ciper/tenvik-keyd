@@ -2775,7 +2775,7 @@ model AgentJob {
   routerId       String  @map("router_id") @db.Uuid
   subscriptionId String? @map("subscription_id") @db.Uuid
 
-  // account_apply | account_disable | account_remove
+  // account_apply | account_disable | account_remove | router_operation
   kind   String
   // pending | running | succeeded | failed
   status String @default("pending")

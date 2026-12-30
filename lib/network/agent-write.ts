@@ -56,6 +56,43 @@ export interface AgentRouterWriteResult {
   executed: boolean;
 }
 
+export type AgentRouterOperation =
+  | "hotspot_live"
+  | "hotspot_setup"
+  | "hotspot_portal"
+  | "radius_wire";
+
+export interface AgentOperationChange {
+  step: string;
+  action: string;
+  detail?: string;
+}
+
+export interface AgentOperationCheck {
+  step: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface AgentOperationResult {
+  ok: boolean;
+  operation?: string;
+  changes?: AgentOperationChange[];
+  checks?: AgentOperationCheck[];
+  readBack?: unknown;
+  data?: unknown;
+  error?: string;
+  detail?: string;
+}
+
+export interface AgentRouterOperationResult {
+  ok: boolean;
+  detail: string;
+  routerName: string;
+  executed: boolean;
+  result: AgentOperationResult;
+}
+
 const ONLINE_WINDOW_MS = 120_000;
 const DEFAULT_WAIT_MS = 30_000;
 const POLL_MS = 300;
@@ -72,6 +109,12 @@ function sleep(ms: number): Promise<void> {
  * that names the missing agent.
  */
 export async function runAgentRouterWrite(
+  input: AgentRouterWriteInput,
+): Promise<AgentRouterWriteResult> {
+  return runAgentRouterWriteInternal(input);
+}
+
+async function runAgentRouterWriteInternal(
   input: AgentRouterWriteInput,
 ): Promise<AgentRouterWriteResult> {
   const router = await withTenant(input.tenantId, (tx) =>
@@ -223,5 +266,125 @@ export async function runAgentRouterWrite(
     detail: `The LAN agent (${collector.name}) did not finish the account change on ${router.name} in time.`,
     routerName: router.name,
     executed: false,
+  };
+}
+
+/**
+ * Queue one allowlisted router operation on the online site agent and wait
+ * for its verified result. RADIUS secrets are encrypted before storage and
+ * decrypted only when the agent polls for the job.
+ */
+export async function runAgentRouterOperation(input: {
+  tenantId: string;
+  routerId: string;
+  operation: AgentRouterOperation;
+  options?: Record<string, unknown>;
+  waitMs?: number;
+}): Promise<AgentRouterOperationResult> {
+  const empty: AgentOperationResult = { ok: false, changes: [], checks: [] };
+  const router = await withTenant(input.tenantId, (tx) =>
+    tx.nasDevice.findFirst({
+      where: { id: input.routerId, tenantId: input.tenantId },
+      select: { id: true, name: true, siteId: true, isActive: true },
+    }),
+  );
+  if (!router) {
+    return { ok: false, detail: "That router is not registered for this operator.", routerName: input.routerId, executed: false, result: empty };
+  }
+  if (!router.isActive) {
+    return { ok: false, detail: `Router ${router.name} is inactive. Activate it before changing network settings.`, routerName: router.name, executed: false, result: empty };
+  }
+  if (!router.siteId) {
+    return { ok: false, detail: `Router ${router.name} is not assigned to a site. Assign it to a site with a LAN agent first.`, routerName: router.name, executed: false, result: empty };
+  }
+  const freshAfter = new Date(Date.now() - ONLINE_WINDOW_MS);
+  const collector = await withTenant(input.tenantId, (tx) =>
+    tx.siteCollector.findFirst({
+      where: {
+        tenantId: input.tenantId,
+        siteId: router.siteId!,
+        status: "online",
+        lastSeenAt: { gte: freshAfter },
+      },
+      orderBy: { lastSeenAt: "desc" },
+      select: { id: true, name: true },
+    }),
+  );
+  if (!collector) {
+    return {
+      ok: false,
+      detail: `No online LAN agent is reporting for router ${router.name}'s site. Start or reconnect the site agent before changing router settings. Direct cloud writes are disabled.`,
+      routerName: router.name,
+      executed: false,
+      result: empty,
+    };
+  }
+
+  const options = JSON.parse(JSON.stringify(input.options ?? {})) as Record<string, unknown>;
+  const radius = options.radius as { secret?: unknown; secretEnc?: unknown } | undefined;
+  if (radius && typeof radius.secret === "string" && radius.secret.length > 0) {
+    radius.secretEnc = encryptSecret(radius.secret, {
+      context: secretContext(input.tenantId, "agent_radius_secret"),
+    });
+    delete radius.secret;
+  }
+
+  const job = await withTenant(input.tenantId, (tx) =>
+    tx.agentJob.create({
+      data: {
+        tenantId: input.tenantId,
+        siteId: router.siteId!,
+        routerId: router.id,
+        kind: "router_operation",
+        request: { operation: input.operation, options } as object,
+      },
+      select: { id: true },
+    }),
+  );
+
+  const deadline = Date.now() + (input.waitMs ?? DEFAULT_WAIT_MS);
+  while (Date.now() < deadline) {
+    const row = await withTenant(input.tenantId, (tx) =>
+      tx.agentJob.findFirst({
+        where: { id: job.id, tenantId: input.tenantId },
+        select: { status: true, result: true, error: true },
+      }),
+    );
+    if (!row) break;
+    if (row.status === "succeeded" || row.status === "failed") {
+      const result = ((row.result ?? {}) as unknown as AgentOperationResult) ?? empty;
+      const detail =
+        row.status === "failed"
+          ? row.error ?? result.error ?? `The LAN agent could not finish the router operation on ${router.name}.`
+          : typeof result.detail === "string" && result.detail.length > 0
+            ? result.detail
+            : `${input.operation} completed on ${router.name}.`;
+      return {
+        ok: row.status === "succeeded" && result.ok !== false,
+        detail,
+        routerName: router.name,
+        executed: true,
+        result: { ...result, ok: row.status === "succeeded" && result.ok !== false, error: row.status === "failed" ? row.error ?? result.error : result.error },
+      };
+    }
+    await sleep(POLL_MS);
+  }
+
+  await withTenant(input.tenantId, (tx) =>
+    tx.agentJob.updateMany({
+      where: { id: job.id, tenantId: input.tenantId, status: { in: ["pending", "running"] } },
+      data: {
+        status: "failed",
+        error: `The LAN agent (${collector.name}) did not finish the router operation in time.`,
+        finishedAt: new Date(),
+      },
+    }),
+  );
+  return {
+    ok: false,
+    detail: `The LAN agent (${collector.name}) did not finish the router operation on ${router.name} in time.`,
+    routerName: router.name,
+    executed: false,
+    result: empty,
   };
 }

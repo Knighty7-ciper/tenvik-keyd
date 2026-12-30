@@ -245,13 +245,15 @@ export interface CollectorProfileJob {
 
 export interface CollectorJob {
   id: string;
-  kind: "discovery" | "router_check" | "router_write";
+  kind: "discovery" | "router_check" | "router_write" | "router_operation";
   range: string | null;
   siteId: string;
   router?: CollectorRouterJob;
   action?: "account_apply" | "account_disable" | "account_remove";
   account?: CollectorAccountJob;
   profile?: CollectorProfileJob;
+  operation?: string;
+  options?: Record<string, unknown>;
 }
 
 async function failCollectorJob(
@@ -307,7 +309,8 @@ async function nextAgentWriteJob(
   if (
     job.kind !== "account_apply" &&
     job.kind !== "account_disable" &&
-    job.kind !== "account_remove"
+    job.kind !== "account_remove" &&
+    job.kind !== "router_operation"
   ) {
     await failAgentJob(collector.tenantId, job.id, "unsupported agent write operation");
     return null;
@@ -369,56 +372,93 @@ async function nextAgentWriteJob(
     account?: Partial<CollectorAccountJob>;
     passwordEnc?: unknown;
     profile?: Partial<CollectorProfileJob> | null;
+    operation?: unknown;
+    options?: unknown;
   };
-  const rawAccount = request.account;
-  if (
-    !rawAccount ||
-    typeof rawAccount.username !== "string" ||
-    rawAccount.username.length === 0 ||
-    (rawAccount.kind !== "pppoe" && rawAccount.kind !== "hotspot") ||
-    typeof rawAccount.profile !== "string"
-  ) {
-    await failAgentJob(collector.tenantId, job.id, "the queued account change is incomplete");
-    return null;
-  }
+  let account: CollectorAccountJob | undefined;
+  let profile: CollectorProfileJob | undefined;
+  let operation: string | undefined;
+  let operationOptions: Record<string, unknown> | undefined;
 
-  let accountPassword: string | null = null;
-  if (typeof request.passwordEnc === "string" && request.passwordEnc.length > 0) {
-    try {
-      accountPassword = decryptSecret(request.passwordEnc, {
-        context: secretContext(collector.tenantId, "agent_account_password"),
-      });
-    } catch {
-      await failAgentJob(collector.tenantId, job.id, "the queued account password could not be read");
+  if (job.kind === "router_operation") {
+    const allowedOperations = new Set([
+      "hotspot_live",
+      "hotspot_setup",
+      "hotspot_portal",
+      "radius_wire",
+    ]);
+    if (typeof request.operation !== "string" || !allowedOperations.has(request.operation)) {
+      await failAgentJob(collector.tenantId, job.id, "unsupported router operation");
       return null;
     }
+    operation = request.operation;
+    operationOptions =
+      request.options && typeof request.options === "object"
+        ? (JSON.parse(JSON.stringify(request.options)) as Record<string, unknown>)
+        : {};
+    const radius = operationOptions.radius as { secret?: unknown; secretEnc?: unknown } | undefined;
+    if (radius && typeof radius.secretEnc === "string" && radius.secretEnc.length > 0) {
+      try {
+        radius.secret = decryptSecret(radius.secretEnc, {
+          context: secretContext(collector.tenantId, "agent_radius_secret"),
+        });
+      } catch {
+        await failAgentJob(collector.tenantId, job.id, "the queued RADIUS secret could not be read");
+        return null;
+      }
+      delete radius.secretEnc;
+    }
+  } else {
+    const rawAccount = request.account;
+    if (
+      !rawAccount ||
+      typeof rawAccount.username !== "string" ||
+      rawAccount.username.length === 0 ||
+      (rawAccount.kind !== "pppoe" && rawAccount.kind !== "hotspot") ||
+      typeof rawAccount.profile !== "string"
+    ) {
+      await failAgentJob(collector.tenantId, job.id, "the queued account change is incomplete");
+      return null;
+    }
+
+    let accountPassword: string | null = null;
+    if (typeof request.passwordEnc === "string" && request.passwordEnc.length > 0) {
+      try {
+        accountPassword = decryptSecret(request.passwordEnc, {
+          context: secretContext(collector.tenantId, "agent_account_password"),
+        });
+      } catch {
+        await failAgentJob(collector.tenantId, job.id, "the queued account password could not be read");
+        return null;
+      }
+    }
+
+    account = {
+      username: rawAccount.username,
+      kind: rawAccount.kind,
+      profile: rawAccount.profile,
+      password: accountPassword,
+      rateLimit: typeof rawAccount.rateLimit === "string" ? rawAccount.rateLimit : null,
+      enabled: typeof rawAccount.enabled === "boolean" ? rawAccount.enabled : undefined,
+      limitUptimeSeconds:
+        typeof rawAccount.limitUptimeSeconds === "number" ? rawAccount.limitUptimeSeconds : undefined,
+      limitBytesTotal:
+        typeof rawAccount.limitBytesTotal === "string" ? rawAccount.limitBytesTotal : null,
+    };
+
+    profile =
+      request.profile && typeof request.profile.name === "string"
+        ? {
+            name: request.profile.name,
+            downloadKbps: Number(request.profile.downloadKbps ?? 0),
+            uploadKbps: Number(request.profile.uploadKbps ?? 0),
+            sessionTimeoutMinutes: Number(request.profile.sessionTimeoutMinutes ?? 0),
+            sharedUsers: Number(request.profile.sharedUsers ?? 1),
+            hotspot: request.profile.hotspot === true,
+            pppoe: request.profile.pppoe === true,
+          }
+        : undefined;
   }
-
-  const account: CollectorAccountJob = {
-    username: rawAccount.username,
-    kind: rawAccount.kind,
-    profile: rawAccount.profile,
-    password: accountPassword,
-    rateLimit: typeof rawAccount.rateLimit === "string" ? rawAccount.rateLimit : null,
-    enabled: typeof rawAccount.enabled === "boolean" ? rawAccount.enabled : undefined,
-    limitUptimeSeconds:
-      typeof rawAccount.limitUptimeSeconds === "number" ? rawAccount.limitUptimeSeconds : undefined,
-    limitBytesTotal:
-      typeof rawAccount.limitBytesTotal === "string" ? rawAccount.limitBytesTotal : null,
-  };
-
-  const profile: CollectorProfileJob | undefined =
-    request.profile && typeof request.profile.name === "string"
-      ? {
-          name: request.profile.name,
-          downloadKbps: Number(request.profile.downloadKbps ?? 0),
-          uploadKbps: Number(request.profile.uploadKbps ?? 0),
-          sessionTimeoutMinutes: Number(request.profile.sessionTimeoutMinutes ?? 0),
-          sharedUsers: Number(request.profile.sharedUsers ?? 1),
-          hotspot: request.profile.hotspot === true,
-          pppoe: request.profile.pppoe === true,
-        }
-      : undefined;
 
   const claimed = await withTenant(collector.tenantId, (tx) =>
     tx.agentJob.updateMany({
@@ -440,21 +480,35 @@ async function nextAgentWriteJob(
     }),
   );
 
+  const router: CollectorRouterJob = {
+    id: row.id,
+    name: row.name,
+    host,
+    port: row.apiPort,
+    username: row.routerUsername ?? process.env.ROUTEROS_USER ?? "admin",
+    password,
+  };
+
+  if (job.kind === "router_operation") {
+    return {
+      id: job.id,
+      kind: "router_operation",
+      range: null,
+      siteId: collector.siteId,
+      router,
+      operation,
+      options: operationOptions ?? {},
+    };
+  }
+
   return {
     id: job.id,
     kind: "router_write",
     range: null,
     siteId: collector.siteId,
     action: job.kind,
-    router: {
-      id: row.id,
-      name: row.name,
-      host,
-      port: row.apiPort,
-      username: row.routerUsername ?? process.env.ROUTEROS_USER ?? "admin",
-      password,
-    },
-    account,
+    router,
+    account: account!,
     ...(profile ? { profile } : {}),
   };
 }
