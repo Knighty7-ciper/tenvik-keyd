@@ -12,7 +12,7 @@ Endpoints:
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness check, no auth. |
 | `POST` | `/v1/discover` | Sweep a private IPv4 CIDR (`/24`–`/32`), single host, trailing-dot `/24`, or last-octet range for RouterOS API/web fingerprints. |
-| `POST` | `/v1/router/read` | Fixed read-only operation: `system`, `hotspot_live`, or `live` (leases, PPP/hotspot sessions, interface traffic). No arbitrary RouterOS words are accepted. |
+| `POST` | `/v1/router/read` | Fixed read-only operation: `system`, `hotspot_live`, `live` (leases, PPP/hotspot sessions, interface traffic), or `discovery_tables` (neighbour, DHCP lease, ARP, address and interface tables for seed/site discovery). No arbitrary RouterOS words are accepted. |
 
 Run on the LAN host (Go 1.24+):
 

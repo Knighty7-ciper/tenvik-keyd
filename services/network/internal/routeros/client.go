@@ -316,6 +316,43 @@ func (c *Client) ReadLive(ctx context.Context) (LiveRead, error) {
 	return state, nil
 }
 
+// DiscoveryTables is the fixed set of router tables used by seed and site
+// discovery. It lets discovery run over the LAN gateway instead of requiring
+// the hosted platform to open a socket to the router.
+type DiscoveryTables struct {
+	Neighbors  []Row `json:"neighbors"`
+	Leases     []Row `json:"leases"`
+	ARP        []Row `json:"arp"`
+	Addresses  []Row `json:"addresses"`
+	Interfaces []Row `json:"interfaces"`
+}
+
+func (c *Client) ReadDiscoveryTables(ctx context.Context) (DiscoveryTables, error) {
+	tables := DiscoveryTables{}
+	var firstErr error
+	succeeded := 0
+	load := func(path string) []Row {
+		rows, err := c.printRows(ctx, path)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			return []Row{}
+		}
+		succeeded++
+		return rows
+	}
+	tables.Neighbors = load("/ip/neighbor/print")
+	tables.Leases = load("/ip/dhcp-server/lease/print")
+	tables.ARP = load("/ip/arp/print")
+	tables.Addresses = load("/ip/address/print")
+	tables.Interfaces = load("/interface/print")
+	if succeeded == 0 && firstErr != nil {
+		return DiscoveryTables{}, firstErr
+	}
+	return tables, nil
+}
+
 func (c *Client) printRows(ctx context.Context, path string) ([]Row, error) {
 	rows, _, err := c.command(ctx, []string{path})
 	if err != nil {

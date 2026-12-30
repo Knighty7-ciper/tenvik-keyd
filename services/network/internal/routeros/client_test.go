@@ -127,6 +127,21 @@ func (f *fakeRouter) handle(conn net.Conn) {
 				[]string{"!re", "=name=bob", "=address=10.30.0.2", "=caller-id=AA:BB:CC:DD:EE:11", "=bytes-in=5", "=bytes-out=6", "=uptime=2m", "=interface=<pppoe-bob>"},
 				[]string{"!done"},
 			)
+		case "/ip/neighbor/print":
+			f.write(conn,
+				[]string{"!re", "=address=192.168.88.55", "=mac-address=11:22:33:44:55:66", "=identity=switch-lab", "=platform=MikroTik", "=version=6.47.9"},
+				[]string{"!done"},
+			)
+		case "/ip/arp/print":
+			f.write(conn,
+				[]string{"!re", "=address=192.168.88.77", "=mac-address=AA:BB:CC:DD:EE:77", "=interface=ether1"},
+				[]string{"!done"},
+			)
+		case "/ip/address/print":
+			f.write(conn,
+				[]string{"!re", "=address=192.168.88.1/24", "=network=192.168.88.0", "=interface=ether1"},
+				[]string{"!done"},
+			)
 		default:
 			f.write(conn,
 				[]string{"!trap", "=message=read_only_client_refused_command"},
@@ -335,6 +350,35 @@ func TestGatewayReadsFixedHotspotAndLiveState(t *testing.T) {
 	}
 	if live.RxBytes != "300" || live.TxBytes != "125" {
 		t.Fatalf("traffic = rx:%s tx:%s", live.RxBytes, live.TxBytes)
+	}
+}
+
+func TestDiscoveryTablesFixedReads(t *testing.T) {
+	router := startFakeRouter(t, "readonly", "secret", false)
+	client, err := NewClient(Options{Addr: router.addr(), Username: "readonly", Password: "secret", Timeout: 2 * time.Second, AllowPlaintext: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	ctx := context.Background()
+	if err := client.Connect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	tables, err := client.ReadDiscoveryTables(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tables.Neighbors) != 1 || tables.Neighbors[0]["identity"] != "switch-lab" {
+		t.Fatalf("neighbors = %#v", tables.Neighbors)
+	}
+	if len(tables.ARP) != 1 || tables.ARP[0]["address"] != "192.168.88.77" {
+		t.Fatalf("arp = %#v", tables.ARP)
+	}
+	if len(tables.Addresses) != 1 || tables.Addresses[0]["address"] != "192.168.88.1/24" {
+		t.Fatalf("addresses = %#v", tables.Addresses)
+	}
+	if len(tables.Leases) != 1 || len(tables.Interfaces) != 2 {
+		t.Fatalf("leases=%d interfaces=%d", len(tables.Leases), len(tables.Interfaces))
 	}
 }
 

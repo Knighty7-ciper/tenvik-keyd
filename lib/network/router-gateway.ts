@@ -55,6 +55,14 @@ export interface GatewayLiveData {
   txBytes: string;
 }
 
+export interface GatewayDiscoveryTables {
+  neighbors: Array<Record<string, string | undefined>>;
+  leases: Array<Record<string, string | undefined>>;
+  arp: Array<Record<string, string | undefined>>;
+  addresses: Array<Record<string, string | undefined>>;
+  interfaces: Array<Record<string, string | undefined>>;
+}
+
 function parseTimeout(): number {
   const parsed = Number.parseInt(process.env.TENVIK_ROUTER_GATEWAY_TIMEOUT_MS ?? "", 10);
   return Number.isFinite(parsed) && parsed >= 1000 ? parsed : 30_000;
@@ -129,7 +137,7 @@ export async function gatewayRouterRead<T>(args: {
   port: number;
   username: string;
   password: string;
-  operation: "system" | "hotspot_live" | "live";
+  operation: "system" | "hotspot_live" | "live" | "discovery_tables";
 }): Promise<T> {
   const body = await postGateway<{ ok?: boolean; data?: T }>("/v1/router/read", args);
   if (!body.ok || body.data === undefined) {

@@ -154,9 +154,9 @@ func (g *Gateway) readRouter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch req.Operation {
-	case "system", "hotspot_live", "live":
+	case "system", "hotspot_live", "live", "discovery_tables":
 	default:
-		writeError(w, http.StatusBadRequest, "unsupported_operation", "Operation must be system, hotspot_live or live.")
+		writeError(w, http.StatusBadRequest, "unsupported_operation", "Operation must be system, hotspot_live, live or discovery_tables.")
 		return
 	}
 
@@ -223,6 +223,17 @@ func (g *Gateway) readRouter(w http.ResponseWriter, r *http.Request) {
 			"ok":        true,
 			"operation": req.Operation,
 			"data":      state,
+		})
+	case "discovery_tables":
+		tables, err := client.ReadDiscoveryTables(ctx)
+		if err != nil {
+			writeError(w, http.StatusBadGateway, "router_read_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":        true,
+			"operation": req.Operation,
+			"data":      tables,
 		})
 	}
 }
