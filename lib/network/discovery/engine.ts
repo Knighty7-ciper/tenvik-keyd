@@ -474,6 +474,13 @@ function managementVerdict(
     );
 
   if (looksMikrotik) {
+    if (!device.ipAddress && device.macAddress) {
+      return {
+        status: "discovered",
+        reason:
+          "found on the LAN by MNDP without an IPv4 address; platform API checks need an IP address or a MAC-layer management path",
+      };
+    }
     return {
       status: "discovered",
       reason:

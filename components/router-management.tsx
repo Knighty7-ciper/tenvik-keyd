@@ -810,14 +810,20 @@ export function RouterManagement({
                       ? "Already registered"
                       : device.ipAddress
                         ? "Ready to add"
-                        : "Found by MNDP without an IP address — set a static address on this router before using API checks"}
+                        : "Found by MNDP without an IPv4 address. Platform API checks need an IP address or MAC-layer management."}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => pickDiscovered(device)}
-                  disabled={!canManage || Boolean(device.adoptedNasDeviceId) || sites.length === 0}
-                  title={sites.length === 0 ? "Create a site first" : undefined}
+                  disabled={!canManage || Boolean(device.adoptedNasDeviceId) || sites.length === 0 || !device.ipAddress}
+                  title={
+                    sites.length === 0
+                      ? "Create a site first"
+                      : !device.ipAddress
+                        ? "API checks need an IP address or MAC-layer management"
+                        : undefined
+                  }
                   className={`${shellTokens.buttonSecondary} ${platformFocusRing} disabled:cursor-not-allowed disabled:opacity-50`}
                 >
                   Use this router
