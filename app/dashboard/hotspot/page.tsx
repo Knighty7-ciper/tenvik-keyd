@@ -116,6 +116,7 @@ export default async function HotspotPortalPage() {
           name: device.name,
           host: device.ipAddress ?? device.nasName,
           hotspotPortal: device.hotspotPortal,
+          lastVerifiedAt: device.lastVerifiedAt ? device.lastVerifiedAt.toISOString() : null,
           radiusServerIp: device.radiusServerIp,
           hasRadiusSecret: device.hasRadiusSecret,
           isActive: device.isActive,

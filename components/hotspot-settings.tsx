@@ -39,6 +39,7 @@ interface RouterRow {
   name: string;
   host: string;
   hotspotPortal: boolean;
+  lastVerifiedAt: string | null;
   radiusServerIp: string | null;
   hasRadiusSecret: boolean;
   isActive: boolean;
@@ -129,6 +130,8 @@ export function HotspotSettings({
   }
 
   const onShelf = plans.filter((plan) => plan.isHotspot);
+  const pointing = routers.filter((device) => device.hotspotPortal);
+  const checked = routers.filter((device) => device.lastVerifiedAt !== null);
 
   return (
     <div className="space-y-4">
@@ -159,11 +162,15 @@ export function HotspotSettings({
           number="3"
           title="Router setup"
           detail={
-            routers.some((device) => device.hotspotPortal)
-              ? "At least one router points at this portal."
-              : "Set up a hotspot and point the router here."
+            pointing.length > 0
+              ? `${pointing.length} of ${routers.length} router${routers.length === 1 ? "" : "s"} point at this portal.`
+              : routers.length === 0
+                ? "No router is registered yet."
+                : checked.length > 0
+                  ? "The router replied without a portal binding. Run setup below."
+                  : "Not checked yet. Read the router below to see its state."
           }
-          ready={routers.some((device) => device.hotspotPortal)}
+          ready={pointing.length > 0}
         />
       </div>
 
@@ -354,9 +361,11 @@ interface LiveState {
   profiles: string[];
   pools: string[];
   activeSessions: number;
+  portalLoginPagePresent: boolean;
 }
 
 function HotspotRouterSetup({ routers }: { routers: RouterRow[] }) {
+  const pageRouter = useRouter();
   const [routerId, setRouterId] = useState(routers[0]?.id ?? "");
   const [live, setLive] = useState<LiveState | null>(null);
   const [reading, setReading] = useState(false);
@@ -394,6 +403,7 @@ function HotspotRouterSetup({ routers }: { routers: RouterRow[] }) {
         profiles: payload.profiles ?? [],
         pools: payload.pools ?? [],
         activeSessions: payload.activeSessions ?? 0,
+        portalLoginPagePresent: Boolean(payload.portalLoginPagePresent),
       });
       const bridges = (payload.interfaces ?? []).filter(
         (row) => row.type.toLowerCase() === "bridge",
@@ -401,6 +411,9 @@ function HotspotRouterSetup({ routers }: { routers: RouterRow[] }) {
       const existing = payload.servers?.[0]?.interface ?? null;
       const named = bridges.find((row) => row.name.toLowerCase().includes("hotspot"))?.name ?? null;
       setInterfaceName(existing ?? named ?? bridges[0]?.name ?? "");
+      // The read recorded what the router reported, so the tiles and the
+      // router list above are now stale until the page re-renders.
+      pageRouter.refresh();
     } catch {
       setError("The platform could not reach the LAN agent.");
     } finally {
@@ -484,7 +497,12 @@ function HotspotRouterSetup({ routers }: { routers: RouterRow[] }) {
               >
                 {routers.map((row) => (
                   <option key={row.id} value={row.id} disabled={!row.isActive}>
-                    {row.name} — {row.host} · {row.hotspotPortal ? "portal on" : "not set up"}
+                    {row.name} — {row.host} ·{" "}
+                    {row.hotspotPortal
+                      ? "portal on"
+                      : row.lastVerifiedAt
+                        ? "portal not bound"
+                        : "not checked yet"}
                   </option>
                 ))}
               </select>
@@ -504,13 +522,21 @@ function HotspotRouterSetup({ routers }: { routers: RouterRow[] }) {
 
           {live && (
             <>
-              <div className="grid gap-2 text-[12px] sm:grid-cols-3">
+              <div className="grid gap-2 text-[12px] sm:grid-cols-2 lg:grid-cols-4">
                 <StatusTile
                   label="Hotspot servers"
                   value={
                     live.servers.length > 0
                       ? live.servers.map((row) => `${row.name ?? "unnamed"} on ${row.interface ?? "?"}`).join(", ")
                       : "None yet"
+                  }
+                />
+                <StatusTile
+                  label="Portal binding"
+                  value={
+                    live.portalLoginPagePresent
+                      ? "Router redirects customers to your portal"
+                      : "Router shows its own login page"
                   }
                 />
                 <StatusTile label="Customers online" value={String(live.activeSessions)} />

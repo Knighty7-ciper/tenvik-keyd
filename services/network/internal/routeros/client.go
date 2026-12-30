@@ -205,11 +205,15 @@ func (c *Client) SystemIdentity(ctx context.Context) (string, error) {
 // HotspotLiveState is the read-only hotspot state used by the console before
 // an operator changes anything on the router.
 type HotspotLiveState struct {
-	Interfaces     []InterfaceState `json:"interfaces"`
-	Servers        []HotspotServer  `json:"servers"`
-	Profiles       []string         `json:"profiles"`
-	Pools          []string         `json:"pools"`
-	ActiveSessions int              `json:"activeSessions"`
+	Interfaces     []InterfaceState        `json:"interfaces"`
+	Servers        []HotspotServer         `json:"servers"`
+	Profiles       []string                `json:"profiles"`
+	Pools          []string                `json:"pools"`
+	ActiveSessions int                     `json:"activeSessions"`
+	// Portal is what the router reports about the portal binding: whether
+	// the local redirect page exists, which profiles carry it, and which
+	// hosts are in the walled garden. Nil when it could not be read.
+	Portal *HotspotPortalReadback `json:"portal,omitempty"`
 }
 
 type InterfaceState struct {
