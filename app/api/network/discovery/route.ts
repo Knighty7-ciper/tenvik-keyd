@@ -12,6 +12,7 @@ import {
   toDeviceView,
   type DiscoveryScopeKind,
 } from "@/lib/network/discovery/engine";
+import { routerGatewayConfigured } from "@/lib/network/router-gateway";
 
 export const dynamic = "force-dynamic";
 
@@ -256,7 +257,7 @@ export async function POST(request: Request) {
     // A collector at the site sweeps its own local network. That is the
     // path that works when the network is private and the platform cannot
     // reach it.
-    if (site && collector) {
+    if (site && collector && !routerGatewayConfigured()) {
       const job = await withTenant(tenantId, (tx) =>
         tx.discoveryJob.create({
           data: {

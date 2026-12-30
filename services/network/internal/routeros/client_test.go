@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -39,6 +40,18 @@ func startFakeRouter(t *testing.T, username, password string, legacy bool) *fake
 }
 
 func (f *fakeRouter) addr() string { return f.listener.Addr().String() }
+
+func (f *fakeRouter) port() int {
+	_, portText, err := net.SplitHostPort(f.addr())
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	port, err := strconv.Atoi(portText)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return port
+}
 
 func (f *fakeRouter) serve() {
 	for {
@@ -75,6 +88,43 @@ func (f *fakeRouter) handle(conn net.Conn) {
 		case "/system/identity/print":
 			f.write(conn,
 				[]string{"!re", "=name=lab-hAP-lite"},
+				[]string{"!done"},
+			)
+		case "/interface/print":
+			f.write(conn,
+				[]string{"!re", "=name=ether1", "=type=ether", "=running=true", "=rx-byte=100", "=tx-byte=50"},
+				[]string{"!re", "=name=bridge-hotspot", "=type=bridge", "=running=true", "=rx-byte=200", "=tx-byte=75"},
+				[]string{"!done"},
+			)
+		case "/ip/hotspot/print":
+			f.write(conn,
+				[]string{"!re", "=name=hotspot1", "=interface=bridge-hotspot", "=profile=default"},
+				[]string{"!done"},
+			)
+		case "/ip/hotspot/user/profile/print":
+			f.write(conn,
+				[]string{"!re", "=name=default"},
+				[]string{"!re", "=name=1Mbps"},
+				[]string{"!done"},
+			)
+		case "/ip/pool/print":
+			f.write(conn,
+				[]string{"!re", "=name=hs-pool-1"},
+				[]string{"!done"},
+			)
+		case "/ip/hotspot/active/print":
+			f.write(conn,
+				[]string{"!re", "=user=alice", "=address=10.20.0.10", "=mac-address=AA:BB:CC:DD:EE:FF", "=bytes-in=10", "=bytes-out=20", "=uptime=1m", "=interface=bridge-hotspot"},
+				[]string{"!done"},
+			)
+		case "/ip/dhcp-server/lease/print":
+			f.write(conn,
+				[]string{"!re", "=address=192.168.88.55", "=mac-address=11:22:33:44:55:66", "=host-name=laptop", "=status=bound"},
+				[]string{"!done"},
+			)
+		case "/ppp/active/print":
+			f.write(conn,
+				[]string{"!re", "=name=bob", "=address=10.30.0.2", "=caller-id=AA:BB:CC:DD:EE:11", "=bytes-in=5", "=bytes-out=6", "=uptime=2m", "=interface=<pppoe-bob>"},
 				[]string{"!done"},
 			)
 		default:
@@ -246,6 +296,52 @@ func TestNewClientPolicyValidation(t *testing.T) {
 	badAddr.Addr = "127.0.0.1"
 	if _, err := NewClient(badAddr); err == nil {
 		t.Fatal("address without port was accepted")
+	}
+}
+
+func TestGatewayReadsFixedHotspotAndLiveState(t *testing.T) {
+	router := startFakeRouter(t, "readonly", "secret", false)
+	client, err := NewClient(Options{Addr: router.addr(), Username: "readonly", Password: "secret", Timeout: 2 * time.Second, AllowPlaintext: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	ctx := context.Background()
+	if err := client.Connect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	hotspot, err := client.ReadHotspotLive(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hotspot.Interfaces) != 2 || hotspot.Interfaces[1].Name != "bridge-hotspot" || !hotspot.Interfaces[1].Running {
+		t.Fatalf("interfaces = %#v", hotspot.Interfaces)
+	}
+	if len(hotspot.Servers) != 1 || hotspot.Servers[0].Name == nil || *hotspot.Servers[0].Name != "hotspot1" {
+		t.Fatalf("servers = %#v", hotspot.Servers)
+	}
+	if len(hotspot.Profiles) != 2 || len(hotspot.Pools) != 1 || hotspot.ActiveSessions != 1 {
+		t.Fatalf("hotspot state = %#v", hotspot)
+	}
+	live, err := client.ReadLive(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if live.IdentityName != "lab-hAP-lite" || live.Resource["board-name"] != "hAP lite" {
+		t.Fatalf("live identity = %#v / %q", live.Resource, live.IdentityName)
+	}
+	if len(live.Leases) != 1 || len(live.PPPSessions) != 1 || len(live.HotspotUsers) != 1 {
+		t.Fatalf("live rows = leases:%d ppp:%d hotspot:%d", len(live.Leases), len(live.PPPSessions), len(live.HotspotUsers))
+	}
+	if live.RxBytes != "300" || live.TxBytes != "125" {
+		t.Fatalf("traffic = rx:%s tx:%s", live.RxBytes, live.TxBytes)
+	}
+}
+
+func TestProbeApiIdentifiesRouterOsWithoutLogin(t *testing.T) {
+	router := startFakeRouter(t, "readonly", "secret", false)
+	if !ProbeAPI("127.0.0.1", router.port(), 500*time.Millisecond) {
+		t.Fatal("RouterOS API fingerprint did not recognise the fake router")
 	}
 }
 

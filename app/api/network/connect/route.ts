@@ -7,6 +7,11 @@ import { encryptSecret, secretContext } from "@/lib/crypto";
 import { isAllowedRouterHost } from "@/lib/network/scan";
 import { RouterOsClient, RouterOsError } from "@/lib/network/routeros";
 import { directRouterAccessFailure } from "@/lib/network/router-target";
+import {
+  gatewayRouterRead,
+  routerGatewayConfigured,
+  type GatewaySystemData,
+} from "@/lib/network/router-gateway";
 
 export const dynamic = "force-dynamic";
 
@@ -95,13 +100,7 @@ export async function POST(req: Request) {
   // 1. Read the router. The model and the version come from here, and a
   //    wrong password is reported here rather than three steps later.
   // ---------------------------------------------------------------------
-  const client = new RouterOsClient({
-    host,
-    port,
-    username: routerUsername,
-    password: routerPassword,
-    timeoutMs: 8000,
-  });
+  let client: RouterOsClient | null = null;
 
   let identity: {
     model: string | null;
@@ -112,11 +111,32 @@ export async function POST(req: Request) {
 
   try {
     const readStart = Date.now();
-    await client.login();
-    const [resource, routerIdentity] = await Promise.all([
-      client.systemResource(),
-      client.systemIdentity(),
-    ]);
+    let resource: Record<string, string | undefined>;
+    let routerIdentity: string | undefined;
+    if (routerGatewayConfigured()) {
+      const data = await gatewayRouterRead<GatewaySystemData>({
+        host,
+        port,
+        username: routerUsername,
+        password: routerPassword,
+        operation: "system",
+      });
+      resource = data.resource ?? {};
+      routerIdentity = data.identity || undefined;
+    } else {
+      client = new RouterOsClient({
+        host,
+        port,
+        username: routerUsername,
+        password: routerPassword,
+        timeoutMs: 8000,
+      });
+      await client.login();
+      [resource, routerIdentity] = await Promise.all([
+        client.systemResource(),
+        client.systemIdentity(),
+      ]);
+    }
     timings.read = Date.now() - readStart;
     identity = {
       model: resource["board-name"] ?? resource["model"] ?? null,
@@ -125,7 +145,7 @@ export async function POST(req: Request) {
       uptime: resource["uptime"] ?? null,
     };
   } catch (err) {
-    client.close();
+    client?.close();
     return json(
       {
         error:
@@ -181,7 +201,7 @@ export async function POST(req: Request) {
   });
   timings.register = Date.now() - registerStart;
   timings.total = Date.now() - startedAt;
-  client.close();
+  client?.close();
 
 
   // Connecting a router is the moment an operator is most likely to need

@@ -40,6 +40,7 @@ import { withTenant } from "@/lib/db";
 import { audit as writeAudit, type AuditContext } from "@/lib/audit";
 import { RouterOsClient } from "../routeros";
 import { resolveRouter } from "../router-target";
+import { gatewayDiscover, routerGatewayConfigured } from "../router-gateway";
 import {
   collectArpTable,
   collectCdpNeighbors,
@@ -635,13 +636,70 @@ export async function runDiscovery(
 
   try {
     if (request.scope === "subnet") {
-      // Sweep the range directly from the platform. This needs no site
-      // collector: it reaches whatever the server itself can route to.
       if (!request.range) {
         throw new Error("which private network range should the discovery sweep?");
       }
-      const sweep = await collectSubnetSweep({ range: request.range });
-      outcomes.push(sweep);
+      if (routerGatewayConfigured()) {
+        // The hosted platform cannot route to a private LAN. The Go gateway
+        // runs on the operator's network and performs the sweep there.
+        const startedAt = Date.now();
+        try {
+          const result = await gatewayDiscover(request.range);
+          outcomes.push({
+            source: "scan",
+            ok: true,
+            observations: result.routers.map((router) => {
+              const openPorts = router.openPorts ?? [];
+              const capabilities: DeviceObservation["capabilities"] = [];
+              if (openPorts.includes(8728)) capabilities.push("api");
+              if (openPorts.includes(8729)) capabilities.push("api-ssl");
+              if (openPorts.includes(80) || openPorts.includes(443)) capabilities.push("web");
+              if (openPorts.includes(8291)) capabilities.push("winbox");
+              if (capabilities.length === 0) capabilities.push("none");
+              return {
+                ipAddress: router.host,
+                macAddress: null,
+                hostname: router.identity,
+                manufacturer: "MikroTik",
+                model: router.model,
+                osVersion: router.version,
+                deviceType: null,
+                source: "scan" as const,
+                apiPort: router.port,
+                apiProtocol: router.port === 8729 ? "api-ssl" : "api",
+                webPort: openPorts.includes(443) ? 443 : openPorts.includes(80) ? 80 : null,
+                sshPort: null,
+                openPorts,
+                capabilities,
+                metadata: { fingerprint: router.fingerprint, via: "router_gateway" },
+              };
+            }),
+            reachableHosts: result.reachableHosts ?? [],
+            detail:
+              result.routers.length === 0
+                ? `nothing on ${result.range} answered as a MikroTik (${result.hostsChecked} addresses checked through the local router gateway)`
+                : `${result.routers.length} MikroTik(s) answered on ${result.range} through the local router gateway`,
+            error: null,
+            durationMs: result.durationMs ?? Date.now() - startedAt,
+          });
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          outcomes.push({
+            source: "scan",
+            ok: false,
+            observations: [],
+            reachableHosts: [],
+            detail: message,
+            error: message,
+            durationMs: Date.now() - startedAt,
+          });
+        }
+      } else {
+        // Direct sweep for a local/self-hosted deployment that can route to
+        // the private range itself.
+        const sweep = await collectSubnetSweep({ range: request.range });
+        outcomes.push(sweep);
+      }
 
       // A sweep of a range has no seed router to anchor it, so its devices
       // are attached to the site the operator chose, or left unattached.

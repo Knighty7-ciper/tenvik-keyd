@@ -2,6 +2,31 @@
 
 First read-only Go/VPN milestone. This service owns the cloud VPN edge, one-time site gateway enrollment and the read-only RouterOS worker. It is additive: existing TypeScript connector routes, connector tables and Windows connector customers are unchanged.
 
+## LAN router gateway (`tenvik-router-gateway`)
+
+`tenvik-router-gateway` is the small Go service that runs on the operator's own network. A hosted Next.js deployment cannot open TCP sockets to private MikroTik addresses, so this service does the discovery sweep and fixed RouterOS reads from inside the LAN and exposes them over a bearer-protected HTTP API. Publish it to the platform only through an existing VPN or private tunnel; never expose it directly to the internet.
+
+Endpoints:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/healthz` | Liveness check, no auth. |
+| `POST` | `/v1/discover` | Sweep a private IPv4 CIDR (`/24`–`/32`), single host, trailing-dot `/24`, or last-octet range for RouterOS API/web fingerprints. |
+| `POST` | `/v1/router/read` | Fixed read-only operation: `system`, `hotspot_live`, or `live` (leases, PPP/hotspot sessions, interface traffic). No arbitrary RouterOS words are accepted. |
+
+Run on the LAN host (Go 1.24+):
+
+```bash
+cd services/network
+TENVIK_ROUTER_GATEWAY_TOKEN="$(openssl rand -hex 32)" \
+TENVIK_ROUTER_GATEWAY_LISTEN_ADDR=127.0.0.1:8790 \
+go run ./cmd/tenvik-router-gateway
+```
+
+Set `TENVIK_ROUTER_GATEWAY_TLS_CERT_FILE` and `TENVIK_ROUTER_GATEWAY_TLS_KEY_FILE` to serve HTTPS, or put it behind your private tunnel/reverse proxy. Set `ROUTEROS_API_CA` on the gateway host when using RouterOS API-SSL on port 8729. `TENVIK_ROUTER_GATEWAY_TOKEN` must be at least 32 characters. The service refuses non-private IP literals in discovery ranges and router targets.
+
+On the Next.js deployment set `TENVIK_ROUTER_GATEWAY_URL`, `TENVIK_ROUTER_GATEWAY_TOKEN`, and optionally `TENVIK_ROUTER_GATEWAY_TIMEOUT_MS`. When configured, it takes priority over old connector bindings for subnet discovery, `/api/network/routers/[id]/check`, `/api/network/connect`, `/api/network/hotspot/live`, and router detail live reads. Direct RouterOS from Next.js remains only as a fallback when the gateway is not configured.
+
 ## What is in this milestone
 
 - **Site gateway enrollment.** An admin creates a one-time token for one site and one or more active routers. The site gateway exchanges the token once for a WireGuard peer config and a route list.

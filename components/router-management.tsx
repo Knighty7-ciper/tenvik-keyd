@@ -46,6 +46,26 @@ type RouterDraft = {
   apiPort: string;
 };
 
+type DiscoveredRow = {
+  id: string;
+  ipAddress: string | null;
+  hostname: string | null;
+  model: string | null;
+  osVersion: string | null;
+  apiPort: number | null;
+  apiProtocol: string | null;
+  openPorts: number[];
+  status: string;
+  adoptedNasDeviceId: string | null;
+};
+
+type DiscoveryResponse = {
+  devices?: DiscoveredRow[];
+  found?: number;
+  collectors?: Array<{ source?: string; ok?: boolean; detail?: string; error?: string | null }>;
+  error?: string;
+};
+
 const EMPTY_DRAFT: RouterDraft = {
   name: "",
   nasName: "",
@@ -134,6 +154,10 @@ export function RouterManagement({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [draft, setDraft] = useState<RouterDraft | null>(null);
+  const [discoveryRange, setDiscoveryRange] = useState("192.168.88.0/24");
+  const [discoveryBusy, setDiscoveryBusy] = useState(false);
+  const [discoveryError, setDiscoveryError] = useState<string | null>(null);
+  const [discoveryResult, setDiscoveryResult] = useState<DiscoveryResponse | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -191,6 +215,52 @@ export function RouterManagement({
         siteFilter !== "all" && siteFilter !== "none"
           ? siteFilter
           : (sites[0]?.id ?? ""),
+    });
+  }
+
+  async function runScan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setDiscoveryBusy(true);
+    setDiscoveryError(null);
+    setNotice(null);
+    setDiscoveryResult(null);
+    try {
+      const response = await fetch("/api/network/discovery", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          scope: "subnet",
+          range: discoveryRange,
+          ...(siteFilter !== "all" && siteFilter !== "none" ? { siteId: siteFilter } : {}),
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as DiscoveryResponse;
+      if (!response.ok) throw new Error(payload.error ?? "The LAN scan could not run.");
+      setDiscoveryResult(payload);
+      if (!payload.devices?.length) {
+        const detail = payload.collectors?.map((item) => item.detail).filter(Boolean).join(" ");
+        if (detail) setNotice(detail);
+      }
+    } catch (cause) {
+      setDiscoveryError(cause instanceof Error ? cause.message : "The LAN scan could not run.");
+    } finally {
+      setDiscoveryBusy(false);
+    }
+  }
+
+  function pickDiscovered(row: DiscoveredRow) {
+    setError(null);
+    setNotice(null);
+    setDraft({
+      ...EMPTY_DRAFT,
+      name: row.hostname || row.model || `MikroTik ${row.ipAddress ?? ""}`.trim(),
+      nasName: row.ipAddress ?? "",
+      siteId:
+        siteFilter !== "all" && siteFilter !== "none"
+          ? siteFilter
+          : (sites[0]?.id ?? ""),
+      routerUsername: "admin",
+      apiPort: String(row.apiPort ?? 8728),
     });
   }
 
@@ -418,6 +488,85 @@ export function RouterManagement({
         <p role="status" className="rounded-xl border border-platform-ok/35 bg-platform-ok/10 px-3 py-2 text-[12.5px] text-platform-ok">
           {notice}
         </p>
+      ) : null}
+
+      {canManage ? (
+        <Panel
+          title="Find MikroTiks on your LAN"
+          description="Run a private-range sweep from the local Go router gateway. It tests the Ethernet/LAN ranges the gateway can reach; it does not change the router."
+        >
+          <form onSubmit={(event) => void runScan(event)} className="flex flex-wrap items-end gap-2 border-b border-platform-line pb-3">
+            <label className="min-w-[220px] flex-1">
+              <span className="mb-1.5 block text-[12px] font-medium text-platform-muted">Private range to scan</span>
+              <input
+                required
+                value={discoveryRange}
+                onChange={(event) => setDiscoveryRange(event.target.value)}
+                placeholder="192.168.88.0/24"
+                className={`${FIELD} font-mono`}
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={discoveryBusy || !discoveryRange.trim()}
+              className={`${shellTokens.buttonPrimary} ${platformFocusRing} disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              {discoveryBusy ? "Scanning LAN…" : "Scan LAN"}
+            </button>
+          </form>
+          {discoveryError ? (
+            <div className="mt-3">
+              <FormError message={discoveryError} />
+            </div>
+          ) : null}
+          {discoveryResult ? (
+            <div className="mt-3 space-y-2">
+              <p className="text-[12.5px] text-platform-muted">
+                {discoveryResult.found ?? discoveryResult.devices?.length ?? 0} device(s) found.
+                {discoveryResult.collectors?.[0]?.detail ? ` ${discoveryResult.collectors[0].detail}` : ""}
+              </p>
+              {(discoveryResult.devices ?? []).length === 0 ? (
+                <p className="rounded-xl border border-platform-line px-3 py-3 text-[12.5px] text-platform-muted">
+                  No MikroTik answered on that range. Check that the gateway host is on the same LAN/VLAN and that the range includes the router address.
+                </p>
+              ) : (
+                <div className="divide-y divide-platform-line rounded-xl border border-platform-line">
+                  {(discoveryResult.devices ?? []).map((device) => (
+                    <div key={device.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-platform-ink">
+                          {device.hostname ?? device.model ?? "MikroTik router"}
+                        </div>
+                        <div className="mt-0.5 text-[12px] text-platform-muted">
+                          <span className="font-mono">{device.ipAddress ?? "unknown address"}</span>
+                          {device.model ? ` · ${device.model}` : ""}
+                          {device.osVersion ? ` · RouterOS ${device.osVersion}` : ""}
+                          {device.apiPort ? ` · API ${device.apiPort}` : ""}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-platform-faint">
+                          {device.adoptedNasDeviceId
+                            ? "Already registered"
+                            : device.status === "ignored"
+                              ? "Ignored"
+                              : "Ready to add"}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => pickDiscovered(device)}
+                        disabled={Boolean(device.adoptedNasDeviceId) || sites.length === 0}
+                        title={sites.length === 0 ? "Create a site first" : undefined}
+                        className={`${shellTokens.buttonSecondary} ${platformFocusRing} disabled:cursor-not-allowed disabled:opacity-50`}
+                      >
+                        Use this router
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : null}
+        </Panel>
       ) : null}
 
       <Panel
