@@ -257,7 +257,24 @@ export async function POST(request: Request) {
     // A collector at the site sweeps its own local network. That is the
     // path that works when the network is private and the platform cannot
     // reach it.
-    if (site && collector && !routerGatewayConfigured()) {
+    if (!routerGatewayConfigured()) {
+      if (!site) {
+        return json(
+          {
+            error:
+              "Choose a site before scanning. The scan uses the local discovery collector enrolled for that site.",
+          },
+          { status: 400 },
+        );
+      }
+      if (!collector) {
+        return json(
+          {
+            error: `No local discovery collector is online for ${site.name}. Enroll a collector for that site and start it on the LAN.`,
+          },
+          { status: 409 },
+        );
+      }
       const job = await withTenant(tenantId, (tx) =>
         tx.discoveryJob.create({
           data: {
@@ -304,9 +321,8 @@ export async function POST(request: Request) {
     );
     }
 
-    // No collector: sweep the range directly from this server. It reaches
-    // whatever this server can reach — a LAN beside the platform, a VPN, or
-    // a routed network — and lists every MikroTik that answers.
+    // The router gateway is reachable from this deployment (for example a
+    // private tunnel). Sweep through it instead of opening sockets here.
     const result = await runDiscovery({
       tenantId,
       scope: "subnet",

@@ -49,6 +49,7 @@ type RouterDraft = {
 type DiscoveredRow = {
   id: string;
   ipAddress: string | null;
+  macAddress: string | null;
   hostname: string | null;
   model: string | null;
   osVersion: string | null;
@@ -62,7 +63,24 @@ type DiscoveredRow = {
 type DiscoveryResponse = {
   devices?: DiscoveredRow[];
   found?: number;
+  status?: string;
   collectors?: Array<{ source?: string; ok?: boolean; detail?: string; error?: string | null }>;
+  error?: string;
+};
+
+type CollectorRow = {
+  id: string;
+  siteId: string;
+  name: string;
+  tokenPrefix: string;
+  status: string;
+  version: string | null;
+  lastSeenAt: string | null;
+  lastError: string | null;
+};
+
+type CollectorsResponse = {
+  collectors?: CollectorRow[];
   error?: string;
 };
 
@@ -97,6 +115,20 @@ function checkedAt(value: string | null): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Never checked";
   return `Checked ${date.toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "UTC",
+  })} UTC`;
+}
+
+function collectorSeenAt(value: string | null): string {
+  if (!value) return "Never checked in";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Never checked in";
+  return `Last seen ${date.toLocaleString("en-GB", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -158,6 +190,14 @@ export function RouterManagement({
   const [discoveryBusy, setDiscoveryBusy] = useState(false);
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
   const [discoveryResult, setDiscoveryResult] = useState<DiscoveryResponse | null>(null);
+  const [discoverySiteId, setDiscoverySiteId] = useState(initialSiteFilter ?? sites[0]?.id ?? "");
+  const [collectors, setCollectors] = useState<CollectorRow[]>([]);
+  const [collectorName, setCollectorName] = useState("Site LAN agent");
+  const [collectorSiteId, setCollectorSiteId] = useState(sites[0]?.id ?? "");
+  const [collectorToken, setCollectorToken] = useState<string | null>(null);
+  const [collectorBusy, setCollectorBusy] = useState(false);
+  const [collectorError, setCollectorError] = useState<string | null>(null);
+  const [discoveredDevices, setDiscoveredDevices] = useState<DiscoveredRow[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -177,9 +217,44 @@ export function RouterManagement({
     }
   }, []);
 
+  const loadCollectors = useCallback(async () => {
+    try {
+      const response = await fetch("/api/network/collectors", { cache: "no-store" });
+      const payload = (await response.json().catch(() => ({}))) as CollectorsResponse;
+      if (response.ok) setCollectors(payload.collectors ?? []);
+    } catch {
+      // The router list must still load when collector status is unavailable.
+    }
+  }, []);
+
+  const loadDiscovery = useCallback(async () => {
+    try {
+      const response = await fetch("/api/network/discovery", { cache: "no-store" });
+      const payload = (await response.json().catch(() => ({}))) as { devices?: DiscoveredRow[] };
+      if (response.ok) {
+        setDiscoveredDevices((payload.devices ?? []).filter((device) => device.status !== "ignored"));
+      }
+    } catch {
+      // The router list must still load when discovery history is unavailable.
+    }
+  }, []);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadCollectors();
+    void loadDiscovery();
+  }, [load, loadCollectors, loadDiscovery]);
+
+  useEffect(() => {
+    if (discoveryResult?.status !== "pending") return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      void loadDiscovery();
+      if (attempts >= 15) window.clearInterval(timer);
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [discoveryResult?.status, loadDiscovery]);
 
   const summary = useMemo(() => {
     const active = rows.filter((row) => row.isActive);
@@ -231,7 +306,7 @@ export function RouterManagement({
         body: JSON.stringify({
           scope: "subnet",
           range: discoveryRange,
-          ...(siteFilter !== "all" && siteFilter !== "none" ? { siteId: siteFilter } : {}),
+          ...(discoverySiteId ? { siteId: discoverySiteId } : {}),
         }),
       });
       const payload = (await response.json().catch(() => ({}))) as DiscoveryResponse;
@@ -245,6 +320,37 @@ export function RouterManagement({
       setDiscoveryError(cause instanceof Error ? cause.message : "The LAN scan could not run.");
     } finally {
       setDiscoveryBusy(false);
+    }
+  }
+
+  async function enrollCollector(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const siteId = collectorSiteId || sites[0]?.id || "";
+    if (!siteId) {
+      setCollectorError("Create a site before enrolling a collector.");
+      return;
+    }
+    setCollectorBusy(true);
+    setCollectorError(null);
+    setCollectorToken(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/network/collectors", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ siteId, name: collectorName.trim() || "Site LAN agent" }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { token?: string; error?: string };
+      if (!response.ok || !payload.token) {
+        throw new Error(payload.error ?? "Could not enroll the collector.");
+      }
+      setCollectorToken(payload.token);
+      setCollectorName("Site LAN agent");
+      await loadCollectors();
+    } catch (cause) {
+      setCollectorError(cause instanceof Error ? cause.message : "Could not enroll the collector.");
+    } finally {
+      setCollectorBusy(false);
     }
   }
 
@@ -492,10 +598,110 @@ export function RouterManagement({
 
       {canManage ? (
         <Panel
+          title="Local discovery agent"
+          description="Discovery must run on the site LAN. Enroll a collector for a site, start the Go gateway on that LAN with the token, then choose the site and scan. The router is not changed."
+        >
+          {collectors.length === 0 ? (
+            <p className="text-[12.5px] text-platform-muted">
+              No collector enrolled yet. Create one below, then start it on the LAN host.
+            </p>
+          ) : (
+            <div className="divide-y divide-platform-line rounded-xl border border-platform-line">
+              {collectors.map((collector) => (
+                <div key={collector.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold text-platform-ink">{collector.name}</div>
+                    <div className="mt-0.5 text-[11px] text-platform-faint">
+                      {sites.find((site) => site.id === collector.siteId)?.name ?? "Unknown site"}
+                      {" · "}Token {collector.tokenPrefix}…{" · "}{collectorSeenAt(collector.lastSeenAt)}
+                      {collector.version ? ` · ${collector.version}` : ""}
+                    </div>
+                  </div>
+                  <StatusPill tone={collector.status === "online" ? "ok" : collector.status === "pending" ? "warn" : "neutral"}>
+                    {collector.status}
+                  </StatusPill>
+                </div>
+              ))}
+            </div>
+          )}
+          <form onSubmit={(event) => void enrollCollector(event)} className="mt-3 flex flex-wrap items-end gap-2">
+            <label className="min-w-[160px]">
+              <span className="mb-1.5 block text-[12px] font-medium text-platform-muted">Site</span>
+              <select
+                required
+                value={collectorSiteId || sites[0]?.id || ""}
+                onChange={(event) => setCollectorSiteId(event.target.value)}
+                className={FIELD}
+              >
+                <option value="">Choose a site</option>
+                {sites.map((site) => (
+                  <option key={site.id} value={site.id}>{site.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="min-w-[180px] flex-1">
+              <span className="mb-1.5 block text-[12px] font-medium text-platform-muted">Collector name</span>
+              <input
+                required
+                value={collectorName}
+                onChange={(event) => setCollectorName(event.target.value)}
+                placeholder="Site LAN agent"
+                className={FIELD}
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={collectorBusy || sites.length === 0}
+              className={`${shellTokens.buttonSecondary} ${platformFocusRing} disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              {collectorBusy ? "Enrolling…" : "Create collector token"}
+            </button>
+          </form>
+          {collectorError ? (
+            <div className="mt-3">
+              <FormError message={collectorError} />
+            </div>
+          ) : null}
+          {collectorToken ? (
+            <div className="mt-3 rounded-xl border border-platform-warn/35 bg-platform-warn/10 px-3 py-3 text-[12.5px] text-platform-ink">
+              <p className="font-semibold">Copy this token now. It is shown once and cannot be read again.</p>
+              <code className="mt-2 block break-all rounded-lg border border-platform-line bg-platform-panel px-3 py-2 font-mono text-[12px]">
+                {collectorToken}
+              </code>
+              <p className="mt-2 text-[12px] text-platform-muted">
+                On the LAN host, set TENVIK_COLLECTOR_PLATFORM_URL to this platform address and TENVIK_COLLECTOR_TOKEN to this token, then start tenvik-router-gateway.
+              </p>
+              <button
+                type="button"
+                onClick={() => setCollectorToken(null)}
+                className={`mt-2 ${shellTokens.buttonSecondary} ${platformFocusRing}`}
+              >
+                I copied the token
+              </button>
+            </div>
+          ) : null}
+        </Panel>
+      ) : null}
+
+      {canManage ? (
+        <Panel
           title="Find MikroTiks on your LAN"
-          description="Run a private-range sweep from the local Go router gateway. It tests the Ethernet/LAN ranges the gateway can reach; it does not change the router."
+          description="Run a private-range sweep through the local agent. Choose the site that has an online collector; the scan does not change the router."
         >
           <form onSubmit={(event) => void runScan(event)} className="flex flex-wrap items-end gap-2 border-b border-platform-line pb-3">
+            <label className="min-w-[170px]">
+              <span className="mb-1.5 block text-[12px] font-medium text-platform-muted">Site for this scan</span>
+              <select
+                value={discoverySiteId}
+                onChange={(event) => setDiscoverySiteId(event.target.value)}
+                className={FIELD}
+              >
+                <option value="">Choose a site</option>
+                {sites.map((site) => (
+                  <option key={site.id} value={site.id}>{site.name}</option>
+                ))}
+              </select>
+            </label>
             <label className="min-w-[220px] flex-1">
               <span className="mb-1.5 block text-[12px] font-medium text-platform-muted">Private range to scan</span>
               <input
@@ -521,15 +727,22 @@ export function RouterManagement({
           ) : null}
           {discoveryResult ? (
             <div className="mt-3 space-y-2">
-              <p className="text-[12.5px] text-platform-muted">
-                {discoveryResult.found ?? discoveryResult.devices?.length ?? 0} device(s) found.
-                {discoveryResult.collectors?.[0]?.detail ? ` ${discoveryResult.collectors[0].detail}` : ""}
-              </p>
-              {(discoveryResult.devices ?? []).length === 0 ? (
-                <p className="rounded-xl border border-platform-line px-3 py-3 text-[12.5px] text-platform-muted">
-                  No MikroTik answered on that range. Check that the gateway host is on the same LAN/VLAN and that the range includes the router address.
+              {discoveryResult.status === "pending" ? (
+                <p className="text-[12.5px] text-platform-muted">
+                  {discoveryResult.collectors?.[0]?.detail ?? "Scan queued for the local collector."}
+                  {" "}The agent will report when it finishes. Press Refresh after a few seconds.
                 </p>
               ) : (
+                <p className="text-[12.5px] text-platform-muted">
+                  {discoveryResult.found ?? discoveryResult.devices?.length ?? 0} device(s) found.
+                  {discoveryResult.collectors?.[0]?.detail ? ` ${discoveryResult.collectors[0].detail}` : ""}
+                </p>
+              )}
+              {discoveryResult.status !== "pending" && (discoveryResult.devices ?? []).length === 0 ? (
+                <p className="rounded-xl border border-platform-line px-3 py-3 text-[12.5px] text-platform-muted">
+                  No MikroTik answered on that range. Check that the agent host is on the same LAN/VLAN and that the range includes the router address.
+                </p>
+              ) : discoveryResult.status === "pending" ? null : (
                 <div className="divide-y divide-platform-line rounded-xl border border-platform-line">
                   {(discoveryResult.devices ?? []).map((device) => (
                     <div key={device.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
@@ -568,6 +781,52 @@ export function RouterManagement({
           ) : null}
         </Panel>
       ) : null}
+
+      <Panel
+        title="Discovered on the LAN"
+        description="Devices reported by the local collector. Pick one to prefill the Add router form; discovery does not change the router."
+      >
+        {discoveredDevices.length === 0 ? (
+          <p className="text-[12.5px] text-platform-muted">No devices reported yet.</p>
+        ) : (
+          <div className="divide-y divide-platform-line rounded-xl border border-platform-line">
+            {discoveredDevices.map((device) => (
+              <div key={device.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
+                <div className="min-w-0">
+                  <div className="text-[13px] font-semibold text-platform-ink">
+                    {device.hostname ?? device.model ?? "MikroTik router"}
+                  </div>
+                  <div className="mt-0.5 text-[12px] text-platform-muted">
+                    <span className="font-mono">
+                      {device.ipAddress ?? (device.macAddress ? `MAC ${device.macAddress}` : "unknown address")}
+                    </span>
+                    {device.ipAddress && device.macAddress ? ` · MAC ${device.macAddress}` : ""}
+                    {device.model ? ` · ${device.model}` : ""}
+                    {device.osVersion ? ` · RouterOS ${device.osVersion}` : ""}
+                    {device.apiPort ? ` · API ${device.apiPort}` : ""}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-platform-faint">
+                    {device.adoptedNasDeviceId
+                      ? "Already registered"
+                      : device.ipAddress
+                        ? "Ready to add"
+                        : "Found by MNDP without an IP address — set a static address on this router before using API checks"}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => pickDiscovered(device)}
+                  disabled={!canManage || Boolean(device.adoptedNasDeviceId) || sites.length === 0}
+                  title={sites.length === 0 ? "Create a site first" : undefined}
+                  className={`${shellTokens.buttonSecondary} ${platformFocusRing} disabled:cursor-not-allowed disabled:opacity-50`}
+                >
+                  Use this router
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
 
       <Panel
         title="Registered routers"
@@ -628,7 +887,9 @@ export function RouterManagement({
           </label>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() =>
+              void Promise.all([load(), loadCollectors(), loadDiscovery()])
+            }
             disabled={loading}
             className={`${shellTokens.buttonSecondary} ${platformFocusRing} disabled:opacity-50`}
           >

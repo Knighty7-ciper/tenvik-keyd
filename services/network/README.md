@@ -27,6 +27,19 @@ Set `TENVIK_ROUTER_GATEWAY_TLS_CERT_FILE` and `TENVIK_ROUTER_GATEWAY_TLS_KEY_FIL
 
 On the Next.js deployment set `TENVIK_ROUTER_GATEWAY_URL`, `TENVIK_ROUTER_GATEWAY_TOKEN`, and optionally `TENVIK_ROUTER_GATEWAY_TIMEOUT_MS`. When configured, it takes priority over old connector bindings for subnet discovery, `/api/network/routers/[id]/check`, `/api/network/connect`, `/api/network/hotspot/live`, and router detail live reads. Direct RouterOS from Next.js remains only as a fallback when the gateway is not configured.
 
+### Outbound discovery polling
+
+A Vercel deployment normally cannot call an HTTP gateway on a private LAN, even with a bearer token. For discovery, the gateway can instead poll the platform over an outbound HTTPS connection using the existing site collector queue. Set both variables on the gateway host:
+
+```bash
+TENVIK_COLLECTOR_PLATFORM_URL=https://v0-tenvikisup.vercel.app \
+TENVIK_COLLECTOR_TOKEN=isc_... \
+TENVIK_COLLECTOR_POLL_SECONDS=30 \
+go run ./cmd/tenvik-router-gateway
+```
+
+Create the collector token once for the site (`POST /api/network/collectors` with `siteId` and `name`), then select that site in the Routers page and press **Scan LAN**. The platform queues a collector job; the Go gateway claims it, sweeps the private range locally, and posts the findings back. No inbound LAN access from Vercel is required. The token is collector-scoped: it can report discovery for its own site only.
+
 ## What is in this milestone
 
 - **Site gateway enrollment.** An admin creates a one-time token for one site and one or more active routers. The site gateway exchanges the token once for a WireGuard peer config and a route list.

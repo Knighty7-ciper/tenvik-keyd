@@ -712,16 +712,16 @@ export async function runDiscovery(
               if (openPorts.includes(8291)) capabilities.push("winbox");
               if (capabilities.length === 0) capabilities.push("none");
               return {
-                ipAddress: router.host,
-                macAddress: null,
+                ipAddress: router.host || null,
+                macAddress: router.macAddress ?? null,
                 hostname: router.identity,
                 manufacturer: "MikroTik",
                 model: router.model,
                 osVersion: router.version,
-                deviceType: null,
+                deviceType: router.fingerprint === "mndp" ? "router" : null,
                 source: "scan" as const,
-                apiPort: router.port,
-                apiProtocol: router.port === 8729 ? "api-ssl" : "api",
+                apiPort: router.port || null,
+                apiProtocol: router.port === 8729 ? "api-ssl" : router.port === 8728 ? "api" : null,
                 webPort: openPorts.includes(443) ? 443 : openPorts.includes(80) ? 80 : null,
                 sshPort: null,
                 openPorts,

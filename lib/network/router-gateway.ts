@@ -15,11 +15,12 @@ export interface RouterGatewayConfig {
 
 export interface GatewayDiscoveredRouter {
   host: string;
+  macAddress?: string | null;
   port: number;
   model: string | null;
   version: string | null;
   identity: string | null;
-  fingerprint: "routeros-api" | "mikrotik-web";
+  fingerprint: "routeros-api" | "mikrotik-web" | "mndp";
   openPorts: number[];
 }
 
