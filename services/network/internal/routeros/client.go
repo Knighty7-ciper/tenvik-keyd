@@ -21,9 +21,12 @@ import (
 const (
 	defaultTimeout = 8 * time.Second
 	maxWordBytes   = 1024 * 1024
-	maxRows        = 8
-	maxSentences   = 128
-	maxWords       = 512
+	// The original worker only read two small system menus. The LAN gateway
+	// also reads interface, pool, lease and active-session tables, which can
+	// legitimately contain hundreds of rows on a busy router.
+	maxRows      = 4096
+	maxSentences = 8192
+	maxWords     = 512
 )
 
 type Row map[string]string
@@ -197,6 +200,223 @@ func (c *Client) SystemIdentity(ctx context.Context) (string, error) {
 		return "", &ProtocolError{Message: "system identity reply did not include a name"}
 	}
 	return rows[0]["name"], nil
+}
+
+// HotspotLiveState is the read-only hotspot state used by the console before
+// an operator changes anything on the router.
+type HotspotLiveState struct {
+	Interfaces     []InterfaceState `json:"interfaces"`
+	Servers        []HotspotServer  `json:"servers"`
+	Profiles       []string         `json:"profiles"`
+	Pools          []string         `json:"pools"`
+	ActiveSessions int              `json:"activeSessions"`
+}
+
+type InterfaceState struct {
+	Name    string `json:"name"`
+	Type    string `json:"type"`
+	Running bool   `json:"running"`
+}
+
+type HotspotServer struct {
+	Name      *string `json:"name"`
+	Interface *string `json:"interface"`
+	Profile   *string `json:"profile"`
+}
+
+// LiveRead is the fixed read used by the router check screen. Optional tables
+// that a RouterOS build does not provide are returned empty, matching the
+// existing TypeScript client's best-effort reads.
+type LiveRead struct {
+	Resource     Row    `json:"resource"`
+	IdentityName string `json:"identityName"`
+	Leases       []Row  `json:"leases"`
+	PPPSessions  []Row  `json:"pppSessions"`
+	HotspotUsers []Row  `json:"hotspotUsers"`
+	RxBytes      string `json:"rxBytes"`
+	TxBytes      string `json:"txBytes"`
+}
+
+func (c *Client) ReadHotspotLive(ctx context.Context) (HotspotLiveState, error) {
+	var state HotspotLiveState
+
+	interfaces, err := c.printRows(ctx, "/interface/print")
+	if err != nil {
+		return state, err
+	}
+	servers, err := c.printRows(ctx, "/ip/hotspot/print")
+	if err != nil {
+		return state, err
+	}
+	profiles, err := c.printRows(ctx, "/ip/hotspot/user/profile/print")
+	if err != nil {
+		return state, err
+	}
+	pools, err := c.printRows(ctx, "/ip/pool/print")
+	if err != nil {
+		return state, err
+	}
+	active, err := c.printRows(ctx, "/ip/hotspot/active/print")
+	if err != nil {
+		active = nil
+	}
+
+	state.Interfaces = make([]InterfaceState, 0, len(interfaces))
+	for _, row := range interfaces {
+		name := strings.TrimSpace(row["name"])
+		if name == "" {
+			continue
+		}
+		state.Interfaces = append(state.Interfaces, InterfaceState{
+			Name:    name,
+			Type:    strings.TrimSpace(row["type"]),
+			Running: routerBool(row["running"]),
+		})
+	}
+	state.Servers = make([]HotspotServer, 0, len(servers))
+	for _, row := range servers {
+		state.Servers = append(state.Servers, HotspotServer{
+			Name:      optionalString(row["name"]),
+			Interface: optionalString(row["interface"]),
+			Profile:   optionalString(row["profile"]),
+		})
+	}
+	state.Profiles = namesFromRows(profiles)
+	state.Pools = namesFromRows(pools)
+	state.ActiveSessions = len(active)
+	return state, nil
+}
+
+func (c *Client) ReadLive(ctx context.Context) (LiveRead, error) {
+	state := LiveRead{
+		Leases:       []Row{},
+		PPPSessions:  []Row{},
+		HotspotUsers: []Row{},
+		RxBytes:      "0",
+		TxBytes:      "0",
+	}
+	if resource, err := c.SystemResource(ctx); err == nil {
+		state.Resource = resource
+	}
+	if identity, err := c.SystemIdentity(ctx); err == nil {
+		state.IdentityName = identity
+	}
+	if rows, err := c.printRows(ctx, "/ip/dhcp-server/lease/print"); err == nil {
+		state.Leases = rows
+	}
+	if rows, err := c.printRows(ctx, "/ppp/active/print"); err == nil {
+		state.PPPSessions = rows
+	}
+	if rows, err := c.printRows(ctx, "/ip/hotspot/active/print"); err == nil {
+		state.HotspotUsers = rows
+	}
+	if rows, err := c.printRows(ctx, "/interface/print"); err == nil {
+		state.RxBytes, state.TxBytes = sumInterfaceCounters(rows)
+	}
+	return state, nil
+}
+
+func (c *Client) printRows(ctx context.Context, path string) ([]Row, error) {
+	rows, _, err := c.command(ctx, []string{path})
+	if err != nil {
+		return nil, err
+	}
+	if rows == nil {
+		rows = []Row{}
+	}
+	return rows, nil
+}
+
+func optionalString(value string) *string {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
+}
+
+func namesFromRows(rows []Row) []string {
+	names := make([]string, 0, len(rows))
+	for _, row := range rows {
+		name := strings.TrimSpace(row["name"])
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func routerBool(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "false", "no", "0", "disabled":
+		return false
+	default:
+		return true
+	}
+}
+
+func sumInterfaceCounters(rows []Row) (string, string) {
+	var rx, tx uint64
+	for _, row := range rows {
+		if value, err := strconv.ParseUint(strings.TrimSpace(row["rx-byte"]), 10, 64); err == nil {
+			rx += value
+		}
+		if value, err := strconv.ParseUint(strings.TrimSpace(row["tx-byte"]), 10, 64); err == nil {
+			tx += value
+		}
+	}
+	return strconv.FormatUint(rx, 10), strconv.FormatUint(tx, 10)
+}
+
+// ProbeAPI fingerprints a RouterOS API listener without logging in or writing
+// anything. A RouterOS listener rejects an unauthenticated command with
+// !trap/!fatal/!done, which is the identification signal. TLS on 8729 is used
+// only for this unauthenticated fingerprint, so certificate verification is
+// intentionally skipped here; credential reads still require a trusted CA.
+func ProbeAPI(host string, port int, timeout time.Duration) bool {
+	if timeout <= 0 {
+		timeout = 1200 * time.Millisecond
+	}
+	dialer := net.Dialer{Timeout: timeout}
+	raw, err := dialer.Dial("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	if err != nil {
+		return false
+	}
+	defer raw.Close()
+	conn := net.Conn(raw)
+	if port == 8729 {
+		tlsConn := tls.Client(raw, &tls.Config{InsecureSkipVerify: true, ServerName: host}) // #nosec G402 -- unauthenticated fingerprint only
+		_ = tlsConn.SetDeadline(time.Now().Add(timeout))
+		if err := tlsConn.Handshake(); err != nil {
+			return false
+		}
+		conn = tlsConn
+	}
+	_ = conn.SetDeadline(time.Now().Add(timeout))
+	if err := writeSentence(conn, []string{"/system/resource/print"}); err != nil {
+		return false
+	}
+	reader := bufio.NewReader(conn)
+	for i := 0; i < 8; i++ {
+		sentence, err := readSentence(reader)
+		if err != nil {
+			return false
+		}
+		if len(sentence) == 0 {
+			continue
+		}
+		switch sentence[0] {
+		case "!re", "!done", "!empty", "!trap", "!fatal":
+			// RouterOS API sentences start with a control word. Older
+			// RouterOS builds answer an unauthenticated read with !re,
+			// newer builds refuse it with !trap. Both fingerprints are
+			// RouterOS; an HTTP or other TCP service does not speak this.
+			return true
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 func (c *Client) command(ctx context.Context, words []string) ([]Row, Row, error) {

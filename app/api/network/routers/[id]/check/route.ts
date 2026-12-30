@@ -39,6 +39,7 @@ import { limit, BUDGETS } from "@/lib/rate-limit";
 import { audit, auditContext } from "@/lib/audit";
 import { readRouterLive } from "@/lib/network/router-detail";
 import { readRouterResourcesThroughConnector } from "@/lib/network/connector/wiring";
+import { routerGatewayConfigured } from "@/lib/network/router-gateway";
 
 export const dynamic = "force-dynamic";
 
@@ -80,10 +81,12 @@ export async function POST(
   // Connector-bound routers are checked from the site LAN. If the
   // connector is unavailable, fail closed and preserve the last-known
   // health state; never try a cloud TCP connection to a private address.
-  const remote = await readRouterResourcesThroughConnector({
-    tenantId: session.tenantId,
-    nasDeviceId: router.id,
-  });
+  const remote = routerGatewayConfigured()
+    ? ({ status: "unmanaged" } as const)
+    : await readRouterResourcesThroughConnector({
+        tenantId: session.tenantId,
+        nasDeviceId: router.id,
+      });
 
   if (remote.status !== "unmanaged") {
     if (remote.status === "pending") {

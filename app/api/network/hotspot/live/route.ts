@@ -3,6 +3,11 @@ import { json } from "@/lib/http";
 import { apiPermission } from "@/lib/auth";
 import { resolveRouter } from "@/lib/network/router-target";
 import { RouterOsClient } from "@/lib/network/routeros";
+import {
+  gatewayRouterRead,
+  routerGatewayConfigured,
+  type GatewayHotspotLiveData,
+} from "@/lib/network/router-gateway";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +34,35 @@ export async function GET(req: Request) {
   }
 
   const router = resolved.router;
+
+  if (routerGatewayConfigured()) {
+    try {
+      const live = await gatewayRouterRead<GatewayHotspotLiveData>({
+        host: router.host,
+        port: router.apiPort,
+        username: router.username,
+        password: router.password,
+        operation: "hotspot_live",
+      });
+      return json({
+        ok: true,
+        router: { id: router.id, name: router.name, host: router.host },
+        ...live,
+      });
+    } catch (error) {
+      return json(
+        {
+          ok: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : "the router did not answer the RouterOS API",
+        },
+        { status: 502 },
+      );
+    }
+  }
+
   const client = new RouterOsClient({
     host: router.host,
     port: router.apiPort,

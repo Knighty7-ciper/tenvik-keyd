@@ -15,6 +15,7 @@
 
 import { withTenant } from "@/lib/db";
 import { nasTargetsFrom } from "./nas";
+import { routerGatewayConfigured } from "./router-gateway";
 
 /** A router the platform can actually log in to. */
 export interface ResolvedRouter {
@@ -58,6 +59,10 @@ export async function directRouterAccessFailure(
   tenantId: string,
   nasDeviceId: string,
 ): Promise<RouterResolutionFailure | null> {
+  // The Go LAN gateway replaces the old connector path. When it is
+  // configured, it is the supported way to reach a private LAN router even
+  // if an old connector binding still exists in the database.
+  if (routerGatewayConfigured()) return null;
   const binding = await withTenant(tenantId, (tx) =>
     tx.routerConnectorBinding.findFirst({
       where: { tenantId, nasDeviceId },

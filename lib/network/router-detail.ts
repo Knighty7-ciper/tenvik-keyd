@@ -45,6 +45,7 @@ import { withTenant } from "@/lib/db";
 import { readRouterPassword } from "./router-credentials";
 import { directRouterAccessFailure } from "./router-target";
 import { RouterOsClient, type RouterOsReply } from "./routeros";
+import { gatewayRouterRead, routerGatewayConfigured, type GatewayLiveData } from "./router-gateway";
 import { normaliseMac, normaliseRouterOsSessions } from "./session-log";
 import {
   classifyConnection,
@@ -349,39 +350,25 @@ export async function readRouterLive(
   }
 
   const credentials = row.routerUsername ? "router" : "environment";
-  const client = new RouterOsClient({
-    host: row.ipAddress ?? row.nasName,
-    port: row.apiPort,
-    username,
-    password: storedPassword,
-    timeoutMs: LIVE_TIMEOUT_MS,
-  });
+  const host = row.ipAddress ?? row.nasName;
 
-  try {
-    await client.login();
-
-    const [resource, leases, pppRows, hotspotRows, traffic] = await Promise.all([
-      client.systemResource().catch(() => null),
-      client.command(["/ip/dhcp-server/lease/print"]).catch(() => [] as RouterOsReply[]),
-      client.activePppSessions().catch(() => [] as RouterOsReply[]),
-      client.activeHotspotUsers().catch(() => [] as RouterOsReply[]),
-      client.interfaceTraffic().catch(() => null),
-    ]);
-
+  const buildLiveState = (live: GatewayLiveData): RouterLiveState => {
+    const leases = live.leases ?? [];
+    const pppRows = live.pppSessions ?? [];
+    const hotspotRows = live.hotspotUsers ?? [];
     const normalised = [
       ...normaliseRouterOsSessions(pppRows, "pppoe"),
       ...normaliseRouterOsSessions(hotspotRows, "hotspot"),
     ];
-
     const pppInterfaces = new Map<string, string>();
-    for (const row of pppRows) {
-      if (row[".id"]) pppInterfaces.set(row[".id"], row["interface"] ?? "");
+    for (const item of pppRows) {
+      if (item[".id"]) pppInterfaces.set(item[".id"], item["interface"] ?? "");
     }
     const hotspotInterfaces = new Map<string, string>();
-    for (const row of hotspotRows) {
-      if (row[".id"]) hotspotInterfaces.set(row[".id"], row["interface"] ?? "");
+    for (const item of hotspotRows) {
+      if (item[".id"]) hotspotInterfaces.set(item[".id"], item["interface"] ?? "");
     }
-
+    const resource = live.resource;
     return {
       reachable: true,
       error: null,
@@ -414,22 +401,80 @@ export async function readRouterLive(
             cpuLoad: resource["cpu-load"] ?? null,
           }
         : null,
-      traffic,
+      traffic: {
+        rxBytes: parseBigInt(live.rxBytes),
+        txBytes: parseBigInt(live.txBytes),
+      },
       durationMs: Date.now() - startedAt,
     };
+  };
+
+  const failedState = (err: unknown): RouterLiveState => ({
+    reachable: false,
+    error: err instanceof Error ? err.message : String(err),
+    credentials,
+    leases: [],
+    sessions: [],
+    identity: null,
+    traffic: null,
+    durationMs: Date.now() - startedAt,
+  });
+
+  if (routerGatewayConfigured()) {
+    try {
+      const live = await gatewayRouterRead<GatewayLiveData>({
+        host,
+        port: row.apiPort,
+        username,
+        password: storedPassword,
+        operation: "live",
+      });
+      return buildLiveState(live);
+    } catch (err) {
+      return failedState(err);
+    }
+  }
+
+  const client = new RouterOsClient({
+    host,
+    port: row.apiPort,
+    username,
+    password: storedPassword,
+    timeoutMs: LIVE_TIMEOUT_MS,
+  });
+
+  try {
+    await client.login();
+
+    const [resource, leases, pppRows, hotspotRows, traffic] = await Promise.all([
+      client.systemResource().catch(() => null),
+      client.command(["/ip/dhcp-server/lease/print"]).catch(() => [] as RouterOsReply[]),
+      client.activePppSessions().catch(() => [] as RouterOsReply[]),
+      client.activeHotspotUsers().catch(() => [] as RouterOsReply[]),
+      client.interfaceTraffic().catch(() => null),
+    ]);
+
+    return buildLiveState({
+      resource,
+      identityName: "",
+      leases,
+      pppSessions: pppRows,
+      hotspotUsers: hotspotRows,
+      rxBytes: traffic?.rxBytes.toString() ?? "0",
+      txBytes: traffic?.txBytes.toString() ?? "0",
+    });
   } catch (err) {
-    return {
-      reachable: false,
-      error: err instanceof Error ? err.message : String(err),
-      credentials,
-      leases: [],
-      sessions: [],
-      identity: null,
-      traffic: null,
-      durationMs: Date.now() - startedAt,
-    };
+    return failedState(err);
   } finally {
     client.close();
+  }
+}
+
+function parseBigInt(value: string | null | undefined): bigint {
+  try {
+    return BigInt(value ?? "0");
+  } catch {
+    return 0n;
   }
 }
 
