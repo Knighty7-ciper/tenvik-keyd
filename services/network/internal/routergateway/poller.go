@@ -64,10 +64,13 @@ type CollectorCheckResult struct {
 }
 
 type collectorJob struct {
-	ID     string                 `json:"id"`
-	Kind   string                 `json:"kind"`
-	Range  string                 `json:"range"`
-	Router *CollectorRouterTarget `json:"router"`
+	ID      string                 `json:"id"`
+	Kind    string                 `json:"kind"`
+	Range   string                 `json:"range"`
+	Router  *CollectorRouterTarget `json:"router"`
+	Action  string                 `json:"action"`
+	Account *routeros.AccountSpec  `json:"account"`
+	Profile *routeros.ProfileSpec  `json:"profile"`
 }
 
 type collectorJobsResponse struct {
@@ -184,6 +187,28 @@ func RunCollectorPoller(ctx context.Context, opts CollectorPollerOptions) error 
 			return nil
 		}
 
+		if job.Kind == "router_write" {
+			if job.Router == nil || job.Account == nil {
+				return fmt.Errorf("collector router write job %s is incomplete", job.ID)
+			}
+			logger.Printf("collector job %s: applying %s for account %s on router %s", job.ID, job.Action, job.Account.Username, job.Router.Host)
+			writeCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
+			result, writeErr := executeRouterWrite(writeCtx, *job.Router, job.Action, *job.Account, job.Profile)
+			cancel()
+			if writeErr != nil {
+				result = routeros.WriteResult{OK: false, Detail: "the router write failed", Error: writeErr.Error()}
+			}
+			if err := postCollectorWriteResult(ctx, client, platformURL, token, version, job.ID, result); err != nil {
+				return err
+			}
+			if result.OK {
+				logger.Printf("collector job %s: %s succeeded: %s", job.ID, job.Action, result.Detail)
+			} else {
+				logger.Printf("collector job %s: %s failed: %s", job.ID, job.Action, result.Error)
+			}
+			return nil
+		}
+
 		logger.Printf("collector job %s: sweeping %s", job.ID, job.Range)
 
 		scanCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
@@ -270,6 +295,19 @@ func pollForCollectorJob(ctx context.Context, client *http.Client, platformURL, 
 		if job.Router == nil || strings.TrimSpace(job.Router.Host) == "" || strings.TrimSpace(job.Router.Username) == "" || job.Router.Port < 1 || job.Router.Port > 65535 {
 			return nil, errors.New("collector router check job is missing router connection details")
 		}
+	case "router_write":
+		if job.Router == nil || strings.TrimSpace(job.Router.Host) == "" || strings.TrimSpace(job.Router.Username) == "" || job.Router.Port < 1 || job.Router.Port > 65535 {
+			return nil, errors.New("collector router write job is missing router connection details")
+		}
+		if job.Action != "account_apply" && job.Action != "account_disable" && job.Action != "account_remove" {
+			return nil, fmt.Errorf("collector router write job has unsupported action %q", job.Action)
+		}
+		if job.Account == nil || strings.TrimSpace(job.Account.Username) == "" || (job.Account.Kind != "pppoe" && job.Account.Kind != "hotspot") {
+			return nil, errors.New("collector router write job is missing account details")
+		}
+		if !allowedRouterHost(strings.TrimSpace(job.Router.Host)) {
+			return nil, errors.New("collector router write job has a non-private router host")
+		}
 	default:
 		return nil, fmt.Errorf("collector job has unsupported kind %q", job.Kind)
 	}
@@ -326,6 +364,84 @@ func postCollectorCheckResult(ctx context.Context, client *http.Client, platform
 		return fmt.Errorf("collector check result request returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
 	}
 	return nil
+}
+
+func postCollectorWriteResult(ctx context.Context, client *http.Client, platformURL, token, version, jobID string, result routeros.WriteResult) error {
+	payload, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	endpoint := platformURL + "/api/network/collectors/jobs/" + url.PathEscape(jobID) + "/result"
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Collector-Version", version)
+	request.Header.Set("Content-Type", "application/json")
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return fmt.Errorf("collector write result request returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
+	}
+	return nil
+}
+
+// executeRouterWrite runs one fixed account operation on the site LAN. Every
+// RouterOS word is built in the routeros package; this function only maps the
+// allowlisted action name to a method.
+func executeRouterWrite(ctx context.Context, target CollectorRouterTarget, action string, account routeros.AccountSpec, profile *routeros.ProfileSpec) (routeros.WriteResult, error) {
+	host := strings.TrimSpace(target.Host)
+	if host == "" || !allowedRouterHost(host) {
+		return routeros.WriteResult{}, errors.New("router host must be a private LAN address or local hostname")
+	}
+	port := target.Port
+	if port <= 0 {
+		port = 8728
+	}
+	if strings.TrimSpace(target.Username) == "" {
+		return routeros.WriteResult{}, errors.New("router username is empty")
+	}
+	var tlsConfig *tls.Config
+	allowPlaintext := false
+	if port == 8729 {
+		config, err := routerTLSConfig(host)
+		if err != nil {
+			return routeros.WriteResult{}, err
+		}
+		tlsConfig = config
+	} else {
+		allowPlaintext = true
+	}
+	client, err := routeros.NewClient(routeros.Options{
+		Addr:           net.JoinHostPort(host, strconv.Itoa(port)),
+		Username:       target.Username,
+		Password:       target.Password,
+		Timeout:        10 * time.Second,
+		TLS:            tlsConfig,
+		AllowPlaintext: allowPlaintext,
+	})
+	if err != nil {
+		return routeros.WriteResult{}, err
+	}
+	defer client.Close()
+	if err := client.Connect(ctx); err != nil {
+		return routeros.WriteResult{}, err
+	}
+	switch action {
+	case "account_apply":
+		return client.ApplyAccount(ctx, profile, account)
+	case "account_disable":
+		return client.SetAccountEnabled(ctx, account.Username, account.Kind, false)
+	case "account_remove":
+		return client.RemoveAccount(ctx, account.Username, account.Kind)
+	default:
+		return routeros.WriteResult{}, fmt.Errorf("unsupported router write action %q", action)
+	}
 }
 
 var routerUptimePattern = regexp.MustCompile(`^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$`)

@@ -1,11 +1,12 @@
 "use client";
 
 /**
- * Remove a subscriber.
+ * Delete a subscriber.
  *
  * Kept apart from everyday actions and behind a confirmation that names
- * the account, so nobody removes the wrong customer. The internet login
- * and service are cancelled; the customer, bills and payment history stay.
+ * the account, so nobody deletes the wrong customer. The subscriber row
+ * and internet login are removed; the customer record, bills and payment
+ * history stay.
  */
 
 import { useState } from "react";
@@ -58,11 +59,11 @@ export function DangerZone({
   return (
     <section className="mt-5 rounded-2xl border border-platform-danger/35 bg-platform-panel p-5 shadow-console">
       <h2 className="text-[15px] font-semibold text-platform-danger">
-        Remove this subscriber
+        Delete this subscriber
       </h2>
       <p className="mt-1 max-w-[62ch] text-[13px] text-platform-muted">
-        Cancels the service and removes the internet login. Bills and payment
-        history stay.
+        Deletes the subscriber and removes the internet login. The customer
+        record, bills and payment history stay.
       </p>
 
       {error ? (
@@ -83,7 +84,7 @@ export function DangerZone({
               onClick={remove}
               className={`${button} bg-platform-danger text-platform-accent-contrast hover:opacity-90 ${platformFocusRing}`}
             >
-              {busy ? "Removing…" : `Yes, remove ${accountNumber}`}
+              {busy ? "Deleting…" : `Yes, delete ${accountNumber}`}
             </button>
             <button
               type="button"
@@ -99,7 +100,7 @@ export function DangerZone({
             onClick={() => setConfirm(true)}
             className={`${button} border border-platform-danger/45 text-platform-danger hover:bg-platform-danger/10 ${platformFocusRing}`}
           >
-            Remove subscriber
+            Delete subscriber
           </button>
         )}
       </div>

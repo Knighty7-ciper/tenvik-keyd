@@ -47,10 +47,8 @@ import {
   resolveSubscriptionProvisioningTarget,
   type ProvisioningTarget,
 } from "@/lib/radius/target";
-import { removeAccount, setAccountEnabled, writeAccount } from "@/lib/radius/router-writer";
-import { RouterOsClient } from "@/lib/network/routeros";
-import { resolveRouter, directRouterAccessFailure } from "@/lib/network/router-target";
-import { profileNameFor, writeProfile } from "@/lib/network/mikrotik-profiles";
+import { profileNameFor } from "@/lib/network/mikrotik-profiles";
+import { runAgentRouterWrite } from "@/lib/network/agent-write";
 import { toMikrotikRateLimit } from "@/lib/ledger/ledger";
 
 export {
@@ -132,32 +130,21 @@ async function removeLocalRouterAccount(
     return { ok: false, reason: "The central-RADIUS subscriber has no assigned NAS for local-account cleanup." };
   }
 
-  const resolved = await resolveRouter(tenantId, nasDeviceId);
-  if (!resolved.ok) return { ok: false, reason: resolved.error };
-
-  const client = new RouterOsClient({
-    host: resolved.router.host,
-    port: resolved.router.apiPort,
-    username: resolved.router.username,
-    password: resolved.router.password,
-    timeoutMs: 10_000,
-  });
-  try {
-    await client.login();
-    const result = await removeAccount(
-      client,
+  const result = await runAgentRouterWrite({
+    tenantId,
+    routerId: nasDeviceId,
+    action: "account_remove",
+    subscriptionId,
+    account: {
       username,
-      accessType === "hotspot" ? "hotspot" : "pppoe",
-    );
-    return { ok: result.ok, reason: result.ok ? null : result.reason ?? "The stale local account could not be removed." };
-  } catch (error) {
-    return {
-      ok: false,
-      reason: error instanceof Error ? error.message : "The assigned NAS could not be reached to remove its local account.",
-    };
-  } finally {
-    client.close();
-  }
+      kind: accessType === "hotspot" ? "hotspot" : "pppoe",
+      profile: "",
+    },
+  });
+  return {
+    ok: result.ok,
+    reason: result.ok ? null : result.detail || "The stale local account could not be removed.",
+  };
 }
 
 /** Remove the credential row so a local-authority account cannot fall back to RADIUS. */
@@ -510,61 +497,57 @@ async function syncSubscriptionToRouter(
     }
   }
 
-  const connectorBlock = await directRouterAccessFailure(tenantId, target.routerId);
-  if (connectorBlock) {
+  const inService =
+    subscription.status === "active" || subscription.status === "grace";
+
+  if (!inService) {
+    const result = await runAgentRouterWrite({
+      tenantId,
+      routerId: target.routerId,
+      subscriptionId,
+      action: "account_disable",
+      account: { username, kind, profile: profileNameFor(subscription.plan) },
+    });
     return {
-      ok: false,
+      ok: result.ok,
       username,
-      reason: connectorBlock.error,
+      reason: result.ok ? null : result.detail,
     };
   }
 
-  const client = new RouterOsClient({
-    host: target.host,
-    port: target.port,
-    username: target.username,
-    password: target.password,
-    timeoutMs: 10_000,
-  });
+  const password = readCredential(
+    tenantId,
+    "radius_password",
+    subscription.radiusPassword,
+  );
 
-  try {
-    await client.login();
+  if (!password) {
+    return {
+      ok: false,
+      username,
+      reason:
+        `Subscriber ${username} has no password set. Set one before ` +
+        "provisioning.",
+    };
+  }
 
-    const inService =
-      subscription.status === "active" || subscription.status === "grace";
+  const rateLimit = toMikrotikRateLimit(
+    subscription.plan.downloadKbps,
+    subscription.plan.uploadKbps,
+  );
+  const limitBytes =
+    kind === "hotspot" && subscription.plan.hotspotDataLimitBytes != null
+      ? String(subscription.plan.hotspotDataLimitBytes)
+      : null;
+  const profile = profileNameFor(subscription.plan);
 
-    if (!inService) {
-      const result = await setAccountEnabled(client, username, kind, false);
-      return {
-        ok: result.ok,
-        username,
-        reason: result.ok ? null : result.reason,
-      };
-    }
-
-    const password = readCredential(
-      tenantId,
-      "radius_password",
-      subscription.radiusPassword,
-    );
-
-    if (!password) {
-      return {
-        ok: false,
-        username,
-        reason:
-          `Subscriber ${username} has no password set. Set one before ` +
-          "provisioning.",
-      };
-    }
-
-    const rateLimit = toMikrotikRateLimit(
-      subscription.plan.downloadKbps,
-      subscription.plan.uploadKbps,
-    );
-
-    const profileResult = await writeProfile(client, {
-      name: profileNameFor(subscription.plan),
+  const result = await runAgentRouterWrite({
+    tenantId,
+    routerId: target.routerId,
+    subscriptionId,
+    action: "account_apply",
+    profile: {
+      name: profile,
       downloadKbps: subscription.plan.downloadKbps,
       uploadKbps: subscription.plan.uploadKbps,
       sessionTimeoutMinutes: Math.round(
@@ -574,54 +557,25 @@ async function syncSubscriptionToRouter(
       // Sales capabilities never revoke an existing subscriber's access.
       hotspot: kind === "hotspot",
       pppoe: kind === "pppoe",
-    });
-    if (!profileResult.ok) {
-      return {
-        ok: false,
-        username,
-        reason: profileResult.reason ?? "The plan profile could not be applied.",
-      };
-    }
-
-    const result = await writeAccount(client, {
+    },
+    account: {
       username,
       password,
       kind,
-      profile: profileNameFor(subscription.plan),
+      profile,
       rateLimit: `${rateLimit}`,
       enabled: true,
       limitUptimeSeconds:
         kind === "hotspot" ? subscription.plan.onlineTimeLimitSeconds : undefined,
-      limitBytesTotal:
-        kind === "hotspot" ? subscription.plan.hotspotDataLimitBytes : undefined,
-    });
+      limitBytesTotal: limitBytes,
+    },
+  });
 
-    if (result.ok) {
-      await withTenant(tenantId, (tx) =>
-        tx.subscription.updateMany({
-          where: { id: subscriptionId, tenantId },
-          data: { nasDeviceId: target.routerId },
-        }),
-      );
-    }
-
-    return {
-      ok: result.ok,
-      username,
-      reason: result.ok ? null : result.reason,
-    };
-  } catch (error) {
-    return {
-      ok: false,
-      username,
-      reason:
-        error instanceof Error
-          ? `The router could not be reached: ${error.message}`
-          : "The router could not be reached.",
-    };
-  } finally {
-    client.close();
-  }
+  return {
+    ok: result.ok,
+    username,
+    reason: result.ok ? null : result.detail,
+  };
 }
 
 /**
@@ -690,40 +644,20 @@ export async function suspendSubscriptionInRadius(
     const routerIds = [...new Set(
       [subscription.nasDeviceId, routerId, target.routerId].filter((id): id is string => Boolean(id)),
     )];
-    const routers = routerIds.map((id) => ({ id, name: id }));
-
-
-    for (const row of routers) {
-      const resolved = await resolveRouter(tenantId, row.id);
-      if (!resolved.ok) {
-        failures.push(`${row.name}: ${resolved.error}`);
-        continue;
-      }
-
-      const client = new RouterOsClient({
-        host: resolved.router.host,
-        port: resolved.router.apiPort,
-        username: resolved.router.username,
-        password: resolved.router.password,
-        timeoutMs: 10_000,
-      });
-      try {
-        await client.login();
-        const result = await setAccountEnabled(
-          client,
-          subscription.radiusUsername,
+    for (const routerIdToDisable of routerIds) {
+      const result = await runAgentRouterWrite({
+        tenantId,
+        routerId: routerIdToDisable,
+        subscriptionId,
+        action: "account_disable",
+        account: {
+          username: subscription.radiusUsername,
           kind,
-          false,
-        );
-        if (!result.ok) {
-          failures.push(`${row.name}: ${result.reason ?? "the account could not be disabled"}`);
-        }
-      } catch (error) {
-        failures.push(
-          `${row.name}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      } finally {
-        client.close();
+          profile: "",
+        },
+      });
+      if (!result.ok) {
+        failures.push(`${result.routerName}: ${result.detail}`);
       }
     }
 

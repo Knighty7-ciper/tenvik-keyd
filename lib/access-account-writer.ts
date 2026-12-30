@@ -26,11 +26,9 @@
 import { withTenant } from "@/lib/db";
 import { encryptCredential, readCredential } from "@/lib/credentials";
 import { generateRadiusPassword } from "@/lib/radius/password";
-import { resolveRouter } from "@/lib/network/router-target";
 import { profileNameFor } from "@/lib/network/mikrotik-profiles";
 import { supportsPackageAccess } from "@/lib/plans/availability";
-import { RouterOsClient } from "@/lib/network/routeros";
-import { writeAccount } from "@/lib/radius/router-writer";
+import { runAgentRouterWrite } from "@/lib/network/agent-write";
 import { suspendSubscriptionInRadius } from "@/lib/radius/sync";
 import { resolveSubscriptionProvisioningTarget } from "@/lib/radius/target";
 import { audit, type AuditContext } from "@/lib/audit";
@@ -41,9 +39,6 @@ import type { StaffSession } from "@/lib/auth";
 // Importing the handler module registers its handlers. The dispatcher
 // never switches on the job kind; it looks the handler up in the registry.
 import "@/lib/worker/handlers/billing";
-
-/** How long the platform waits for a router before giving up on it. */
-const ROUTER_TIMEOUT_MS = 5000;
 
 export interface AccountWriteResult {
   ok: boolean;
@@ -208,77 +203,28 @@ async function applyToRouters(params: {
 
   const routerIds = params.routerIds;
 
+  const kind = params.accessType === "hotspot" ? "hotspot" : "pppoe";
   for (const routerId of routerIds) {
-    const resolved = await resolveRouter(params.tenantId, routerId);
-    if (!resolved.ok) {
-      notes.push(`${routerId}: ${resolved.error}`);
-      continue;
-    }
-
-    const client = new RouterOsClient({
-      host: resolved.router.host,
-      port: resolved.router.apiPort,
-      username: resolved.router.username,
-      password: resolved.router.password,
-      timeoutMs: ROUTER_TIMEOUT_MS,
+    const action =
+      params.mode === "remove"
+        ? "account_remove"
+        : params.mode === "disable"
+          ? "account_disable"
+          : "account_apply";
+    const result = await runAgentRouterWrite({
+      tenantId: params.tenantId,
+      routerId,
+      subscriptionId: params.subscriptionId,
+      action,
+      account: {
+        username: params.username,
+        kind,
+        profile: params.profile,
+        password: params.mode === "create" || params.mode === "enable" ? params.password : null,
+        enabled: params.enabled,
+      },
     });
-
-    try {
-      await client.login();
-      const isHotspot = params.accessType === "hotspot";
-      const path = isHotspot ? "/ip/hotspot/user" : "/ppp/secret";
-
-      if (params.mode === "create") {
-        const result = await writeAccount(client, {
-          username: params.username,
-          password: params.password,
-          kind: isHotspot ? "hotspot" : "pppoe",
-          profile: params.profile,
-          rateLimit: null,
-          enabled: params.enabled,
-        });
-        notes.push(
-          `${resolved.router.name}: ${result.ok ? result.detail : result.reason ?? "the account could not be written"}`,
-        );
-        continue;
-      }
-
-      const rows = await client.command([`${path}/print`]);
-      const row = rows.find((r) => r["name"] === params.username);
-
-      if (!row?.[".id"]) {
-        notes.push(`${resolved.router.name}: it has no account named ${params.username}`);
-        continue;
-      }
-
-      if (params.mode === "remove") {
-        await client.command([`${path}/remove`, `=.id=${row[".id"]}`]);
-        notes.push(`${resolved.router.name}: the account was removed from it`);
-        continue;
-      }
-
-      const words = [`${path}/set`, `=.id=${row[".id"]}`];
-      if (params.mode === "disable") {
-        words.push("=disabled=yes");
-      } else {
-        words.push("=disabled=no");
-        if (params.password) words.push(`=password=${params.password}`);
-      }
-      await client.command(words);
-      notes.push(
-        `${resolved.router.name}: the account was ${
-          params.mode === "disable" ? "switched off" : "switched on"
-        } on it`,
-      );
-    } catch (err) {
-      notes.push(
-        `${resolved.router.name}: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      );
-    } finally {
-      client.close();
-    }
+    notes.push(`${result.routerName}: ${result.detail}`);
   }
 
   return notes;

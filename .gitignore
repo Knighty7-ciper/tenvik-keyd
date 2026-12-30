@@ -26,6 +26,7 @@ __v0_jsx-dev-runtime.ts
 backups/
 *.sql
 !prisma/migrations/*.sql
+!prisma/migrations/**/migration.sql
 *.sql.enc
 *.dump
 

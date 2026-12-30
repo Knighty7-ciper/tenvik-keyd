@@ -14,7 +14,6 @@ import {
   type AccountActor,
 } from "@/lib/access-account-writer";
 import {
-  cancelSubscription,
   extendSubscription,
   pauseSubscription,
   resumeSubscription,
@@ -430,38 +429,89 @@ export async function POST(
     }
 
     case "delete": {
-      // The credentials go and the service ends. The customer, their
-      // invoices and their payment history stay — deleting a subscriber is
-      // a decision about a person, and it is not this button.
+      // Remove network access first, then delete the subscription row so the
+      // subscriber disappears from the active subscriber list. The customer,
+      // invoices, payments and ledger history stay attached to the customer.
       const removed = await deleteAccessAccount({
         tenantId: auth.session.tenantId,
         actor,
         subscriptionId: id,
       });
 
-      const cancelled = await withTenant(auth.session.tenantId, async (tx) =>
-        cancelSubscription(tx, {
-          subscriptionId: id,
-          tenantId: auth.session.tenantId,
-          reason: "operator_deleted",
-        }),
-      );
+      const deleted = await withTenant(auth.session.tenantId, async (tx) => {
+        const subscription = await tx.subscription.findFirst({
+          where: { id, tenantId: auth.session.tenantId },
+          select: { id: true, radiusUsername: true },
+        });
+        if (!subscription) return null;
+
+        // Preserve billing and network evidence while releasing the foreign
+        // keys that would otherwise block deleting the subscription row.
+        await tx.invoice.updateMany({
+          where: { tenantId: auth.session.tenantId, subscriptionId: id },
+          data: { subscriptionId: null },
+        });
+        await tx.paymentIntent.updateMany({
+          where: { tenantId: auth.session.tenantId, subscriptionId: id },
+          data: { subscriptionId: null },
+        });
+        await tx.networkSessionLog.updateMany({
+          where: { tenantId: auth.session.tenantId, subscriberId: id },
+          data: { subscriberId: null },
+        });
+        await tx.ipAllocation.updateMany({
+          where: { tenantId: auth.session.tenantId, subscriptionId: id },
+          data: { subscriptionId: null },
+        });
+        await tx.agentSale.updateMany({
+          where: { tenantId: auth.session.tenantId, subscriptionId: id },
+          data: { subscriptionId: null },
+        });
+        await tx.technicianJob.updateMany({
+          where: { tenantId: auth.session.tenantId, subscriptionId: id },
+          data: { subscriptionId: null },
+        });
+        await tx.usageRollup.deleteMany({
+          where: { tenantId: auth.session.tenantId, subscriptionId: id },
+        });
+        await tx.usageAlert.deleteMany({
+          where: { tenantId: auth.session.tenantId, subscriptionId: id },
+        });
+        await tx.radiusProvision.deleteMany({
+          where: { tenantId: auth.session.tenantId, subscriptionId: id },
+        });
+        await tx.fairUseEnforcementState.deleteMany({
+          where: { tenantId: auth.session.tenantId, subscriptionId: id },
+        });
+        await tx.jobQueue.deleteMany({
+          where: {
+            tenantId: auth.session.tenantId,
+            idempotencyKey: `provision:${id}`,
+          },
+        });
+        await tx.subscription.delete({ where: { id } });
+        return subscription;
+      });
+
+      if (!deleted) {
+        return json({ error: "That subscriber was not found." }, { status: 404 });
+      }
 
       await audit(
         actor.audit,
-        "subscription.cancelled",
+        "subscription.deleted",
         "subscription",
         id,
-        { after: { status: cancelled.status } },
+        { after: { username: deleted.radiusUsername } },
       );
 
       return json({
         ok: true,
         action,
-        status: cancelled.status,
+        status: "deleted",
         detail:
-          "The account was removed from the network and the subscription was cancelled. " +
-          "The customer, their invoices and their payment history were kept.",
+          "The subscriber was deleted and the internet login was removed. " +
+          "The customer record, invoices and payment history were kept.",
         network: removed.detail,
         routers: removed.routers,
       });
