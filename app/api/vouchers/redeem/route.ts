@@ -6,7 +6,8 @@ import { withTenant } from "@/lib/db";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
 import { advancePeriod } from "@/lib/billing/proration";
 import { hotspotAccessPeriod } from "@/lib/hotspot/validity";
-import { profileNameFor, writeProfile } from "@/lib/network/mikrotik-profiles";
+import { profileNameFor } from "@/lib/network/mikrotik-profiles";
+import { runAgentRouterWrite } from "@/lib/network/agent-write";
 import { encryptCredential } from "@/lib/credentials";
 import { generateRadiusPassword } from "@/lib/radius/password";
 import {
@@ -15,9 +16,7 @@ import {
   normaliseVoucherCode,
   isVoucherExpired,
 } from "@/lib/billing/vouchers";
-import { resolveRouter } from "@/lib/network/router-target";
 import { enforceSubscriberAllowance } from "@/lib/platform/allowance";
-import { RouterOsClient } from "@/lib/network/routeros";
 import { normalisePhone } from "@/lib/phone";
 
 /**
@@ -248,68 +247,38 @@ export async function POST(req: Request) {
   } = { ok: true };
 
   if (nasDeviceId) {
-    const resolved = await resolveRouter(tenantId, nasDeviceId);
-    if (!resolved.ok) {
-      routerResult = { ok: false, error: resolved.error };
-    } else {
-      const client = new RouterOsClient({
-        host: resolved.router.host,
-        port: resolved.router.apiPort,
-        username: resolved.router.username,
-        password: resolved.router.password,
-        timeoutMs: 10000,
-      });
-      try {
-        await client.login();
-        const profileResult = await writeProfile(client, {
-          name: profileNameFor(found.plan),
-          downloadKbps: found.plan.downloadKbps,
-          uploadKbps: found.plan.uploadKbps,
-          sessionTimeoutMinutes: Math.round(found.plan.sessionTimeoutSeconds / 60),
-          sharedUsers: found.plan.maxDevices,
-          // A voucher was validated when issued; later sales changes do not invalidate it.
-          hotspot: found.accessType === "hotspot",
-          pppoe: found.accessType === "pppoe",
-        });
-        if (!profileResult.ok) {
-          throw new Error(profileResult.reason ?? "The package profile could not be applied.");
-        }
-
-        const existing = await client.command([
-          found.accessType === "hotspot"
-            ? "/ip/hotspot/user/print"
-            : "/ppp/secret/print",
-        ]);
-        const already = existing.some((r) => r["name"] === radiusUsername);
-
-        if (!already) {
-          if (found.accessType === "hotspot") {
-            await client.addHotspotUser({
-              name: radiusUsername,
-              password,
-              profile: profileNameFor(found.plan),
-              limitUptimeSeconds: found.plan.onlineTimeLimitSeconds,
-              limitBytesTotal: found.plan.hotspotDataLimitBytes,
-            });
-          } else {
-            await client.addPppSecret({
-              name: radiusUsername,
-              password,
-              profile: profileNameFor(found.plan),
-            });
-          }
-        }
-
-        routerResult = { ok: true, account: radiusUsername };
-      } catch (err) {
-        routerResult = {
-          ok: false,
-          error: err instanceof Error ? err.message : String(err),
-        };
-      } finally {
-        client.close();
-      }
-    }
+    const profileName = profileNameFor(found.plan);
+    const outcome = await runAgentRouterWrite({
+      tenantId,
+      routerId: nasDeviceId,
+      action: "account_apply",
+      subscriptionId: result.subscription.id,
+      profile: {
+        name: profileName,
+        downloadKbps: found.plan.downloadKbps,
+        uploadKbps: found.plan.uploadKbps,
+        sessionTimeoutMinutes: Math.round(found.plan.sessionTimeoutSeconds / 60),
+        sharedUsers: found.plan.maxDevices,
+        // A voucher was validated when issued; later sales changes do not invalidate it.
+        hotspot: found.accessType === "hotspot",
+        pppoe: found.accessType === "pppoe",
+      },
+      account: {
+        username: radiusUsername,
+        kind: found.accessType === "hotspot" ? "hotspot" : "pppoe",
+        profile: profileName,
+        password,
+        enabled: true,
+        limitUptimeSeconds: found.plan.onlineTimeLimitSeconds ?? undefined,
+        limitBytesTotal:
+          found.plan.hotspotDataLimitBytes && found.plan.hotspotDataLimitBytes > 0n
+            ? found.plan.hotspotDataLimitBytes.toString()
+            : null,
+      },
+    });
+    routerResult = outcome.ok
+      ? { ok: true, account: radiusUsername }
+      : { ok: false, error: outcome.detail };
   }
 
   return json({

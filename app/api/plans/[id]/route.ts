@@ -3,12 +3,8 @@ import { json } from "@/lib/http";
 import { apiPermission } from "@/lib/auth";
 import { withTenant } from "@/lib/db";
 import { audit, auditContext } from "@/lib/audit";
-import { RouterOsClient } from "@/lib/network/routeros";
-import { resolveRouter } from "@/lib/network/router-target";
-import {
-  profileNameFor,
-  writeProfile,
-} from "@/lib/network/mikrotik-profiles";
+import { profileNameFor } from "@/lib/network/mikrotik-profiles";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 import { fairUseAllowanceBytes, hotspotDataLimitGigabytes } from "@/lib/plans/limits";
 
 export const dynamic = "force-dynamic";
@@ -340,23 +336,11 @@ async function pushToRouters(
   });
 
   for (const router of routers) {
-    const resolved = await resolveRouter(tenantId, router.id);
-    if (!resolved.ok) {
-      failures.push(`${router.name}: ${resolved.error}`);
-      continue;
-    }
-
-    const client = new RouterOsClient({
-      host: resolved.router.host,
-      port: resolved.router.apiPort,
-      username: resolved.router.username,
-      password: resolved.router.password,
-      timeoutMs: 10_000,
-    });
-
-    try {
-      await client.login();
-      const result = await writeProfile(client, {
+    const outcome = await runAgentRouterOperation({
+      tenantId,
+      routerId: router.id,
+      operation: "profile_apply",
+      options: {
         name: profileName,
         downloadKbps: plan.downloadKbps,
         uploadKbps: plan.uploadKbps,
@@ -368,19 +352,12 @@ async function pushToRouters(
         // A sales toggle must not remove the profile used by existing subscribers.
         hotspot: plan.supportsHotspot || hasHotspotSubscribers,
         pppoe: plan.supportsPppoe || hasPppoeSubscribers,
-      });
-
-      if (result.ok) {
-        notes.push(`${router.name}: ${result.detail}`);
-      } else {
-        failures.push(`${router.name}: ${result.reason ?? "the profile was not written"}`);
-      }
-    } catch (error) {
-      failures.push(
-        `${router.name}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    } finally {
-      client.close();
+      },
+    });
+    if (outcome.ok) {
+      notes.push(`${router.name}: ${outcome.result.detail ?? "profile written and verified"}`);
+    } else {
+      failures.push(`${router.name}: ${outcome.detail ?? "the profile was not written"}`);
     }
   }
 

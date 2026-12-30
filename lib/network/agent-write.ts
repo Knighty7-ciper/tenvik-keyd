@@ -66,7 +66,15 @@ export type AgentRouterOperation =
   | "hotspot_setup"
   | "hotspot_portal"
   | "radius_wire"
-  | "radius_verify";
+  | "radius_verify"
+  | "access_account_manage"
+  | "dhcp_sync"
+  | "simple_queue_manage"
+  | "walled_garden_sync"
+  | "profile_apply"
+  | "hotspot_device_disconnect"
+  | "disconnect_user"
+  | "local_fup_sync";
 
 export interface AgentOperationChange {
   step: string;
@@ -87,6 +95,7 @@ export interface AgentOperationResult {
   checks?: AgentOperationCheck[];
   readBack?: unknown;
   data?: unknown;
+  payload?: unknown;
   error?: string;
   detail?: string;
 }

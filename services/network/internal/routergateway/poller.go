@@ -377,7 +377,7 @@ func pollForCollectorJob(ctx context.Context, client *http.Client, platformURL, 
 			return nil, fmt.Errorf("router operation jobs need gateway 1.1 or newer, got %q", version)
 		}
 		switch job.Operation {
-		case "hotspot_live", "hotspot_setup", "hotspot_portal", "radius_wire", "radius_verify":
+		case "hotspot_live", "hotspot_setup", "hotspot_portal", "radius_wire", "radius_verify", "access_account_manage", "dhcp_sync", "simple_queue_manage", "walled_garden_sync", "profile_apply", "hotspot_device_disconnect", "disconnect_user", "local_fup_sync":
 		default:
 			return nil, fmt.Errorf("collector router operation job has unsupported operation %q", job.Operation)
 		}
@@ -545,6 +545,70 @@ func executeRouterOperation(ctx context.Context, target CollectorRouterTarget, o
 			}
 		}
 		return client.RunRadiusVerify(ctx, opts), nil
+	case "access_account_manage":
+		var opts routeros.AccessAccountManageOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("access account options are invalid")
+			}
+		}
+		return client.RunAccessAccountManage(ctx, opts)
+	case "dhcp_sync":
+		var opts routeros.DHCPSyncOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("DHCP sync options are invalid")
+			}
+		}
+		return client.RunDHCPSync(ctx, opts)
+	case "simple_queue_manage":
+		var opts routeros.SimpleQueueManageOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("simple queue options are invalid")
+			}
+		}
+		return client.RunSimpleQueueManage(ctx, opts)
+	case "walled_garden_sync":
+		var opts routeros.WalledGardenSyncOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("walled garden options are invalid")
+			}
+		}
+		return client.RunWalledGardenSync(ctx, opts)
+	case "profile_apply":
+		var opts routeros.ProfileSpec
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("profile options are invalid")
+			}
+		}
+		return client.RunProfileApply(ctx, opts)
+	case "hotspot_device_disconnect":
+		var opts routeros.DeviceDisconnectOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("hotspot device disconnect options are invalid")
+			}
+		}
+		return client.RunHotspotDeviceDisconnect(ctx, opts)
+	case "disconnect_user":
+		var opts routeros.DisconnectUserOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("disconnect user options are invalid")
+			}
+		}
+		return client.RunDisconnectUser(ctx, opts)
+	case "local_fup_sync":
+		var opts routeros.LocalFupSyncOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("fair-use sync options are invalid")
+			}
+		}
+		return client.RunLocalFupSync(ctx, opts)
 	default:
 		return routeros.OperationResult{}, fmt.Errorf("unsupported router operation %q", operation)
 	}
