@@ -16,6 +16,8 @@ const smokeTestPath = join("scripts", "smoke-test-desktop.mjs");
 const main = readFileSync(mainPath, "utf8");
 const desktopEntry = readFileSync(desktopEntryPath, "utf8");
 const desktopWelcome = readFileSync(desktopWelcomePath, "utf8");
+const desktopWelcomeActions = readFileSync(join("components", "desktop-welcome-actions.tsx"), "utf8");
+const desktopSignInOptions = readFileSync(join("components", "desktop-signin-options.tsx"), "utf8");
 const nativeSignIn = readFileSync(join("components", "native-app-signin.tsx"), "utf8");
 const desktopReleaseWorkflow = readFileSync(join(".github", "workflows", "desktop-release.yml"), "utf8");
 const desktopUpdateGuide = readFileSync(join("desktop", "UPDATES.md"), "utf8");
@@ -43,16 +45,45 @@ assert.ok(desktopEntry.includes("getSession()"), "Desktop entry must check the c
 assert.ok(desktopEntry.includes("landingFor("), "Returning desktop users must be routed to their workspace.");
 assert.ok(desktopEntry.includes("/workspaces"), "New identities without a workspace must enter the workspace setup flow.");
 assert.ok(
-  desktopWelcome.includes("/auth/login?screen_hint=signup&returnTo=%2Fdesktop"),
-  "Desktop welcome must open Auth0's sign-up page directly for a new account.",
+  desktopWelcome.includes("DesktopWelcomeActions"),
+  "Desktop welcome must render the desktop sign-in choices.",
 );
 assert.ok(
-  desktopWelcome.includes("/auth/login?returnTo=%2Fdesktop"),
-  "Desktop welcome must open Auth0's sign-in page directly for an existing account.",
+  desktopWelcomeActions.includes("/auth/login?screen_hint=signup&returnTo=%2Fdesktop"),
+  "Desktop welcome must keep the in-window sign-up route available for a new account.",
+);
+assert.ok(
+  desktopWelcomeActions.includes("/auth/login?returnTo=%2Fdesktop"),
+  "Desktop welcome must keep the in-window sign-in route available for an existing account.",
+);
+assert.ok(
+  desktopSignInOptions.includes("Open in default browser") &&
+    desktopSignInOptions.includes("Continue in this window") &&
+    desktopSignInOptions.includes("Copy sign-in link"),
+  "Desktop sign-in must let the operator choose the default browser, this window, or a copied link.",
+);
+assert.match(
+  main,
+  /ipcMain\.handle\(\s*"tenvik:native-login"/,
+  "Desktop sign-in must answer the renderer's browser and copy-link requests.",
+);
+assert.match(
+  main,
+  /clipboard\.writeText\(/,
+  "Copying a desktop sign-in link must use the main process clipboard.",
+);
+assert.ok(
+  preload.includes("copyNativeLoginLink") && preload.includes('ipcRenderer.invoke("tenvik:native-login"'),
+  "The preload bridge must expose the browser and copy-link sign-in actions.",
+);
+assert.match(
+  nativeSignIn,
+  /DesktopSignInOptions/,
+  "Desktop login and sign-up screens must present the sign-in choices.",
 );
 assert.ok(
   nativeSignIn.includes("/auth/login") && main.includes("isSignInOrigin(target)"),
-  "Desktop sign-in must stay inside the app window instead of leaving for the system browser.",
+  "Desktop sign-in must keep an in-window Auth0 flow alongside the browser handoff.",
 );
 assert.ok(
   preload.includes("isPlatformPage"),

@@ -7,7 +7,7 @@ const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const execFileAsync = promisify(execFile);
 const { fileURLToPath } = require("node:url");
-const { app, BrowserWindow, shell, ipcMain, safeStorage } = require("electron");
+const { app, BrowserWindow, clipboard, shell, ipcMain, safeStorage } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const { friendlyUpdateError, getUpdateView } = require("./update-feedback.cjs");
 
@@ -100,7 +100,26 @@ function hasSecureNativeStorage() {
   return true;
 }
 
-async function startNativeLogin(mode = "login", selectAccount = false) {
+const NATIVE_LOGIN_TTL_MS = 10 * 60 * 1000;
+
+async function readPendingNativeLogin() {
+  try {
+    const encrypted = await fs.readFile(nativeVerifierPath);
+    const pending = JSON.parse(safeStorage.decryptString(encrypted));
+    return pending && typeof pending === "object" ? pending : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Builds the PKCE sign-in link for the system browser.
+ *
+ * The link may be opened in the default browser or pasted into any browser
+ * on this computer, so a pending attempt is reused while it is still fresh
+ * instead of invalidating a link the operator already copied.
+ */
+async function createNativeLoginUrl(mode = "login", selectAccount = false) {
   if (mode !== "login" && mode !== "signup") {
     throw new Error("Unsupported native authentication mode.");
   }
@@ -108,26 +127,53 @@ async function startNativeLogin(mode = "login", selectAccount = false) {
     throw new Error("Unsupported native account-selection request.");
   }
   if (!hasSecureNativeStorage()) {
-    throw new Error("Secure operating-system storage is unavailable. Use the browser sign-in instead.");
+    throw new Error(
+      "Secure sign-in storage is unavailable on this device. Continue in this window to sign in.",
+    );
   }
 
-  const verifier = randomBytes(32).toString("base64url");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
-  const state = randomBytes(32).toString("base64url");
-  const pending = { verifier, state, createdAt: Date.now() };
+  const existing = await readPendingNativeLogin();
+  const reusable =
+    existing &&
+    typeof existing.verifier === "string" &&
+    typeof existing.state === "string" &&
+    Number.isFinite(existing.createdAt) &&
+    Date.now() - existing.createdAt < NATIVE_LOGIN_TTL_MS &&
+    existing.mode === mode &&
+    existing.selectAccount === selectAccount;
 
-  await fs.mkdir(path.dirname(nativeVerifierPath), { recursive: true });
-  await fs.writeFile(nativeVerifierPath, safeStorage.encryptString(JSON.stringify(pending)), {
-    mode: 0o600,
-  });
+  let pending = reusable ? existing : null;
+  if (!pending) {
+    const verifier = randomBytes(32).toString("base64url");
+    const state = randomBytes(32).toString("base64url");
+    pending = { verifier, state, mode, selectAccount, createdAt: Date.now() };
 
+    await fs.mkdir(path.dirname(nativeVerifierPath), { recursive: true });
+    await fs.writeFile(nativeVerifierPath, safeStorage.encryptString(JSON.stringify(pending)), {
+      mode: 0o600,
+    });
+  }
+
+  const challenge = createHash("sha256").update(pending.verifier).digest("base64url");
   const loginUrl = new URL("/api/auth/native/start", trustedOrigin);
   loginUrl.searchParams.set("platform", "desktop");
   loginUrl.searchParams.set("challenge", challenge);
-  loginUrl.searchParams.set("state", state);
+  loginUrl.searchParams.set("state", pending.state);
   if (mode === "signup") loginUrl.searchParams.set("screen_hint", "signup");
   if (selectAccount) loginUrl.searchParams.set("prompt", "login");
-  await shell.openExternal(loginUrl.toString());
+  return loginUrl.toString();
+}
+
+async function startNativeLogin(mode = "login", selectAccount = false) {
+  const url = await createNativeLoginUrl(mode, selectAccount);
+  await shell.openExternal(url);
+  return { ok: true, action: "opened", url, expiresInSeconds: NATIVE_LOGIN_TTL_MS / 1000 };
+}
+
+async function copyNativeLoginLink(mode = "login", selectAccount = false) {
+  const url = await createNativeLoginUrl(mode, selectAccount);
+  clipboard.writeText(url);
+  return { ok: true, action: "copied", url, expiresInSeconds: NATIVE_LOGIN_TTL_MS / 1000 };
 }
 
 async function handleNativeCallback(rawUrl) {
@@ -238,6 +284,11 @@ async function applyNativeSession(window, result) {
   });
 
   pendingNativeSession = null;
+  // The browser handoff returns the operator to this window, so bring it
+  // forward even if the browser currently has focus or it was minimised.
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
   await window.loadURL(new URL(result.redirectTo, trustedOrigin).toString());
 }
 
@@ -659,18 +710,33 @@ ipcMain.handle("tenvik:site-runtime-status", async (event) => {
   return getSiteRuntimeStatus();
 });
 
-ipcMain.on("tenvik:native-login", (event, mode, selectAccount = false) => {
-  if (isTrustedSender(event)) {
-    void startNativeLogin(mode, selectAccount).catch((error) => {
-      event.sender.send(
-        "tenvik:native-login-error",
-        error instanceof Error && error.message.includes("Secure operating-system storage")
-          ? error.message
-          : "Tenvik could not open the system browser. Please try again.",
-      );
-    });
-  }
-});
+ipcMain.handle(
+  "tenvik:native-login",
+  async (event, mode, selectAccount = false, delivery = "browser") => {
+    if (!isTrustedMainFrameSender(event)) {
+      return { ok: false, message: "Untrusted Tenvik desktop IPC sender." };
+    }
+    if (delivery !== "browser" && delivery !== "copy") {
+      return { ok: false, message: "Unsupported native sign-in delivery." };
+    }
+
+    try {
+      return delivery === "copy"
+        ? await copyNativeLoginLink(mode, selectAccount)
+        : await startNativeLogin(mode, selectAccount);
+    } catch (error) {
+      return {
+        ok: false,
+        message:
+          error instanceof Error && error.message.includes("Secure sign-in storage")
+            ? error.message
+            : delivery === "copy"
+              ? "Tenvik could not copy the sign-in link. Please try again."
+              : "Tenvik could not open the system browser. Please try again.",
+      };
+    }
+  },
+);
 
 ipcMain.on("tenvik:update-check", (event) => {
   if (isTrustedSender(event)) void checkForUpdates(true);

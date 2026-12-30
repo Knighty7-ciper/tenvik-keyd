@@ -19,7 +19,10 @@ const isPlatformPage =
 
 if (isPlatformPage) {
   contextBridge.exposeInMainWorld("tenvikDesktop", {
-    startNativeLogin: (mode = "login", selectAccount = false) => ipcRenderer.send("tenvik:native-login", mode, selectAccount),
+    startNativeLogin: (mode = "login", selectAccount = false) =>
+      ipcRenderer.invoke("tenvik:native-login", mode, selectAccount, "browser"),
+    copyNativeLoginLink: (mode = "login", selectAccount = false) =>
+      ipcRenderer.invoke("tenvik:native-login", mode, selectAccount, "copy"),
     getSiteRuntimeStatus: () => ipcRenderer.invoke("tenvik:site-runtime-status"),
     openSetupBroker: () => ipcRenderer.invoke("tenvik:open-setup-broker"),
     onNativeLoginError: (callback) => {
