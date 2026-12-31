@@ -2,25 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { DesktopSignInOptions } from "@/components/desktop-signin-options";
+import type { DesktopSignInMode } from "@/lib/desktop-bridge";
 import { auth0BridgeReturnTo } from "@/lib/return-to";
-
-
-declare global {
-  interface Window {
-    tenvikDesktop?: {
-      startNativeLogin?: (mode?: "login" | "signup", selectAccount?: boolean) => void;
-      onNativeLoginError?: (callback: (message: string) => void) => () => void;
-      getSiteRuntimeStatus?: () => Promise<{
-        state: "running";
-        configured: boolean;
-        routerCount: number;
-        managementEnrolled: boolean;
-        cloudBaseUrl: string;
-        pollIntervalSeconds: number;
-      } | null>;
-    };
-  }
-}
 
 const NativeAuth = registerPlugin<{
   startLogin: (options?: {
@@ -30,19 +14,14 @@ const NativeAuth = registerPlugin<{
 }>("NativeAuth");
 
 /**
- * The desktop app signs in inside its own window.
+ * The desktop app lets the operator finish signing in wherever they prefer:
+ * the default browser, any browser tab through a copied link, or the app
+ * window itself.
  *
- * The old desktop flow opened the system browser and came back through a
- * `tenvik://` callback. That handoff failed repeatedly and needed a working
- * custom-protocol registration, a single-instance event and a live verifier
- * file to line up within two minutes. One broken link in that chain left the
- * operator signed in to Auth0 but not to Tenvik, with no way to see why.
- *
- * The desktop window is a Chromium window on the same origin as the console,
- * so the ordinary Auth0 redirect works there: the hosted page opens in the
- * app, the bridge sets the platform session cookie on the app's own session,
- * and the operator lands in the console. No external browser, no handoff, and
- * a second account is just another sign-in.
+ * The browser options use the PKCE handoff and return through
+ * `tenvik://auth/callback`, where the app installs the session it receives
+ * and opens the operator's workspace. The in-window option keeps the
+ * ordinary Auth0 redirect inside the app's own Chromium window.
  *
  * Android keeps the system-browser flow because the WebView cannot host the
  * Auth0 page safely.
@@ -58,6 +37,10 @@ export function NativeAppSignIn({
 }) {
   const [platform, setPlatform] = useState<"desktop" | "android" | "web" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [desktopChoice, setDesktopChoice] = useState<{
+    mode: DesktopSignInMode;
+    selectAccount: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (window.tenvikDesktop) {
@@ -75,7 +58,48 @@ export function NativeAppSignIn({
 
   if (!platform) return null;
 
-  if (platform === "desktop" || platform === "web") {
+  if (platform === "desktop") {
+    if (desktopChoice) {
+      const auth0Url = new URL("/auth/login", window.location.origin);
+      auth0Url.searchParams.set("returnTo", auth0BridgeReturnTo(next ?? null));
+      if (desktopChoice.mode === "signup") auth0Url.searchParams.set("screen_hint", "signup");
+
+      const accountSwitchUrl = new URL("/api/auth/account-switch", window.location.origin);
+      if (next) accountSwitchUrl.searchParams.set("next", next);
+
+      return (
+        <DesktopSignInOptions
+          mode={desktopChoice.mode}
+          selectAccount={desktopChoice.selectAccount}
+          inWindowHref={(desktopChoice.selectAccount ? accountSwitchUrl : auth0Url).toString()}
+          onBack={() => setDesktopChoice(null)}
+        />
+      );
+    }
+
+    return (
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => setDesktopChoice({ mode, selectAccount: false })}
+          className="focus-ring flex w-full min-h-control items-center justify-center rounded-xl bg-site-accent px-4 text-center text-sm font-medium text-site-ground transition-colors duration-150 hover:bg-site-accentLight [@media(pointer:coarse)]:min-h-control-touch"
+        >
+          {mode === "signup" ? "Create the account" : "Sign in to the console"}
+        </button>
+        {selectAccount && mode === "login" ? (
+          <button
+            type="button"
+            onClick={() => setDesktopChoice({ mode, selectAccount: true })}
+            className="focus-ring flex w-full min-h-control items-center justify-center rounded-xl border border-site-hair bg-site-panel px-4 text-center text-sm font-medium text-site-ink transition-colors duration-150 hover:bg-site-panel/70 [@media(pointer:coarse)]:min-h-control-touch"
+          >
+            Use a different account
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (platform === "web") {
     const auth0Url = new URL("/auth/login", window.location.origin);
     auth0Url.searchParams.set("returnTo", auth0BridgeReturnTo(next ?? null));
     if (mode === "signup") auth0Url.searchParams.set("screen_hint", "signup");

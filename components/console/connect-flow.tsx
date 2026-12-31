@@ -243,15 +243,30 @@ export function ConnectFlow({ initial }: { initial: SetupState }) {
           ) : (
             <div className="space-y-2.5">
               <NumberedStep
-                done={state.evidence.hotspotSubscriptions > 0}
-                label="Hotspot package"
+                done={state.evidence.hotspotRouters > 0}
+                label="Router points at the portal"
               >
-                {state.evidence.hotspotSubscriptions > 0 ? (
-                  <>{state.evidence.hotspotSubscriptions} active</>
+                {state.evidence.hotspotRouters > 0 ? (
+                  <>{state.evidence.hotspotRouters} router ready</>
                 ) : (
-                  <PathLink href="/dashboard/hotspot">Set up hotspot</PathLink>
+                  <PathLink href="/dashboard/hotspot">Set up the hotspot</PathLink>
                 )}
               </NumberedStep>
+              <NumberedStep
+                done={state.evidence.hotspotPlans > 0}
+                label="Package on sale"
+              >
+                {state.evidence.hotspotPlans > 0 ? (
+                  <>{state.evidence.hotspotPlans} on sale</>
+                ) : (
+                  <PathLink href="/dashboard/hotspot">Choose packages</PathLink>
+                )}
+              </NumberedStep>
+              {state.evidence.hotspotRouters > 0 && state.evidence.hotspotPlans > 0 ? (
+                <p className="text-[12.5px] text-platform-faint">
+                  Ready. Nobody has joined the portal yet.
+                </p>
+              ) : null}
               <div className="pt-1">
                 <button
                   type="button"

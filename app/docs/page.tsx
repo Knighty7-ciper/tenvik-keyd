@@ -232,9 +232,9 @@ const STEPS = [
   {
     n: "4",
     title: "Configure the hotspot and customer portal",
-    body: "The hotspot setup screen currently uses the hosted RouterOS API path, not the local runtime. Use it only when the router has a private routed management path to Tenvik; never expose the API publicly. If your router is private-LAN-only, configure the hotspot server and walled garden manually in RouterOS until this operation is moved to the local runtime.",
+    body: "Open Hotspots, choose the router and read it: the site LAN agent reports its bridges, hotspot servers, profiles and pools. Pick the customer bridge and run setup once. The agent on the site LAN writes the gateway address, customer pool, DHCP, hotspot profile and server, portal redirect page, walled garden, firewall/NAT and — when a RADIUS server is saved — the RADIUS wiring, then reads every step back. A router that already runs a Hotspot keeps its own server, profile and address range; only what is missing is added. The hosted platform never opens a socket to the router.",
     check:
-      "A customer joining your Wi-Fi sees your portal, not the MikroTik default login page, and the router API remains private.",
+      "Reading the router in Hotspots shows a hotspot server and the portal binding, and a customer joining your Wi-Fi sees your portal, not the MikroTik default login page.",
   },
   {
     n: "5",

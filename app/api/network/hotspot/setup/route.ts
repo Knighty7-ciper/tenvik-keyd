@@ -4,8 +4,10 @@ import { apiPermission } from "@/lib/auth";
 import { audit, auditContext } from "@/lib/audit";
 import { withTenant } from "@/lib/db";
 import { resolveRouter } from "@/lib/network/router-target";
-import { RouterOsClient } from "@/lib/network/routeros";
-
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
+import { portalHttpServer } from "@/lib/hotspot/portal";
+import { requestOriginOrNull } from "@/lib/request-origin";
+import { walledGardenHosts } from "@/lib/network/walled-garden";
 
 export const dynamic = "force-dynamic";
 
@@ -14,15 +16,11 @@ const CIDR = /^(\d{1,3}\.){3}\d{1,3}\/24$/;
 const RANGE = /^(\d{1,3}\.){3}\d{1,3}-(\d{1,3}\.){3}\d{1,3}$/;
 
 /**
- * Set up a hotspot on a live MikroTik, through the RouterOS API.
+ * Set up a hotspot on a live MikroTik through the online LAN agent.
  *
- * This is the action the operator used to paste into a terminal. It writes
- * the gateway address, the customer pool, the hotspot profile and the
- * hotspot server. Every name and range is checked before anything is
- * written, and the whole action is idempotent: a second run changes nothing.
- *
- * The values are the operator's own. Nothing here guesses an interface, a
- * subnet or a pool.
+ * One operation writes the hotspot server, DHCP, address pool, profile,
+ * captive-portal binding, firewall/NAT rules and (when configured) RADIUS
+ * wiring. The agent verifies every step by reading RouterOS back.
  */
 export async function POST(req: Request) {
   const auth = await apiPermission("manageNetwork");
@@ -66,65 +64,103 @@ export async function POST(req: Request) {
   }
 
   const session = auth.session;
-  const routerSummary = await withTenant(session.tenantId, (tx) =>
-    tx.nasDevice.findFirst({
-      where: { id: nasDeviceId, tenantId: session.tenantId },
-      select: { id: true, name: true, nasName: true, ipAddress: true, vendor: true },
-    }),
-  );
-  if (!routerSummary) return json({ error: "that router is not registered" }, { status: 404 });
-  if (routerSummary.vendor.toLowerCase() !== "mikrotik") {
-    return json({
-      error: "Tenvik currently supports MikroTik RouterOS only; " + routerSummary.vendor + " has no network-management adapter.",
-      detail: null,
-    }, { status: 400 });
-  }
-
   const resolved = await resolveRouter(session.tenantId, nasDeviceId);
   if (!resolved.ok) {
     return json({ error: resolved.error, detail: resolved.detail }, { status: resolved.status });
   }
   const router = resolved.router;
 
-  const client = new RouterOsClient({
-    host: router.host,
-    port: router.apiPort,
-    username: router.username,
-    password: router.password,
-    timeoutMs: 15000,
-  });
+  const tenant = await withTenant(session.tenantId, (tx) =>
+    tx.tenant.findUnique({
+      where: { id: session.tenantId },
+      select: { slug: true, name: true },
+    }),
+  );
+  if (!tenant?.slug) {
+    return json({ error: "this operator is not set up" }, { status: 404 });
+  }
 
-  let changes: Awaited<ReturnType<RouterOsClient["ensureHotspotServer"]>> = [];
-  let failure: string | null = null;
-
+  const requestOrigin = await requestOriginOrNull();
+  let portalUrl = "";
   try {
-    await client.login();
-    changes = await client.ensureHotspotServer({
+    portalUrl = portalHttpServer(tenant.slug, requestOrigin);
+  } catch (error) {
+    return json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "The deployment has no public address for the hotspot portal.",
+      },
+      { status: 400 },
+    );
+  }
+  const hosts = walledGardenHosts({ appUrl: requestOrigin ?? process.env.APP_URL });
+
+  const radiusServerIp = router.radiusServerIp?.trim() ?? "";
+  const configurePortal = body.configurePortal !== false;
+  const wireRadius = body.wireRadius !== false;
+  if (wireRadius && radiusServerIp && !router.secret) {
+    return json(
+      {
+        error:
+          "RADIUS is configured for this router but no shared secret is saved. Add the shared secret on the router, then run setup again.",
+      },
+      { status: 400 },
+    );
+  }
+  const radius =
+    wireRadius && radiusServerIp
+      ? {
+          serverIp: radiusServerIp,
+          secret: router.secret,
+          // Hotspot setup must not change PPPoE authentication settings.
+          services: ["hotspot"],
+          coaPort: router.coaPort,
+        }
+      : undefined;
+
+  const outcome = await runAgentRouterOperation({
+    tenantId: session.tenantId,
+    routerId: router.id,
+    operation: "hotspot_setup",
+    waitMs: 45_000,
+    options: {
       serverName,
       interfaceName,
       addressCidr,
       poolName,
       poolRange,
       profileName,
-    });
-  } catch (error) {
-    failure =
-      error instanceof Error
-        ? error.message
-        : "the router did not answer the RouterOS API";
-  } finally {
-    client.close();
+      ...(configurePortal
+        ? {
+            portal: {
+              portalUrl,
+              routerId: router.id,
+              walledGardenHosts: hosts,
+            },
+          }
+        : {}),
+      ...(radius ? { radius } : {}),
+    },
+  });
+
+  const ok = outcome.ok;
+  if (ok) {
+    await withTenant(session.tenantId, (tx) =>
+      tx.nasDevice.update({
+        where: { id: router.id },
+        data: {
+          lastVerifiedAt: new Date(),
+          ...(configurePortal ? { hotspotPortal: true } : {}),
+        },
+      }),
+    );
   }
 
+  const changes = outcome.result.changes ?? [];
   const failedStep = changes.find((change) => change.action === "failed");
-  const ok = failure === null && !failedStep;
-
-  await withTenant(session.tenantId, (tx) =>
-    tx.nasDevice.update({
-      where: { id: router.id },
-      data: { lastVerifiedAt: new Date() },
-    }),
-  );
+  const error = ok ? null : outcome.result.error ?? outcome.detail ?? failedStep?.detail ?? null;
 
   await audit(
     auditContext(session, req),
@@ -139,8 +175,10 @@ export async function POST(req: Request) {
         poolRange,
         serverName,
         profileName,
+        portalUrl,
+        radiusServerIp: radiusServerIp || null,
         ok,
-        error: failure ?? failedStep?.detail ?? null,
+        error,
       },
     },
   );
@@ -148,7 +186,10 @@ export async function POST(req: Request) {
   return json({
     ok,
     router: { id: router.id, name: router.name, host: router.host },
+    portalUrl,
     changes,
-    error: failure ?? failedStep?.detail ?? null,
+    checks: outcome.result.checks ?? [],
+    readBack: outcome.result.readBack ?? null,
+    error,
   });
 }

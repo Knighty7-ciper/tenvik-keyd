@@ -41,6 +41,14 @@ Use `https://v0-tenvikisup.vercel.app/` for production defaults, metadata, nativ
 - The hotspot portal has a new visual layer: operator-accent wash, floating form panel, selectable package tiles with a check mark.
 - Desktop v1.0.9 is the current prepared version. The next desktop build (v1.0.10) is not started: it needs desktop-native or packaging changes first, because the console and portal are served from the web.
 
+## Hotspot truth and gateway adoption (2026-12-30)
+
+- Reading a router in Hotspots now records what the router reported: `hotspotPortal` is set from the live read (a Hotspot server on the router plus the portal redirect page) and `lastVerifiedAt` is stamped. The flag used to be written only by Tenvik's own setup run, so a Hotspot configured on RouterOS, or before writes moved to the site LAN agent, read as "not set up" long after it worked.
+- `hotspot_live` also returns the portal binding state, shown as the "Portal binding" tile. The hotspot setup guide act is settled by evidence — a router pointing at the portal and a package on sale — instead of waiting for a paying hotspot customer, and progress counts every step rather than only the required one.
+- The LAN gateway's `hotspot_setup` adopts a Hotspot that is already on the chosen bridge: it keeps the existing server name, profile, address pool and gateway, and writes only what is missing. Verification checks the interface and the live rows instead of Tenvik's own names. Covered by `TestRunHotspotSetupAdoptsExistingHotspot`.
+- Live check 2026-12-30: `hotspot_live` through the UNION TOWERS LAN gateway (v1.1) for Kyle's workspace router `MikroTik` reported a running `bridge` with **no** Hotspot server — only the `default` profile and `default-dhcp` pool. The Asura site's collector is the older connector (version `1.0.0`), which cannot run router operations; that site needs gateway 1.1 before hotspot setup can run there.
+- `pnpm db:status` read "no connection string" on a machine whose `.env.development.local` was configured; the script env loader now reads that file too. Ledger check 2026-12-30: 79 files applied, none pending; `db:check` 78 tables / 940 columns match; `db:verify` tenant isolation complete.
+
 ## Current workstream: coordinated native release preparation
 
 - The cross-platform authentication/session-continuity implementation is merged. Active sessions slide to a 14-day expiry, renew quietly every 12 hours while visible, and cannot revive revoked or expired database rows.

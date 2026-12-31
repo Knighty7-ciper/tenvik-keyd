@@ -13,6 +13,13 @@ Auth0 cookies or place a Tenvik session token in a URL.
    The same handoff supports sign-up with Auth0's `screen_hint=signup`, so
    Android and Electron return to the app after account creation and any
    required phone-onboarding step.
+   On Electron the operator chooses how to continue: open the link in the
+   default browser, copy the link to paste into any browser on the same
+   computer, or finish sign-in inside the app window. The copied link is the
+   same PKCE start URL and stays valid for ten minutes. While the attempt is
+   pending, the desktop process polls `/api/auth/native/poll` with its state
+   and PKCE verifier, so the session returns to the app without depending on
+   a browser opening `tenvik://`.
 3. The start endpoint validates the platform, challenge and state, then stores
    a short-lived HTTP-only intent cookie. The caller cannot supply a callback
    URL.
@@ -24,16 +31,26 @@ Auth0 cookies or place a Tenvik session token in a URL.
    `identity_tokens` table. The payload binds the code to the PKCE challenge,
    state, client platform and selected organisation. The code expires after
    two minutes.
-7. The browser redirects to the fixed `tenvik://auth/callback` URI with only
-   the handoff code and state.
+7. The browser lands on the HTTPS `/sign-in-complete` page with the handoff
+   code and state. It never auto-navigates to a custom scheme, because
+   browsers block that without a click. The page offers an "Open Tenvik"
+   app-link button for `tenvik://auth/callback`.
+   For desktop, the bridge also stores the waiting code under a hash of the
+   state so the app can collect it by polling; the poll record expires with
+   the handoff.
 8. The installed client posts the code, verifier and state to
-   `/api/auth/native/exchange` over HTTPS.
+   `/api/auth/native/exchange` (app-link callback or Android) or presents the
+   state and verifier to `/api/auth/native/poll` (desktop). The poll endpoint
+   only releases the waiting session when the PKCE challenge matches the
+   verifier held by the device that started sign-in.
 9. The server atomically consumes the code, revalidates staff membership and
    tenant status, and creates a new 14-day revocable Tenvik session. The raw
    session token is returned once in the HTTPS response; only its hash is
    stored in Postgres.
 10. The native client installs the token as the `isp_session` HTTP-only,
     Secure, SameSite=Lax cookie for the canonical Tenvik origin.
+11. The in-window option returns through `/api/auth/bridge` so Auth0's
+    callback creates the platform session before `/desktop` loads.
 
 ## Session continuity
 

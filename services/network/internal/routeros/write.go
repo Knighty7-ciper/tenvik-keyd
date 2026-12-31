@@ -17,6 +17,7 @@ type AccountSpec struct {
 	Password           string  `json:"password,omitempty"`
 	Kind               string  `json:"kind"`
 	Profile            string  `json:"profile"`
+	RemoteAddress      string  `json:"remoteAddress,omitempty"`
 	RateLimit          *string `json:"rateLimit,omitempty"`
 	Enabled            *bool   `json:"enabled,omitempty"`
 	LimitUptimeSeconds *int    `json:"limitUptimeSeconds,omitempty"`
@@ -300,6 +301,9 @@ func (c *Client) ApplyAccount(ctx context.Context, profile *ProfileSpec, spec Ac
 	if !validRouterText(spec.Password, 256) {
 		return WriteResult{}, errors.New("account password is invalid")
 	}
+	if !validRouterText(spec.RemoteAddress, 64) {
+		return WriteResult{}, errors.New("account remote address is invalid")
+	}
 	if profile != nil {
 		if err := c.writeProfile(ctx, *profile); err != nil {
 			return WriteResult{}, err
@@ -328,6 +332,9 @@ func (c *Client) ApplyAccount(ctx context.Context, profile *ProfileSpec, spec Ac
 		if spec.Profile != "" {
 			words = append(words, "=profile="+spec.Profile)
 		}
+		if spec.Kind == "pppoe" && spec.RemoteAddress != "" {
+			words = append(words, "=remote-address="+spec.RemoteAddress)
+		}
 		if spec.Kind == "hotspot" {
 			words = append(words, hotspotLimitWords(spec)...)
 		}
@@ -344,6 +351,9 @@ func (c *Client) ApplyAccount(ctx context.Context, profile *ProfileSpec, spec Ac
 		}
 		if spec.Profile != "" {
 			words = append(words, "=profile="+spec.Profile)
+		}
+		if spec.Kind == "pppoe" && spec.RemoteAddress != "" {
+			words = append(words, "=remote-address="+spec.RemoteAddress)
 		}
 		if spec.Kind == "hotspot" {
 			words = append(words, hotspotLimitWords(spec)...)

@@ -75,7 +75,10 @@ export function loadEnv(options = {}) {
   const override = options.override ?? false;
   const loaded = [];
 
-  for (const name of [".env.local", ".env"]) {
+  // `.env.development.local` is where this project's development database
+  // URL lives; without it `pnpm db:status` said "no connection string" on a
+  // machine whose database was configured all along.
+  for (const name of [".env.development.local", ".env.local", ".env"]) {
     let contents;
     try {
       contents = readFileSync(join(base, name), "utf8");

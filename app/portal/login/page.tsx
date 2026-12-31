@@ -107,7 +107,7 @@ export default async function PortalLoginPage({
                 name="accountNumber"
                 required
                 defaultValue={prefillAccount}
-                placeholder="ACC-0001"
+                placeholder="Your account number"
                 className="mt-2.5 h-control w-full rounded-panel border border-hair bg-paper px-4 text-[15px] text-ink focus-ring [@media(pointer:coarse)]:h-control-touch transition-colors duration-150 placeholder:text-ink-faint focus:border-viridian"
               />
             </label>

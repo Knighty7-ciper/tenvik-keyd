@@ -77,7 +77,7 @@ func main() {
 				Token:       collectorToken,
 				Logger:      logger,
 				Interval:    time.Duration(collectorInterval) * time.Second,
-				Version:     "tenvik-router-gateway/1.0",
+				Version:     routergateway.Version,
 			}); err != nil && ctx.Err() == nil {
 				errCh <- err
 			}

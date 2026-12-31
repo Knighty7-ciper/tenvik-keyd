@@ -194,7 +194,7 @@ function StatCards({ data }: { data: HomeData }) {
       key: "subscribers",
       label: "Subscribers",
       value: data.subscribersActive.toLocaleString("en-GB"),
-      hint: "On service",
+      hint: "Accounts on record",
       href: "/dashboard/subscribers",
     });
   }
@@ -206,7 +206,7 @@ function StatCards({ data }: { data: HomeData }) {
     const degraded = data.routers.filter((r) => r.healthStatus === "degraded").length;
     cards.push({
       key: "routers",
-      label: "Routers working",
+      label: "Routers online",
       value: total === 0 ? "0" : `${online} of ${total}`,
       hint:
         total === 0
@@ -216,7 +216,7 @@ function StatCards({ data }: { data: HomeData }) {
             : degraded > 0
               ? `${degraded} need a check`
               : online === total
-                ? "All working"
+                ? "All online"
                 : "Not checked yet",
       href: "/dashboard/network",
       valueTone:

@@ -34,6 +34,8 @@ export interface SetupEvidence {
   activeSubscriptions: number;
   pppoeSubscriptions: number;
   hotspotSubscriptions: number;
+  hotspotRouters: number;
+  hotspotPlans: number;
   mpesaLive: boolean;
   mpesaSandbox: boolean;
 }
@@ -71,6 +73,8 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
         provisioned,
         failed,
         plans,
+        hotspotPlans,
+        hotspotRouters,
         customers,
         activeSubscriptions,
         pppoeSubscriptions,
@@ -81,6 +85,8 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
         tx.radiusProvision.count({ where: { state: "applied" } }),
         tx.radiusProvision.count({ where: { state: "failed" } }),
         tx.plan.count({ where: { isActive: true } }),
+        tx.plan.count({ where: { isActive: true, isHotspot: true } }),
+        tx.nasDevice.count({ where: { isActive: true, hotspotPortal: true } }),
         tx.customer.count(),
         tx.subscription.count({ where: { status: "active" } }),
         tx.subscription.count({
@@ -97,6 +103,8 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
         provisioned,
         failed,
         plans,
+        hotspotPlans,
+        hotspotRouters,
         customers,
         activeSubscriptions,
         pppoeSubscriptions,
@@ -125,8 +133,14 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
   const routerDone = counts.routers > 0;
   const pppoeDone =
     counts.pppoeSubscriptions > 0 || stored.pppoeSkipped === true;
+  // The hotspot is set up when a router points at the portal and a package
+  // is on sale. Waiting for a paying hotspot customer made an operator with
+  // a working portal read "Not configured" until somebody happened to buy.
+  const hotspotReady = counts.hotspotRouters > 0 && counts.hotspotPlans > 0;
   const hotspotDone =
-    counts.hotspotSubscriptions > 0 || stored.hotspotSkipped === true;
+    counts.hotspotSubscriptions > 0 ||
+    hotspotReady ||
+    stored.hotspotSkipped === true;
   const moneyDone = mpesaLive || stored.mpesaSkipped === true;
 
   const evidence: SetupEvidence = {
@@ -140,6 +154,8 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
     activeSubscriptions: counts.activeSubscriptions,
     pppoeSubscriptions: counts.pppoeSubscriptions,
     hotspotSubscriptions: counts.hotspotSubscriptions,
+    hotspotRouters: counts.hotspotRouters,
+    hotspotPlans: counts.hotspotPlans,
     mpesaLive,
     mpesaSandbox: mpesa.environment === "sandbox",
   };
@@ -170,8 +186,16 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
       key: "hotspot",
       title: "Hotspot portal",
       detail: hotspotDone
-        ? `${counts.hotspotSubscriptions} active`
-        : "Not configured",
+        ? counts.hotspotSubscriptions > 0
+          ? `${counts.hotspotSubscriptions} active`
+          : stored.hotspotSkipped === true
+            ? "Skipped"
+            : "Router ready, no customer yet"
+        : counts.hotspotRouters > 0
+          ? "Router ready, no package on sale"
+          : counts.hotspotPlans > 0
+            ? "Package on sale, router not pointed here"
+            : "Not configured",
       href: "/dashboard/hotspot",
       done: hotspotDone,
       optional: true,
@@ -191,13 +215,15 @@ export async function readSetupState(tenantId: string): Promise<SetupState> {
   ];
 
   const next = steps.find((step) => !step.done);
-  const required = steps.filter((step) => !step.optional);
 
   return {
     act: next ? (next.key as SetupAct) : "done",
     steps,
-    done: required.filter((step) => step.done).length,
-    total: required.length,
+    // The dock and the guide list every step, so the count covers every
+    // step. Counting only the required one showed "1 of 1 done" while the
+    // guide still asked for the rest.
+    done: steps.filter((step) => step.done).length,
+    total: steps.length,
     evidence,
     completedAt: stored.completedAt ?? null,
   };

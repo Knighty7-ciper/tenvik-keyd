@@ -4,6 +4,8 @@ import { sessionExpiryFrom } from "@/lib/session-policy";
 
 const HANDOFF_PURPOSE = "native_handoff";
 const HANDOFF_TTL_MS = 2 * 60 * 1000;
+const POLL_PURPOSE = "native_poll";
+const POLL_HASH_PREFIX = "native_poll:";
 
 type NativePlatform = "desktop" | "android";
 
@@ -73,6 +75,160 @@ export async function exchangeNativeHandoff(input: {
   ipAddress: string | null;
 }): Promise<{ token: string; expiresAt: Date; tenantId: string | null } | null> {
   return exchangeNativeHandoffWith(input, withToken);
+}
+
+function nativePollTokenHash(state: string): string {
+  return sha256(`${POLL_HASH_PREFIX}${state}`);
+}
+
+/**
+ * Records a completed browser sign-in so the desktop app can collect it
+ * without the browser having to open a custom-scheme link.
+ *
+ * Browsers refuse a server redirect to `tenvik://` unless the operator
+ * clicks something, so the return trip cannot depend on it. The desktop
+ * process already holds the PKCE verifier; it polls with the state and
+ * verifier and receives the session only after proving that verifier.
+ * The stored code is single-use, expires with the handoff, and is useless
+ * without the verifier on the device that started the sign-in.
+ */
+export async function createNativePollHandoff(input: {
+  identityId: string;
+  code: string;
+  challenge: string;
+  state: string;
+}): Promise<void> {
+  const tokenHash = nativePollTokenHash(input.state);
+  const expiresAt = new Date(Date.now() + HANDOFF_TTL_MS);
+  const payload = JSON.stringify({
+    code: input.code,
+    challenge: input.challenge,
+    state: input.state,
+  });
+
+  await withIdentity(input.identityId, async (tx) => {
+    await tx.identityToken.upsert({
+      where: { tokenHash },
+      create: {
+        identityId: input.identityId,
+        purpose: POLL_PURPOSE,
+        tokenHash,
+        payload,
+        expiresAt,
+      },
+      update: {
+        payload,
+        expiresAt,
+        usedAt: null,
+        revokedAt: null,
+      },
+    });
+  });
+}
+
+export type NativePollOutcome =
+  | { status: "ready"; token: string; expiresAt: Date; tenantId: string | null }
+  | { status: "pending" }
+  | { status: "invalid" };
+
+type NativePollRunner = <T>(
+  tokenHash: string,
+  fn: (tx: TenantClient) => Promise<T>,
+) => Promise<T>;
+
+type NativeExchange = (input: {
+  code: string;
+  verifier: string;
+  state: string;
+  userAgent: string | null;
+  ipAddress: string | null;
+}) => Promise<{ token: string; expiresAt: Date; tenantId: string | null } | null>;
+
+export async function claimNativePolledHandoff(input: {
+  state: string;
+  verifier: string;
+  userAgent: string | null;
+  ipAddress: string | null;
+}): Promise<NativePollOutcome> {
+  return claimNativePolledHandoffWith(input, withToken, exchangeNativeHandoff);
+}
+
+/**
+ * Lets the polling client collect the session its own browser sign-in
+ * produced. Only the holder of the PKCE verifier can turn the pending
+ * record into a session, so a leaked state or completion-page URL is not
+ * enough to take over the account.
+ */
+export async function claimNativePolledHandoffWith(
+  input: {
+    state: string;
+    verifier: string;
+    userAgent: string | null;
+    ipAddress: string | null;
+  },
+  runWithToken: NativePollRunner,
+  exchange: NativeExchange = exchangeNativeHandoff,
+): Promise<NativePollOutcome> {
+  if (
+    !validNativeState(input.state) ||
+    !/^[A-Za-z0-9._~-]{43,128}$/.test(input.verifier)
+  ) {
+    return { status: "invalid" };
+  }
+
+  const challenge = createHash("sha256")
+    .update(input.verifier)
+    .digest("base64url");
+  const tokenHash = nativePollTokenHash(input.state);
+  const now = new Date();
+
+  const pending = await runWithToken(tokenHash, async (tx) =>
+    tx.identityToken.findFirst({
+      where: {
+        tokenHash,
+        purpose: POLL_PURPOSE,
+        usedAt: null,
+        revokedAt: null,
+        expiresAt: { gt: now },
+      },
+      select: { id: true, payload: true },
+    }),
+  );
+  if (!pending?.payload) return { status: "pending" };
+
+  let payload: Partial<{ code: string; challenge: string; state: string }>;
+  try {
+    payload = JSON.parse(pending.payload);
+  } catch {
+    return { status: "pending" };
+  }
+
+  if (
+    typeof payload.code !== "string" ||
+    typeof payload.challenge !== "string" ||
+    payload.state !== input.state ||
+    !equalText(payload.challenge, challenge)
+  ) {
+    return { status: "invalid" };
+  }
+
+  const exchanged = await exchange({
+    code: payload.code,
+    verifier: input.verifier,
+    state: input.state,
+    userAgent: input.userAgent,
+    ipAddress: input.ipAddress,
+  });
+  if (!exchanged) return { status: "pending" };
+
+  await runWithToken(tokenHash, async (tx) => {
+    await tx.identityToken.updateMany({
+      where: { id: pending.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+  });
+
+  return { status: "ready", ...exchanged };
 }
 
 /**

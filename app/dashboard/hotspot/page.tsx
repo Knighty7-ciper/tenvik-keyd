@@ -42,7 +42,7 @@ export default async function HotspotPortalPage() {
   const header = (
     <PageHeader
       title="Hotspots"
-      description="The Wi-Fi page customers see, and the packages they buy."
+      description="Set up the Wi-Fi portal, choose what customers can buy, and configure the router end to end."
     />
   );
 
@@ -116,6 +116,10 @@ export default async function HotspotPortalPage() {
           name: device.name,
           host: device.ipAddress ?? device.nasName,
           hotspotPortal: device.hotspotPortal,
+          lastVerifiedAt: device.lastVerifiedAt ? device.lastVerifiedAt.toISOString() : null,
+          radiusServerIp: device.radiusServerIp,
+          hasRadiusSecret: device.hasRadiusSecret,
+          isActive: device.isActive,
         }))}
       />
 

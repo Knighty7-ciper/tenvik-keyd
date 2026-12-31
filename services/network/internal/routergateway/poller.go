@@ -22,7 +22,41 @@ import (
 	"github.com/tenvik/tenvik-keyd/services/network/internal/routeros"
 )
 
-const defaultPollerVersion = "tenvik-router-gateway/1.0"
+// Version is sent to the platform on every collector poll and result.
+// Router operations need at least 1.1; older gateways skip those jobs on
+// the platform side, and this binary refuses them as a second guard.
+const Version = "tenvik-router-gateway/1.1"
+
+const defaultPollerVersion = Version
+
+// gatewaySupportsRouterOperations reports whether this gateway build can run
+// router_operation jobs. Kept small and dependency-free so it can guard job
+// decoding before any RouterOS connection is opened.
+func gatewaySupportsRouterOperations(version string) bool {
+	text := strings.TrimSpace(version)
+	prefix := "tenvik-router-gateway/"
+	if !strings.HasPrefix(text, prefix) {
+		return false
+	}
+	semver := strings.TrimPrefix(text, prefix)
+	parts := strings.SplitN(semver, ".", 3)
+	if len(parts) < 2 {
+		return false
+	}
+	major, majorErr := strconv.Atoi(parts[0])
+	minorPart := parts[1]
+	if idx := strings.IndexAny(minorPart, "-+"); idx >= 0 {
+		minorPart = minorPart[:idx]
+	}
+	minor, minorErr := strconv.Atoi(minorPart)
+	if majorErr != nil || minorErr != nil {
+		return false
+	}
+	if major != 1 {
+		return major > 1
+	}
+	return minor >= 1
+}
 
 // CollectorPollerOptions configures the outbound discovery poller.
 //
@@ -64,13 +98,15 @@ type CollectorCheckResult struct {
 }
 
 type collectorJob struct {
-	ID      string                 `json:"id"`
-	Kind    string                 `json:"kind"`
-	Range   string                 `json:"range"`
-	Router  *CollectorRouterTarget `json:"router"`
-	Action  string                 `json:"action"`
-	Account *routeros.AccountSpec  `json:"account"`
-	Profile *routeros.ProfileSpec  `json:"profile"`
+	ID        string                 `json:"id"`
+	Kind      string                 `json:"kind"`
+	Range     string                 `json:"range"`
+	Router    *CollectorRouterTarget `json:"router"`
+	Action    string                 `json:"action"`
+	Account   *routeros.AccountSpec  `json:"account"`
+	Profile   *routeros.ProfileSpec  `json:"profile"`
+	Operation string                 `json:"operation"`
+	Options   json.RawMessage        `json:"options"`
 }
 
 type collectorJobsResponse struct {
@@ -183,6 +219,28 @@ func RunCollectorPoller(ctx context.Context, opts CollectorPollerOptions) error 
 				logger.Printf("collector job %s: router %s reachable", job.ID, job.Router.Host)
 			} else if result.Error != nil {
 				logger.Printf("collector job %s: router %s check failed: %s", job.ID, job.Router.Host, *result.Error)
+			}
+			return nil
+		}
+
+		if job.Kind == "router_operation" {
+			if job.Router == nil {
+				return fmt.Errorf("collector router operation job %s has no router", job.ID)
+			}
+			logger.Printf("collector job %s: running %s on router %s", job.ID, job.Operation, job.Router.Host)
+			opCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+			result, opErr := executeRouterOperation(opCtx, *job.Router, job.Operation, job.Options)
+			cancel()
+			if opErr != nil {
+				result = routeros.OperationResult{OK: false, Operation: job.Operation, Changes: []routeros.Change{}, Error: opErr.Error()}
+			}
+			if err := postCollectorOperationResult(ctx, client, platformURL, token, version, job.ID, result); err != nil {
+				return err
+			}
+			if result.OK {
+				logger.Printf("collector job %s: %s succeeded (%d change(s))", job.ID, job.Operation, len(result.Changes))
+			} else {
+				logger.Printf("collector job %s: %s failed: %s", job.ID, job.Operation, result.Error)
 			}
 			return nil
 		}
@@ -308,6 +366,21 @@ func pollForCollectorJob(ctx context.Context, client *http.Client, platformURL, 
 		if !allowedRouterHost(strings.TrimSpace(job.Router.Host)) {
 			return nil, errors.New("collector router write job has a non-private router host")
 		}
+	case "router_operation":
+		if job.Router == nil || strings.TrimSpace(job.Router.Host) == "" || strings.TrimSpace(job.Router.Username) == "" || job.Router.Port < 1 || job.Router.Port > 65535 {
+			return nil, errors.New("collector router operation job is missing router connection details")
+		}
+		if !allowedRouterHost(strings.TrimSpace(job.Router.Host)) {
+			return nil, errors.New("collector router operation job has a non-private router host")
+		}
+		if !gatewaySupportsRouterOperations(version) {
+			return nil, fmt.Errorf("router operation jobs need gateway 1.1 or newer, got %q", version)
+		}
+		switch job.Operation {
+		case "hotspot_live", "hotspot_setup", "hotspot_portal", "radius_wire", "radius_verify", "access_account_manage", "dhcp_sync", "simple_queue_manage", "walled_garden_sync", "profile_apply", "hotspot_device_disconnect", "disconnect_user", "local_fup_sync":
+		default:
+			return nil, fmt.Errorf("collector router operation job has unsupported operation %q", job.Operation)
+		}
 	default:
 		return nil, fmt.Errorf("collector job has unsupported kind %q", job.Kind)
 	}
@@ -364,6 +437,181 @@ func postCollectorCheckResult(ctx context.Context, client *http.Client, platform
 		return fmt.Errorf("collector check result request returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
 	}
 	return nil
+}
+
+func postCollectorOperationResult(ctx context.Context, client *http.Client, platformURL, token, version, jobID string, result routeros.OperationResult) error {
+	payload, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	endpoint := platformURL + "/api/network/collectors/jobs/" + url.PathEscape(jobID) + "/result"
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Collector-Version", version)
+	request.Header.Set("Content-Type", "application/json")
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return fmt.Errorf("collector operation result request returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
+	}
+	return nil
+}
+
+// executeRouterOperation opens the router and dispatches one allowlisted
+// hotspot or RADIUS operation. The operation name selects a fixed Go method;
+// no RouterOS command is accepted from the job payload.
+func executeRouterOperation(ctx context.Context, target CollectorRouterTarget, operation string, rawOptions json.RawMessage) (routeros.OperationResult, error) {
+	host := strings.TrimSpace(target.Host)
+	if host == "" || !allowedRouterHost(host) {
+		return routeros.OperationResult{}, errors.New("router host must be a private LAN address or local hostname")
+	}
+	port := target.Port
+	if port <= 0 {
+		port = 8728
+	}
+	if strings.TrimSpace(target.Username) == "" {
+		return routeros.OperationResult{}, errors.New("router username is empty")
+	}
+	var tlsConfig *tls.Config
+	allowPlaintext := false
+	if port == 8729 {
+		config, err := routerTLSConfig(host)
+		if err != nil {
+			return routeros.OperationResult{}, err
+		}
+		tlsConfig = config
+	} else {
+		allowPlaintext = true
+	}
+	client, err := routeros.NewClient(routeros.Options{
+		Addr:           net.JoinHostPort(host, strconv.Itoa(port)),
+		Username:       target.Username,
+		Password:       target.Password,
+		Timeout:        10 * time.Second,
+		TLS:            tlsConfig,
+		AllowPlaintext: allowPlaintext,
+	})
+	if err != nil {
+		return routeros.OperationResult{}, err
+	}
+	defer client.Close()
+	if err := client.Connect(ctx); err != nil {
+		return routeros.OperationResult{}, err
+	}
+
+	switch operation {
+	case "hotspot_live":
+		return client.RunHotspotLiveReads(ctx)
+	case "hotspot_setup":
+		var opts routeros.HotspotOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("hotspot setup options are invalid")
+			}
+		}
+		opts.ManagementHost = host
+		return client.RunHotspotSetup(ctx, opts)
+	case "hotspot_portal":
+		var payload struct {
+			Portal routeros.HotspotPortalOptions `json:"portal"`
+			Radius *routeros.RadiusOptions       `json:"radius"`
+		}
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &payload); err != nil {
+				return routeros.OperationResult{}, errors.New("hotspot portal options are invalid")
+			}
+		}
+		return client.RunHotspotPortal(ctx, payload.Portal, payload.Radius)
+	case "radius_wire":
+		var opts routeros.RadiusOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("RADIUS wiring options are invalid")
+			}
+		}
+		return client.RunRadiusWire(ctx, opts), nil
+	case "radius_verify":
+		var opts routeros.RadiusOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("RADIUS verification options are invalid")
+			}
+		}
+		return client.RunRadiusVerify(ctx, opts), nil
+	case "access_account_manage":
+		var opts routeros.AccessAccountManageOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("access account options are invalid")
+			}
+		}
+		return client.RunAccessAccountManage(ctx, opts)
+	case "dhcp_sync":
+		var opts routeros.DHCPSyncOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("DHCP sync options are invalid")
+			}
+		}
+		return client.RunDHCPSync(ctx, opts)
+	case "simple_queue_manage":
+		var opts routeros.SimpleQueueManageOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("simple queue options are invalid")
+			}
+		}
+		return client.RunSimpleQueueManage(ctx, opts)
+	case "walled_garden_sync":
+		var opts routeros.WalledGardenSyncOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("walled garden options are invalid")
+			}
+		}
+		return client.RunWalledGardenSync(ctx, opts)
+	case "profile_apply":
+		var opts routeros.ProfileSpec
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("profile options are invalid")
+			}
+		}
+		return client.RunProfileApply(ctx, opts)
+	case "hotspot_device_disconnect":
+		var opts routeros.DeviceDisconnectOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("hotspot device disconnect options are invalid")
+			}
+		}
+		return client.RunHotspotDeviceDisconnect(ctx, opts)
+	case "disconnect_user":
+		var opts routeros.DisconnectUserOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("disconnect user options are invalid")
+			}
+		}
+		return client.RunDisconnectUser(ctx, opts)
+	case "local_fup_sync":
+		var opts routeros.LocalFupSyncOptions
+		if len(rawOptions) > 0 {
+			if err := json.Unmarshal(rawOptions, &opts); err != nil {
+				return routeros.OperationResult{}, errors.New("fair-use sync options are invalid")
+			}
+		}
+		return client.RunLocalFupSync(ctx, opts)
+	default:
+		return routeros.OperationResult{}, fmt.Errorf("unsupported router operation %q", operation)
+	}
 }
 
 func postCollectorWriteResult(ctx context.Context, client *http.Client, platformURL, token, version, jobID string, result routeros.WriteResult) error {

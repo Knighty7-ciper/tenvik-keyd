@@ -5,7 +5,7 @@ import { audit, auditContext } from "@/lib/audit";
 import { withTenant } from "@/lib/db";
 import { nasTargetsFrom } from "@/lib/network/nas";
 import { directRouterAccessFailure } from "@/lib/network/router-target";
-import { RouterOsClient } from "@/lib/network/routeros";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 import { radiusServicesForNas } from "@/lib/network/radius-services";
 
 /**
@@ -90,6 +90,15 @@ export async function POST(req: Request) {
   }
 
   const services = await radiusServicesForNas(tenantId, row.id);
+  if (services.length === 0) {
+    return json(
+      {
+        error:
+          "No subscribers are assigned to this router yet, so no RADIUS service is selected. Add a subscriber first. Nothing was changed on the router.",
+      },
+      { status: 400 },
+    );
+  }
 
   const target = nasTargetsFrom([row], tenantId)[0]!;
 
@@ -110,106 +119,38 @@ export async function POST(req: Request) {
     );
   }
 
-  // The router's own credentials, or the environment ones for a router
-  // that was registered before the platform stored them.
-  const username = target.routerUsername ?? process.env.ROUTEROS_USER ?? null;
-  const password = target.routerPassword ?? process.env.ROUTEROS_PASSWORD ?? null;
-  if (!username || password === null) {
-    return json(
-      {
-        error:
-          "no RouterOS credentials are available for this router. Set them on the router, or set ROUTEROS_USER and ROUTEROS_PASSWORD.",
-      },
-      { status: 400 },
-    );
-  }
-
   const host = row.ipAddress ?? row.nasName;
-  const client = new RouterOsClient({
-    host,
-    port: row.apiPort,
-    username,
-    password,
-    timeoutMs: 10000,
+  const outcome = await runAgentRouterOperation({
+    tenantId,
+    routerId: row.id,
+    operation: mode === "verify" ? "radius_verify" : "radius_wire",
+    waitMs: 40_000,
+    options: {
+      serverIp,
+      secret: target.secret,
+      coaPort: row.coaPort ?? 3799,
+      services,
+    },
   });
 
-  let changes: Awaited<ReturnType<RouterOsClient["configureRadius"]>> = [];
-  let firewallChanges: Awaited<
-    ReturnType<RouterOsClient["configureFirewallAndNat"]>
-  > = [];
-  let checks: Awaited<ReturnType<RouterOsClient["verifyRadiusWiring"]>> = [];
-  let firewallChecks: Awaited<
-    ReturnType<RouterOsClient["verifyFirewallAndNat"]>
-  > = [];
-  let failure: string | null = null;
-  try {
-    await client.login();
-    if (mode === "apply") {
-      changes = await client.configureRadius({
-        serverIp,
-        secret: target.secret,
-        coaPort: row.coaPort,
-        services,
-      });
-      // Firewall and NAT are reported alongside the RADIUS wiring, but a
-      // failure there does not mean the router is broken: RADIUS auth is
-      // the core contract. So isolate them: an exception here must not set
-      // the top-level `failure` that marks the router broken.
-      try {
-        firewallChanges = await client.configureFirewallAndNat({
-          serverIp,
-          coaPort: row.coaPort,
-        });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        firewallChanges = [
-          {
-            step: "firewall/NAT",
-            action: "failed",
-            detail: msg,
-          } as (typeof firewallChanges)[number],
-        ];
-      }
-    }
-    checks = await client.verifyRadiusWiring({
-      serverIp,
-      coaPort: row.coaPort,
-      services,
-    });
-    try {
-      firewallChecks = await client.verifyFirewallAndNat({
-        serverIp,
-        coaPort: row.coaPort,
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      firewallChecks = [
-        {
-          step: "firewall/NAT",
-          ok: false,
-          detail: msg,
-        } as (typeof firewallChecks)[number],
-      ];
-    }
-  } catch (err) {
-    const base = err instanceof Error ? err.message : String(err);
-    // The platform talks to the router over the RouterOS API directly.
-    // A timeout here means the router's API address could not be reached.
-    failure = /timed out/i.test(base)
-      ? `${base} — the router did not answer. Check that the router's API address is reachable from the platform, then try again.`
-      : base;
-  } finally {
-    client.close();
-  }
-
-  // Merge firewall/NAT results into the main report.
-  const allChanges = [...changes, ...firewallChanges];
-  const allChecks = [...checks, ...firewallChecks];
-
+  const allChanges = outcome.result.changes ?? [];
+  const allChecks = outcome.result.checks ?? [];
   // Firewall and NAT are reported alongside the RADIUS wiring, but a
   // failure there does not mean the router is broken: RADIUS auth is the
   // core contract. So the verdict follows the RADIUS checks only.
-  const wired = failure === null && checks.every((c) => c.ok);
+  const firewallSteps = new Set(["firewall CoA accept", "hotspot NAT masquerade"]);
+  const radiusChecks = allChecks.filter((check) => !firewallSteps.has(check.step));
+  const wired =
+    outcome.executed &&
+    radiusChecks.length > 0 &&
+    radiusChecks.every((check) => check.ok);
+  const failure = wired
+    ? null
+    : outcome.detail ??
+      outcome.result.error ??
+      (radiusChecks.find((check) => !check.ok)
+        ? `${radiusChecks.find((check) => !check.ok)!.step}: ${radiusChecks.find((check) => !check.ok)!.detail}`
+        : "The LAN agent could not verify RADIUS wiring.");
 
   // The verdict is stored so the network page can show it without asking
   // every router, on every page load, whether it is still wired.
@@ -238,7 +179,7 @@ export async function POST(req: Request) {
         mode,
         ok: wired,
         error: failure,
-        checks: checks.map((c) => ({ step: c.step, ok: c.ok })),
+        checks: allChecks.map((c) => ({ step: c.step, ok: c.ok })),
       },
     },
   );

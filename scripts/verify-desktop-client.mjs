@@ -16,6 +16,8 @@ const smokeTestPath = join("scripts", "smoke-test-desktop.mjs");
 const main = readFileSync(mainPath, "utf8");
 const desktopEntry = readFileSync(desktopEntryPath, "utf8");
 const desktopWelcome = readFileSync(desktopWelcomePath, "utf8");
+const desktopWelcomeActions = readFileSync(join("components", "desktop-welcome-actions.tsx"), "utf8");
+const desktopSignInOptions = readFileSync(join("components", "desktop-signin-options.tsx"), "utf8");
 const nativeSignIn = readFileSync(join("components", "native-app-signin.tsx"), "utf8");
 const desktopReleaseWorkflow = readFileSync(join(".github", "workflows", "desktop-release.yml"), "utf8");
 const desktopUpdateGuide = readFileSync(join("desktop", "UPDATES.md"), "utf8");
@@ -43,16 +45,65 @@ assert.ok(desktopEntry.includes("getSession()"), "Desktop entry must check the c
 assert.ok(desktopEntry.includes("landingFor("), "Returning desktop users must be routed to their workspace.");
 assert.ok(desktopEntry.includes("/workspaces"), "New identities without a workspace must enter the workspace setup flow.");
 assert.ok(
-  desktopWelcome.includes("/auth/login?screen_hint=signup&returnTo=%2Fdesktop"),
-  "Desktop welcome must open Auth0's sign-up page directly for a new account.",
+  desktopWelcome.includes("DesktopWelcomeActions"),
+  "Desktop welcome must render the desktop sign-in choices.",
 );
 assert.ok(
-  desktopWelcome.includes("/auth/login?returnTo=%2Fdesktop"),
-  "Desktop welcome must open Auth0's sign-in page directly for an existing account.",
+  desktopWelcomeActions.includes('auth0BridgeReturnTo("/desktop")'),
+  "Desktop welcome in-window sign-in must return through the platform session bridge.",
+);
+assert.ok(
+  !desktopWelcomeActions.includes("returnTo=%2Fdesktop"),
+  "Desktop welcome must not send Auth0 straight to /desktop without creating a session.",
+);
+assert.ok(
+  main.includes('"/api/auth/native/poll"') && main.includes("startNativePolling"),
+  "Desktop sign-in must collect a browser sign-in by polling with its PKCE verifier.",
+);
+assert.ok(
+  preload.includes("cancelNativeLogin") && main.includes('"tenvik:cancel-native-login"'),
+  "Choosing the in-window sign-in must cancel the pending browser attempt.",
+);
+assert.ok(
+  authBridge.includes("sign-in-complete") && authBridge.includes("createNativePollHandoff"),
+  "The auth bridge must finish native sign-in on an HTTPS page the desktop can poll.",
+);
+assert.ok(
+  existsSync(join("app", "api", "auth", "native", "poll", "route.ts")),
+  "The native poll endpoint must be present for the desktop app.",
+);
+assert.ok(
+  existsSync(join("app", "sign-in-complete", "page.tsx")),
+  "The native sign-in completion page must be present.",
+);
+assert.ok(
+  desktopSignInOptions.includes("Open in default browser") &&
+    desktopSignInOptions.includes("Continue in this window") &&
+    desktopSignInOptions.includes("Copy sign-in link"),
+  "Desktop sign-in must let the operator choose the default browser, this window, or a copied link.",
+);
+assert.match(
+  main,
+  /ipcMain\.handle\(\s*"tenvik:native-login"/,
+  "Desktop sign-in must answer the renderer's browser and copy-link requests.",
+);
+assert.match(
+  main,
+  /clipboard\.writeText\(/,
+  "Copying a desktop sign-in link must use the main process clipboard.",
+);
+assert.ok(
+  preload.includes("copyNativeLoginLink") && preload.includes('ipcRenderer.invoke("tenvik:native-login"'),
+  "The preload bridge must expose the browser and copy-link sign-in actions.",
+);
+assert.match(
+  nativeSignIn,
+  /DesktopSignInOptions/,
+  "Desktop login and sign-up screens must present the sign-in choices.",
 );
 assert.ok(
   nativeSignIn.includes("/auth/login") && main.includes("isSignInOrigin(target)"),
-  "Desktop sign-in must stay inside the app window instead of leaving for the system browser.",
+  "Desktop sign-in must keep an in-window Auth0 flow alongside the browser handoff.",
 );
 assert.ok(
   preload.includes("isPlatformPage"),
@@ -185,8 +236,9 @@ assert.match(main, /cookies\.set\(/, "Desktop must install the returned session 
 
 const nativeCallbackStart = main.indexOf("async function handleNativeCallback");
 const callbackStateGuard = main.indexOf("pending.state !== state", nativeCallbackStart);
-const verifierRemoval = main.indexOf("fs.unlink(nativeVerifierPath)", nativeCallbackStart);
-assert.ok(nativeCallbackStart >= 0 && callbackStateGuard > nativeCallbackStart && verifierRemoval > callbackStateGuard, "Desktop must validate callback state before consuming the pending verifier.");
+const verifierClear = main.indexOf("await clearPendingNativeLogin();", nativeCallbackStart);
+assert.ok(nativeCallbackStart >= 0 && callbackStateGuard > nativeCallbackStart && verifierClear > callbackStateGuard, "Desktop must validate callback state before consuming the pending verifier.");
+assert.match(main, /async function clearPendingNativeLogin\(\)[\s\S]*?fs\.unlink\(nativeVerifierPath\)/, "Clearing a completed sign-in must remove the encrypted pending verifier.");
 assert.match(main, /nativeCallbackInProgress/, "Desktop must serialize callback handling to prevent concurrent verifier consumption.");
 assert.match(authBridge, /native_intent/, "The Auth0 bridge must require the callback-specific native intent nonce.");
 assert.match(nativeStart, /native_intent/, "The native login start route must bind its Auth0 return destination to a unique intent nonce.");
@@ -206,7 +258,10 @@ assert.match(nativeAuth, /set_config\('app\.identity_id'/, "Native exchange must
 assert.match(nativeStart, /tenvik_native_login/, "Native login intent must be stored in a short-lived HTTP-only cookie.");
 assert.match(nativeStart, /returnTo/, "Native login must return through the existing Auth0 bridge.");
 assert.match(nativeExchange, /exchangeNativeHandoff/, "The exchange endpoint must use the PKCE-bound handoff service.");
-assert.match(authBridge, /tenvik:\/\/auth\/callback/, "Auth0 must return a one-time code to the registered app protocol.");
+assert.match(authBridge, /sign-in-complete/, "Auth0 must land native sign-in on the HTTPS completion page, not a blocked custom-scheme redirect.");
+const signInComplete = readFileSync(join("app", "sign-in-complete", "page.tsx"), "utf8");
+assert.match(signInComplete, /tenvik:\/\/auth\/callback/, "The completion page must offer the registered app callback as an operator click.");
+assert.doesNotMatch(authBridge, /seeOther\(nativeCallback/, "The auth bridge must not redirect the browser straight to tenvik://.");
 assert.match(authBridge, /createNativeHandoff/, "Only a verified Auth0 identity may receive a native handoff code.");
 assert.doesNotMatch(authBridge, /searchParams\.set\(["']token["']/, "The session token must never be placed in the callback URL.");
 assert.match(main, /loadFile\(path\.join\(__dirname,\s*["']offline\.html["']\)/, "Desktop must load its bundled offline page.");

@@ -3,26 +3,19 @@ import { json } from "@/lib/http";
 import { apiPermission } from "@/lib/auth";
 import { withTenant } from "@/lib/db";
 import { resolveRouter } from "@/lib/network/router-target";
-import { RouterOsClient, RouterOsError } from "@/lib/network/routeros";
-import { hotspotPortalProfilesReady } from "@/lib/hotspot/router-binding";
+import { runAgentRouterOperation } from "@/lib/network/agent-write";
 import { walledGardenHosts } from "@/lib/network/walled-garden";
-
 import { portalHttpServer } from "@/lib/hotspot/portal";
 import { requestOriginOrNull } from "@/lib/request-origin";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Point the router's hotspot at the operator's portal.
+ * Point the router's hotspot at the operator's portal through the LAN agent.
  *
- * The action installs a router-local login.html redirect page, points each
- * active hotspot profile at it with html-directory-override, adds the
- * unauthenticated portal/payment hosts to the walled garden, and enables
- * HTTP-CHAP plus MAC/browser cookies. It then reads the configuration back;
- * an API write alone is not treated as proof that the portal is installed.
- *
- * The commands are also returned, because an operator who prefers to run
- * them in the terminal should be able to.
+ * The operation installs the router-local redirect page, updates each active
+ * hotspot profile, adds the portal and payment hosts to the walled garden,
+ * and also wires RADIUS/firewall/NAT when the router has a RADIUS server.
  */
 export async function POST(req: Request) {
   const auth = await apiPermission("manageNetwork");
@@ -33,7 +26,6 @@ export async function POST(req: Request) {
 
   const contentType = req.headers.get("content-type") ?? "";
   let nasDeviceId = "";
-
   if (contentType.includes("application/json")) {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     nasDeviceId = String(body.nasDeviceId ?? "").trim();
@@ -41,7 +33,6 @@ export async function POST(req: Request) {
     const form = await req.formData();
     nasDeviceId = String(form.get("nasDeviceId") ?? "").trim();
   }
-
   if (!nasDeviceId) {
     return json({ error: "which router?" }, { status: 400 });
   }
@@ -53,6 +44,7 @@ export async function POST(req: Request) {
       { status: resolved.status },
     );
   }
+  const router = resolved.router;
 
   const tenant = await withTenant(tenantId, (tx) =>
     tx.tenant.findUnique({
@@ -60,68 +52,51 @@ export async function POST(req: Request) {
       select: { slug: true, name: true },
     }),
   );
-  if (!tenant) {
+  if (!tenant?.slug) {
     return json({ error: "this operator is not set up" }, { status: 404 });
   }
 
-  // Use the host the operator is on, so the router sends customers to an
-  // address that answers for them, not to some other alias of the app.
   const requestOrigin = await requestOriginOrNull();
   const portalUrl = portalHttpServer(tenant.slug, requestOrigin);
   const hosts = walledGardenHosts({
     appUrl: requestOrigin ?? process.env.APP_URL,
   });
 
-  const router = resolved.router;
+  const radiusServerIp = router.radiusServerIp?.trim() ?? "";
+  const radius =
+    radiusServerIp && router.secret
+      ? {
+          serverIp: radiusServerIp,
+          secret: router.secret,
+          // Portal binding only wires the Hotspot service, not PPPoE.
+          services: ["hotspot"],
+          coaPort: router.coaPort,
+        }
+      : undefined;
 
-  const client = new RouterOsClient({
-    host: router.host,
-    port: router.apiPort,
-    username: router.username,
-    password: router.password,
-    timeoutMs: 10000,
+  const outcome = await runAgentRouterOperation({
+    tenantId,
+    routerId: router.id,
+    operation: "hotspot_portal",
+    waitMs: 40_000,
+    options: {
+      portal: {
+        portalUrl,
+        routerId: router.id,
+        walledGardenHosts: hosts,
+      },
+      ...(radius ? { radius } : {}),
+    },
   });
 
-  let changes: Awaited<ReturnType<RouterOsClient["configureHotspotPortal"]>> = [];
-  let readBack: Awaited<ReturnType<RouterOsClient["readHotspotPortal"]>> | null =
-    null;
-  let failure: string | null = null;
+  const ok = outcome.ok;
+  const readBack = (outcome.result.readBack ?? null) as {
+    portal?: {
+      profiles?: Array<{ name: string; htmlDirectoryOverride: string | null }>;
+    };
+  } | null;
 
-  try {
-    await client.login();
-    changes = await client.configureHotspotPortal({
-      portalUrl,
-      routerId: router.id,
-      walledGardenHosts: hosts,
-    });
-    readBack = await client.readHotspotPortal();
-
-    const profilesReady = hotspotPortalProfilesReady(
-      readBack.hotspotServers,
-      readBack.profiles,
-    );
-    const gardenReady = hosts.every((host) =>
-      readBack?.walledGarden.includes(host),
-    );
-    if (!readBack.portalLoginPagePresent || !profilesReady || !gardenReady) {
-      failure =
-        "RouterOS did not confirm the local Tenvik login page, active hotspot profile and walled-garden entries.";
-    }
-  } catch (err) {
-    const base =
-      err instanceof RouterOsError
-        ? err.message
-        : err instanceof Error
-          ? err.message
-          : String(err);
-    failure = /timed out/i.test(base)
-      ? `${base} — the router did not answer. Check that the router's API address is reachable from the platform, then try again.`
-      : base;
-  } finally {
-    client.close();
-  }
-
-  if (!failure) {
+  if (ok) {
     await withTenant(tenantId, (tx) =>
       tx.nasDevice.update({
         where: { id: router.id },
@@ -131,19 +106,20 @@ export async function POST(req: Request) {
   }
 
   return json({
-    ok: failure === null,
+    ok,
     router: { id: router.id, name: router.name },
     portalUrl,
-    changes,
+    changes: outcome.result.changes ?? [],
+    checks: outcome.result.checks ?? [],
     readBack,
-    error: failure,
+    error: ok ? null : outcome.result.error ?? outcome.detail,
     commands: [
-      "# The local login.html redirect page is generated and written by the Tenvik RouterOS API action.",
+      "# The local login.html redirect page is generated and written by the Tenvik LAN agent.",
       ...hosts.map((host) => `/ip hotspot walled-garden add dst-host=${host}`),
-      ...(readBack?.profiles ?? []).map(
+      ...((readBack?.portal?.profiles ?? []).map(
         (profile) =>
-          `/ip hotspot profile set [find name=${profile.name}] html-directory-override=${profile.htmlDirectoryOverride} login-by=${profile.loginBy} http-cookie-lifetime=72h`,
-      ),
+          `/ip hotspot profile set [find name=${profile.name}] html-directory-override=${profile.htmlDirectoryOverride} login-by=http-chap,cookie,mac-cookie http-cookie-lifetime=72h`,
+      )),
     ],
     notes: [
       "RouterOS serves a local login.html page that forwards link-login, link-orig, chap-id, chap-challenge and the registered router ID to Tenvik.",
